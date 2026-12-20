@@ -177,7 +177,8 @@ SUITE("Hero — addUnit returns false when army full with new type") {
     Hero h;
     // Five stacks at most (design rule 2026-10-09): the sixth type is refused.
     const char* ids[] = {"skeleton_warrior","mummy","djinn","sand_scorpion","desert_archer"};
-    CHECK_EQ(Hero::ARMY_SLOTS, 5);
+    CHECK_EQ(Hero::ARMY_SLOTS, 7);                     // the storage (ArmyRule::SLOTS) ...
+    CHECK_EQ(h.stackRoom, 5);                          // ... of which a story hero fills five
     for (const char* id : ids)
         CHECK(h.addUnit(rm.unit(id), 1));
     CHECK(h.armyFull());

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/pharaoh_lich.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+faction = "symmachy"
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(58, 22, 226, 264), Rect2i(369, 22, 224, 263), Rect2i(687, 17, 218, 268), Rect2i(1008, 17, 213, 266), Rect2i(67, 334, 214, 265), Rect2i(380, 334, 215, 267), Rect2i(704, 334, 203, 268), Rect2i(982, 336, 237, 265), Rect2i(56, 654, 222, 261), Rect2i(343, 648, 243, 267), Rect2i(666, 644, 260, 271), Rect2i(993, 652, 222, 263), Rect2i(42, 965, 248, 265), Rect2i(338, 959, 238, 271), Rect2i(636, 974, 259, 254), Rect2i(975, 976, 232, 254)])
+pose_offsets = {10: Vector2(18, 0)}
+reference_height = 266.0
+seconds_per_hex = 0.240
+walk_cycle_seconds = 0.640
+windup = 0.25
+recovery = 0.20
+hit_seconds = 0.32
+slash = false
+projectile = "orb"
+release = Vector2(26, -36)

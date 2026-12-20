@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/woad_runner.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(37, 22, 242, 283), Rect2i(371, 32, 222, 275), Rect2i(700, 26, 196, 280), Rect2i(989, 25, 223, 280), Rect2i(26, 341, 257, 273), Rect2i(380, 342, 207, 276), Rect2i(696, 335, 199, 282), Rect2i(1006, 333, 212, 283), Rect2i(26, 654, 271, 274), Rect2i(349, 634, 241, 295), Rect2i(656, 682, 265, 246), Rect2i(964, 690, 275, 240), Rect2i(37, 970, 237, 269), Rect2i(348, 953, 233, 286), Rect2i(680, 1007, 199, 233), Rect2i(973, 972, 248, 267)])
+pose_offsets = {3: Vector2(0, -15), 7: Vector2(0, -15), 10: Vector2(12, 0), 11: Vector2(17, 0), 13: Vector2(-18, 0)}
+reference_height = 276.0
+seconds_per_hex = 0.21
+walk_cycle_seconds = 0.52
+windup = 0.2
+recovery = 0.16
+hit_seconds = 0.3

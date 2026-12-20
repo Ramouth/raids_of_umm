@@ -70,6 +70,8 @@ func _run() -> void:
     game._menu_layer.find_child("Action_skirmish", true, false).pressed.emit()
     await process_frame
     var screen: Control = game.skirmish_screen()
+    await _shot("skirmish_alpha")
+    screen.page.get_node("Mode").pressed.emit()
     screen.battle_seed = 7
     screen.suggest_seed = 11
     screen.animation_speed = 0.02
@@ -77,7 +79,7 @@ func _run() -> void:
     # of troops at the engine's prices (no gold is written here: the data may reprice anything).
     var dir: String = ProjectSettings.globalize_path(screen.data_dir)
     var core := [{"id": "woad_runner", "count": 8}, {"id": "cruth_slinger", "count": 4},
-        {"class": "cruth_displacer", "level": 1, "branches": []}, {"class": "cruth_defender", "level": 2, "branches": []}]
+        {"class": "cruth_booster", "level": 1, "branches": []}, {"class": "cruth_defender", "level": 2, "branches": []}]
     var need := int(JSON.parse_string(screen.bridge.skirmish_check(dir, JSON.stringify(core), 0)).get("cost", 0))
     var purses: Array = screen.catalog.budgets.map(func(value): return int(value))
     purses.sort()
@@ -93,7 +95,7 @@ func _run() -> void:
             gold.item_selected.emit(item)
     await _shot("skirmish_setup")
     screen.show_build(0)
-    screen.set_slot_class(3, "cruth_displacer")   # an enemy-targeted ability
+    screen.set_slot_class(3, "cruth_booster")   # an enemy-targeted ability
     screen.set_slot_class(2, "cruth_defender")
     screen.set_level(2, 2)
     var runners := _afford(screen, 0, "woad_runner", 0.6)

@@ -12,6 +12,8 @@
  *   unlocks      unit id this dwelling lets the town recruit
  *   market       enables resource trading at the marketplace
  *   attackBonus  +attack for the hero's troops while the player holds the town
+ *   hiresSpecials  a hall: the hero hires the town's roster's special-character
+ *                classes here (sc_classes.json), pays their wages and revives them
  * A unit that no building unlocks needs no dwelling (e.g. factions without a
  * building tree yet).
  */
@@ -26,6 +28,7 @@ struct BuildingDef {
     int                      attackBonus = 0;
     bool                     readiedShot = false;   // your shooters fire at enemies moving closer
     bool                     starting    = false;   // every town of the faction begins with it
+    bool                     hiresSpecials = false; // a hall: hires the town's roster's classes (sc_classes.json); see AdventureSession::hallOffer()
 };
 
 /*

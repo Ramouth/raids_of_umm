@@ -3,6 +3,7 @@
 #include "CombatEvent.h"
 #include "CombatLayout.h"
 #include "CombatMap.h"
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <random>
@@ -38,7 +39,9 @@ struct DamageRange {
  */
 struct AttackPreview {
     bool        valid       = false;  // target exists, alive, and legally attackable now
+    int         doubleStrikePct = 0;  // follow-up chance if both stacks survive
     bool        ranged      = false;  // shot (no retaliation) vs melee strike
+    int         comboPct    = 0;
     bool        pinned      = false;  // flanked: +50% damage, no retaliation
     bool        blocked     = false;  // shot with no clear line of sight: half damage
     DamageRange damage;
@@ -169,6 +172,7 @@ public:
     const CombatArmy& enemyArmy()   const { return m_enemy; }
     const CombatMap&  map()         const { return m_map; }
     int               roundNumber() const { return m_round; }
+    bool              stalled() const { return m_round - m_lastDamageRound >= 4; }
     const std::vector<TurnSlot>& turnOrder() const { return m_queue; }
     // Which side acts first when a stack of each has the same initiative score
     // in `round`. With an initiative die a coin (from the seed) gives round one's
@@ -230,11 +234,90 @@ public:
     // for enemy / friend, the caster's own hex for self / none). Empty while
     // abilityBlocked().
     std::vector<HexCoord> abilityTargets(const std::string& id) const;
+    // One die for the entire blast. A blocked or off-board landing keeps its
+    // probability and hits nothing. Preview and AI never consume random draws.
+    struct Scatter {
+        struct Landing {
+            HexCoord centre;
+            int weight;
+            std::vector<HexCoord> cells;
+        };
+        std::vector<Landing> landings;
+        int direct, splash, faces;
+        int damageAt(const Landing& landing, HexCoord cell) const {
+            if (std::find(landing.cells.begin(), landing.cells.end(), cell) == landing.cells.end()) return 0;
+            return cell == landing.centre ? direct : splash;
+        }
+    };
+    Scatter scatter(const AbilityEffect& effect, HexCoord aim) const;
     bool canUseAbility(const std::string& id, HexCoord target) const;
-    // Use it: the roll (if it has one), the effects in order, the cooldown, and
-    // the end of the turn unless the ability says otherwise. False = nothing
-    // happened. Events: AbilityUsed, then what each effect did.
-    bool useAbility(const std::string& id, HexCoord target);
+    // Use it: the roll (if it has one), the effects in order, the cooldown (or,
+    // an encounter power, spent for the battle), and the end of the turn unless
+    // the ability says otherwise (or free steps wait: see pendingSteps). False =
+    // nothing happened. Events: AbilityUsed, then what each effect did.
+    // `dest`: where a slide puts its stack (one of abilityDestinations; an
+    // ability that slides needs it). An attack ability strikes from the standing
+    // hex bestAttackHex would pick among abilityStrikeHexes.
+    bool useAbility(const std::string& id, HexCoord target, std::optional<HexCoord> dest = std::nullopt);
+    // The same, an attack ability struck from `from` (one of abilityStrikeHexes;
+    // for any other ability `from` must be where the caster stands).
+    bool useAbilityFrom(const std::string& id, HexCoord from, HexCoord target, std::optional<HexCoord> dest = std::nullopt);
+    // Where an attack ability on `target` may be struck from (a shot: the
+    // caster's hex). Empty for other abilities or an illegal target.
+    std::vector<HexCoord> abilityStrikeHexes(const std::string& id, HexCoord target) const;
+    // Where a slide of ability `id` may put the stack on `target` (empty: it has no slide).
+    std::vector<HexCoord> abilityDestinations(const std::string& id, HexCoord target) const;
+    // Hexes `stack` could be slid to over open hexes within `distance` steps, and the way there.
+    std::vector<HexCoord> slideDestinations(const CombatUnit& stack, int distance) const;
+    std::vector<HexCoord> slidePath(const CombatUnit& stack, HexCoord dest, int distance) const;
+
+    // ── Zones (Ability.h "zone") ─────────────────────────────────────────────
+    // Hexes that set off for the enemies of their owner's side; they never
+    // block. roundsLeft: further rounds after this one (0 = gone when it ends).
+    struct Zone {
+        int         id = 0;
+        std::string ability, kind;
+        bool        ownerIsPlayer = false;
+        int         ownerIndex = -1;
+        std::vector<HexCoord> cells;
+        int         roundsLeft = 0;
+        int         spreadChance = 0;
+        bool        extended = false;
+        bool stopsWalk = false;  // A walk may end here but cannot continue through.
+        bool affectsAll = false;
+        bool affects(bool side) const { return affectsAll || ownerIsPlayer != side; }
+        bool onEnter = false, onStart = false;
+        int         damage = 0;
+        unsigned    condition = 0;
+        int         conditionRounds = 1;
+        bool has(HexCoord h) const { return std::find(cells.begin(), cells.end(), h) != cells.end(); }
+    };
+    const std::vector<Zone>& zones() const { return m_zones; }
+    // The hexes a zone effect aimed at `centre` would cover.
+    std::vector<HexCoord> zoneCells(const AbilityEffect& effect, HexCoord centre) const;
+    // What zones would do to a stack of side `isPlayer`: entering along `path`
+    // from `from` (each zone once), or starting its turn on `at`.
+    struct Hazard { int damage = 0; unsigned conditions = 0; int triggers = 0; };
+    Hazard hazardAlong(bool isPlayer, HexCoord from, const std::vector<HexCoord>& path) const;
+    Hazard hazardAt(bool isPlayer, HexCoord at) const;
+    // Any zone that sets off for side `isPlayer` (on entering: `entering`; else on either trigger).
+    bool zonesAgainst(bool isPlayer, bool entering = false) const;
+    // The way the active stack would walk to `to` when the engine routes it
+    // (round enemy zones if it can), and what that walk would set off.
+    std::vector<HexCoord> routeTo(HexCoord to) const;
+    Hazard walkHazard(HexCoord to) const;
+
+    // ── Free steps (Ability.h "free_step") ───────────────────────────────────
+    // After an ability with free_step, the friends it names may each walk up
+    // to `distance` hexes, in any order, before the turn goes on; meanwhile no
+    // other order is taken. endFreeSteps gives the rest up.
+    struct FreeStep { int stackIndex = -1; int distance = 0; };
+    const std::vector<FreeStep>& pendingSteps() const { return m_freeSteps; }
+    bool hasPendingSteps() const { return !m_freeSteps.empty(); }
+    bool freeStepSide() const { return m_freeStepSide; }
+    std::vector<HexCoord> freeStepTargets(int stackIndex) const;
+    bool doFreeStep(int stackIndex, HexCoord to);
+    void endFreeSteps();
     // Where a push (or pull) of `distance` by a caster on `caster` would carry
     // `stack`: the hexes it passes, ending where it stops (empty = it cannot move).
     std::vector<HexCoord> shovePath(HexCoord caster, const CombatUnit& stack, int distance, bool pull) const;
@@ -248,7 +331,10 @@ public:
     AttackPreview previewAttack(int targetIndex, HexCoord from) const;
     // previewAttack(target, from) without the legality check (no path search):
     // only for hexes already taken from attackHexesFor()/the current hex.
-    AttackPreview previewAttackUnchecked(int targetIndex, HexCoord from) const;
+    // `mode`: Normal = a shot if it can shoot from there, Melee = a strike,
+    // Shot = an attack ability's own shot (no ammunition needed).
+    enum class StrikeMode { Normal, Melee, Shot };
+    AttackPreview previewAttackUnchecked(int targetIndex, HexCoord from, StrikeMode mode = StrikeMode::Normal) const;
 
     // Damage bounds for `attacker` striking `defender` with the current stats
     // (defending bonus, item bonuses, bypass).  `pinned` applies the ×1.5.
@@ -297,6 +383,22 @@ public:
     static constexpr int kRenownGain = 2;
     static bool fightsAlone(const std::vector<CombatUnit>& friends, int self, HexCoord at);
     static int  loneWolfDamage(int damage) { return damage + damage / 4; }
+
+    // ── Troop traits (units.json "abilities", one simple trait a troop) ───────
+    // ride_down:    +25% damage (its strikes and shots) on a stack that carries a
+    //               condition or a mark.
+    // shield_wall:  +2 defence while a friendly stack stands next to it (counted
+    //               with its auras: CombatUnit::auraBonus, aurasAt).
+    // parting_shot: after a shot it may step up to kPartingStep hexes, as a free
+    //               step (pendingSteps; no reactions; zones set off), then the turn ends.
+    // charge:       +kChargePerHex% damage per hex walked before a melee strike that
+    //               turn (its walk-and-strike), at most +kChargeMax%.
+    static constexpr int kShieldWall = 2, kPartingStep = 2, kChargePerHex = 5, kChargeMax = 25;
+    static bool carriesControl(const CombatUnit& u) { return !u.statuses.empty() && (u.conditions() || u.mark()); }
+    static int specialistPct(const CombatUnit& u);
+    static int comboPct(const CombatUnit& u, bool ranged, unsigned conditions, bool marked);
+    static int comboDamage(int damage, int pct) { return damage + damage * pct / 100; }
+    static int  chargePct(int walked) { return std::min(kChargeMax, kChargePerHex * std::max(0, walked)); }
 
     // ── Rabies ───────────────────────────────────────────────────────────────
     // A "rabid" stack that lands damage (strike, retaliation, opportunity blow
@@ -474,6 +576,47 @@ private:
     // Same, on a stack of either army (a mad stack may strike its own side:
     // no pinning, no renown, no kill XP for that).
     void resolveAttackOn(bool targetIsPlayer, int targetIndex);
+    // The blow itself: the attack, a marker's punishment, the retaliation. False
+    // = not a living target (nothing happened). Does not advance.
+    bool strikeOnce(bool targetIsPlayer, int targetIndex, StrikeMode mode, bool followUp = false, const std::string& abilityId = {});
+    // Hit and run (strike_and_return) after a walk-and-strike; forgets the origin.
+    void strikeReturn();
+    // A marked attacker that struck someone else: its marker strikes it (see "mark").
+    void punishMark(const TurnSlot& slot, bool targetIsPlayer, int targetIndex);
+    // The walk and blow of an attack ability on foe `subject` from `from`; false = cut down on the way.
+    bool abilityStrike(const AbilityDef& def, HexCoord from, int subject);
+    // An ability's effects, in order (after the blow, for an attack ability).
+    void applyEffects(const AbilityDef& def, const TurnSlot& slot, bool subjectSide, int subject,
+                      HexCoord target, HexCoord subjectStart, std::optional<HexCoord> dest, size_t usedAt);
+    // A condition / a mark on a stack (cast again, it refreshes). `fresh`: counts
+    // from its next turn (default: when it lands on the active stack).
+    void landCondition(bool side, int index, const std::string& id, unsigned condition, int rounds,
+                       std::vector<const CombatUnit*>& cleared, std::optional<bool> fresh = std::nullopt);
+    void landMark(bool side, int index, const AbilityDef& def, bool markerSide, int markerIndex, int rounds,
+                  std::vector<const CombatUnit*>& cleared);
+    // Stack (side, index) moved by force from `from` along `path` (already
+    // standing on its end): the zones it entered set off. False = it died there.
+    bool forcedThroughZones(bool side, int index, HexCoord from, const std::vector<HexCoord>& path);
+    // Walk stack (side, index) along `path` (ending on `to`): UnitMoved events,
+    // cut at every zone that sets off. False = it died on the way.
+    bool walkThroughZones(bool side, int index, HexCoord from, const std::vector<HexCoord>& path, bool freeStep);
+    // A zone sets off on a stack. False = it died.
+    bool triggerZone(const Zone& zone, bool side, int index, HexCoord at, bool startOfTurn);
+    // Start of a stack's turn on zones of the other side. False = it died.
+    bool startTurnHazards(const TurnSlot& slot);
+    // The zones that set off along a walk (each once), in order: (step, zone index).
+    std::vector<std::pair<int, int>> zoneEntries(bool side, HexCoord from, const std::vector<HexCoord>& path) const;
+    // routeTo for any stack: fewest zone entries, then fewest steps, within its move.
+    std::vector<HexCoord> routeFor(const CombatUnit& unit, HexCoord to, int distance = -1) const;
+    // Where the active stack may stand to strike enemy i (walk-and-strike), shooters too.
+    std::vector<HexCoord> strikeHexesFor(int targetIndex) const;
+    // bestAttackHex's choice among standing hexes: here if it may, a pinning
+    // hex, then the shortest walk.
+    HexCoord chooseStrikeHex(const std::vector<HexCoord>& hexes, int targetIndex) const;
+    // A new round: zones age, the spent ones go.
+    void ageZones();
+    // Free steps done: the turn goes on, or ends.
+    void finishFreeSteps();
 
     // A rabid striker's bite on the stack it just hurt (see kBiteChance).
     void maybeBite(const CombatUnit* striker, bool targetIsPlayer, int targetIndex);
@@ -521,7 +664,8 @@ private:
     std::vector<HexCoord> walkTo(const CombatUnit& unit, HexCoord to) const;
 
     // Hexes `unit` can walk to (same rules as reachableTiles), ignoring `self`.
-    std::vector<HexCoord> reachableFor(const CombatUnit& unit) const;
+    std::vector<HexCoord> reachableFor(const CombatUnit& unit, int distance = -1) const;
+    bool stopsWalk(const CombatUnit& unit, HexCoord at) const;
 
 
     CombatArmy            m_player;
@@ -530,6 +674,7 @@ private:
     std::vector<TurnSlot> m_queue;
     int                   m_turn  = 0;
     int                   m_round = 1;
+    int                   m_lastDamageRound = 1;
     CombatResult          m_result = CombatResult::Ongoing;
     bool                  m_enemyConceded = false;
     std::optional<HexCoord> m_strikeOrigin;   // where a walk-and-strike began (strike_and_return)
@@ -539,6 +684,13 @@ private:
 
     std::vector<CombatEvent> m_events;   // output queue; drained by CombatState
     BattleStats              m_stats;
+
+    int                   m_walked = 0;   // hexes the active stack walked this turn (charge)
+    std::vector<Zone>     m_zones;
+    int                   m_nextZone = 1;
+    std::vector<FreeStep> m_freeSteps;
+    bool                  m_freeStepSide = true;
+    bool                  m_freeStepsEndTurn = true;
 
     // Pending branch choice state.
     bool m_pendingChoice         = false;

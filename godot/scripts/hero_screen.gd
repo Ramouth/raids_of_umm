@@ -25,6 +25,12 @@ var host: Node   # desert.gd: state, item_defs, equip(), unequip()
 var _doll: Control
 var _pack: VBoxContainer
 var _bonus: Label
+const POWERS := {
+    "item_march": ["March  +2 moves", "Gain 2 movement today.", "March gives +2 movement."],
+    "item_ward": ["Scout  7 hexes", "Chart terrain within 7 hexes.", "Ward gives +4 defence."],
+    "item_rally": ["Gather supplies", "Gain 1 wood and 1 stone.", "Rally gives +4 attack."]
+}
+var _map_actions: HBoxContainer
 var _message: Label
 var _detail: RichTextLabel
 var _keepsakes: VBoxContainer
@@ -105,6 +111,10 @@ func _ready() -> void:
     _detail.add_theme_color_override("default_color", TEXT)
     add_child(_detail)
 
+    _map_actions = HBoxContainer.new()
+    _map_actions.position = Vector2(90, 643)
+    _map_actions.size = Vector2(600, 38)
+    add_child(_map_actions)
     _message = _label("", 15, GOLD)
     _message.position = Vector2(90, 690)
     add_child(_message)
@@ -127,6 +137,28 @@ func refresh() -> void:
     for child in _doll.get_children():
         if child is Button: child.queue_free()
     var worn: Dictionary = state.get("equipped", {})
+    for old in _map_actions.get_children():
+        _map_actions.remove_child(old)
+        old.queue_free()
+    var used: bool = state.get("item_used_today", false)
+    _map_actions.add_child(_label("Used today" if used else "Once a day", 14, DIM))
+    var shown := {}
+    for id in worn.values():
+        if id == null: continue
+        var item: Dictionary = host.item_defs.get(id, {})
+        var power := str(item.get("power", ""))
+        if not POWERS.has(power) or shown.has(power): continue
+        shown[power] = true
+        var action := Button.new()
+        action.name = power
+        action.text = POWERS[power][0]
+        action.add_theme_font_size_override("font_size", 14)
+        action.tooltip_text = "%s · %s" % [item.name, POWERS[power][1]]
+        action.disabled = used
+        action.pressed.connect(_use_item.bind(str(id), power))
+        action.mouse_entered.connect(_describe.bind(str(id)))
+        _map_actions.add_child(action)
+    if shown.is_empty(): _map_actions.add_child(_label("Wear equipment to unlock map and battle powers.", 14, DIM))
     for slot in SLOTS:
         var id = worn.get(slot)
         var button := Button.new()
@@ -177,6 +209,11 @@ func refresh() -> void:
     var bonus: Dictionary = state.get("army_bonus", {})
     _bonus.text = "Every troop stack:  %+d attack   %+d defence   %+d speed" % [int(bonus.get("attack", 0)), int(bonus.get("defense", 0)), int(bonus.get("speed", 0))]
 
+func _use_item(id: String, power: String) -> void:
+    var reply: Dictionary = host.use_item(id)
+    _message.text = "%s · %s" % [host.item_defs[id].name, POWERS[power][1]] if reply.get("ok", false) else str(reply.get("error", "Unavailable"))
+    refresh()
+
 func _slot_name(slot: String) -> String:
     return {"helm": "helm", "amulet": "amulet", "armor": "armour", "weapon": "weapon", "boots": "boots", "trinket": "trinket"}.get(slot, slot)
 
@@ -193,7 +230,10 @@ func _describe(id: String) -> void:
     var curse := "\n[color=#%s]Cursed: once worn, it will not come off.[/color]" % CURSED.to_html(false) if item.get("cursed", false) else ""
     _detail.text = "[b][color=#%s]%s[/color][/b]  (%s)\n%s\n[color=#%s]For every troop stack: %s[/color]%s" % [
         GOLD.to_html(false), item.name, _slot_name(str(item.get("slot", ""))), item.get("description", ""),
-        GOLD.to_html(false), _effects(item), curse]
+        GOLD.to_html(false), _effects(item) if not _effects(item).is_empty() else "no passive bonus", curse]
+    var power := str(item.get("power", ""))
+    if POWERS.has(power):
+        _detail.append_text("\n\n[b]Map[/b] · %s One item per day.\n[b]Battle[/b] · %s Affects the acting troop and allies within 2 hexes through their next turn. One item per army per battle. You can still act." % [POWERS[power][1], POWERS[power][2]])
 
 ## Shows a keepsake's picture, name and full text in the detail area.
 func read_keepsake(id: String) -> bool:

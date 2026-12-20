@@ -1,0 +1,19 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/dune_stalker.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+faction = "symmachy"
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(50, 52, 224, 231), Rect2i(360, 48, 226, 233), Rect2i(667, 38, 231, 245), Rect2i(970, 36, 246, 247), Rect2i(43, 364, 235, 233), Rect2i(367, 356, 217, 241), Rect2i(663, 345, 235, 252), Rect2i(976, 346, 251, 251), Rect2i(37, 682, 235, 221), Rect2i(343, 665, 226, 238), Rect2i(649, 678, 295, 224), Rect2i(986, 672, 221, 229), Rect2i(34, 977, 253, 236), Rect2i(338, 970, 242, 240), Rect2i(657, 985, 218, 222), Rect2i(975, 1021, 236, 183)])
+pose_offsets = {10: Vector2(26, 0)}
+reference_height = 243.0
+seconds_per_hex = 0.200
+walk_cycle_seconds = 0.500
+windup = 0.19
+recovery = 0.16
+hit_seconds = 0.28
+projectile = "arrow"
+release = Vector2(26, -28)

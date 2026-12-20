@@ -6,14 +6,37 @@
 
 ---
 
-## Vision
+## Current priorities · 18 December 2026
 
-**Six factions race to claim the Crown of Pha'raxh** — an artifact that commands
-all Djinns, sealed inside a fallen empire's capital. Two win conditions: military
-elimination or assembling the Eye of Djangjix shards to unlock the vault.
+1. **Settle the base combat rules.** Test deployment, initiative, movement,
+   strikes, shots, retaliation, flanking, defence, zones and forced movement.
+   Test how area attacks change formation choices. For attacks that scatter,
+   show the odds of damage to each hex and the risk to allies before aiming is confirmed.
+   Check that the preview matches the outcome and that each setup leaves a
+   reasonable response. Record the rules the designer wants to keep and cover
+   them with regression tests. Each faction’s play style must follow its
+   lore. For example, Giantkin should field a handful of slow, heavy fighters
+   at the same price as a much larger warband. See [the combat principles](docs/arena.md#combat-principles).
+   Combat is still open for playtesting.
+2. **Finish and approve the arena.** The first trials are playable under
+   Battle skirmish. Use the same armies in hotseat, against the computer and
+   on the simulation bench. Replay the eight trials from both sides. Review
+   confusing turns and lopsided matchups before settling roster jobs, prices
+   or power limits. See [the arena notes](docs/arena.md).
+3. **After both approvals, improve the architecture and efficiency.** Profile
+   the same seeded fights for AI turn time, preview latency, memory use and
+   simulation throughput. Use the approved fights as regression cases while
+   separating rules, AI evaluation and presentation. Measure each change
+   against the baseline and investigate any changed battle outcomes.
 
-See `Factions.md` for full faction design and lore.
-See `economy.md` for economy decisions and implementation plan.
+The designer signs off on combat and the arena separately. Automated results
+help choose what to play next. Neither milestone has been signed off.
+
+## Campaign context
+
+The campaign travels through four lands. The [faction notes](Factions.md)
+distinguish the campaign peoples from the provisional arena rosters.
+Earlier campaign and economy work remains below as background.
 
 ---
 
@@ -37,7 +60,7 @@ See `economy.md` for economy decisions and implementation plan.
 - [x] Animated sprites — AnimatedSprite + clip state machine across adventure, dungeon, combat
 - [x] Canonical map — `data/maps/default.json` with 2 towns, 2 dungeons, 2 gold mines, 1 crystal mine, 1 artifact
 - [x] Hero spawns at Khemret (west starting town), not map origin
-- [x] Faction lore — 6 factions fully designed (Factions.md)
+- [x] Four campaign lands documented in Factions.md
 - [x] Economy design — resources, income, building tree approach, Djinn Manifest system (economy.md)
 - [x] **Milestone 1 — Economy Foundation** — 5 resources (Gold/Wood/Stone/Obsidian/Crystal), mine income wired, town passive income +500g/day, Sawmill/Quarry/ObsidianVent on map, all unit costs remapped
 - [x] **Road logic** — `MapTile.road` flag, moveCost halved (0.5), visual stone-block texture (PixelLab), 9-tile route Khemret → Tharakh
@@ -45,13 +68,13 @@ See `economy.md` for economy decisions and implementation plan.
 
 ---
 
-## Current focus — Chapter 1 "The Marches" (2026-10-09)
+## Campaign backlog — Chapter 1 "The Marches" (2026-10-09)
 
 The campaign is now an odyssey through four lands: the Marches (Lush) → the Under-road → the Desert → the Walled Nation. Chapter 1 has four maps (1.0 The Last Hunt, 1.1 Varenhold, 1.2 The Camps, 1.3 The East Road), built from `scripts/gen_chapter1.py` and `scripts/chapter1_story.py` (whose header is the Chapter 1 story summary). Factions are tied to land: see `Factions.md`. Engineering steps: `docs/build_plan.md`.
 
-Next, in order: the Varen Barrow as a walkable dungeon (special characters only) holding the clue to which of 1.1's three roads leads on; the ability/status system (magic schools per land); then chapter 2.
+Earlier plans included the Varen Barrow as a walkable dungeon (special characters only) holding the clue to which of 1.1's three roads leads on; the ability/status system (magic schools per land); then chapter 2.
 
-> The sections below about three stages and the "Old Passage" demo are **archived**: they describe the earlier demo (wolves, Corvin, Rookwatch). Milestones and the visual-polish phase still apply.
+> The sections below about three stages and the "Old Passage" demo are **archived**: they describe the earlier demo (wolves, Corvin, Rookwatch). The priorities at the top supersede older scheduling notes.
 
 ## Campaign arc — three stages, north to south (archived)
 
@@ -302,7 +325,7 @@ Each dungeon tells a self-contained story with SC interaction.
 
 ---
 
-## Milestone 4 — Faction System & Win Conditions
+## Milestone 4 — Faction System & Win Conditions (archived six-faction plan)
 
 | # | Item |
 |---|------|

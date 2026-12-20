@@ -1,0 +1,931 @@
+// test_control.cpp — control after D&D 4e (docs/special_characters.md, Ability.h):
+// the five conditions, marks, zones, slides, swaps, attacks with riders,
+// encounter powers and free steps, as data in this file's own ability book,
+// and how the battle computer scores them.
+//
+// Every ability here is granted by hand to a plain troop stack (abilities work
+// on any stack), on a 13 x 7 open field, fixed initiative (speed alone; ties go
+// to the player side), seed 7.
+#include "test_runner.h"
+#include "combat/Ability.h"
+#include "core/ResourceManager.h"
+#include "combat/CombatAI.h"
+#include "combat/CombatEngine.h"
+#include <algorithm>
+#include <deque>
+
+namespace {
+
+const char* kControl = R"json({"abilities": [
+  {"id": "slow_it", "name": "Slow", "kind": "active", "targeting": "enemy",
+   "effects": [{"type": "condition", "condition": "slowed"}]},
+  {"id": "daze_it", "name": "Daze", "kind": "active", "targeting": "enemy",
+   "effects": [{"type": "condition", "condition": "dazed"}]},
+  {"id": "weaken_it", "name": "Weaken", "kind": "active", "targeting": "enemy",
+   "effects": [{"type": "condition", "condition": "weakened"}]},
+  {"id": "roots", "name": "Grasping Roots", "kind": "active", "targeting": "enemy", "encounter": true,
+   "effects": [{"type": "condition", "condition": "immobilized"}]},
+  {"id": "taunt", "name": "Taunt", "kind": "active", "targeting": "none",
+   "effects": [{"type": "mark", "around": "caster", "radius": 1}]},
+  {"id": "challenge", "name": "Challenge", "kind": "active", "targeting": "enemy", "attack": "strike",
+   "effects": [{"type": "mark"}]},
+  {"id": "lucky_challenge", "name": "Lucky Challenge", "kind": "active", "targeting": "enemy", "attack": "strike",
+   "roll": {"die": 6, "success": 4}, "effects": [{"type": "mark"}, {"type": "condition", "condition": "slowed"}]},
+  {"id": "caltrops", "name": "Caltrops", "kind": "active", "targeting": "hex", "encounter": true,
+   "effects": [{"type": "zone", "zone": "caltrops", "shape": "line", "length": 3, "rounds": 2,
+                "on_enter": true, "damage": 7, "condition": "slowed"}]},
+  {"id": "fire_pots", "name": "Fire Pots", "kind": "active", "targeting": "hex", "range": 6,
+   "effects": [{"type": "zone", "zone": "fire", "rounds": 1, "on_start": true, "damage": 9},
+               {"type": "zone", "zone": "fire", "damage": 5, "min_level": 3}]},
+  {"id": "bog", "name": "Bog", "kind": "active", "targeting": "hex",
+   "effects": [{"type": "zone", "zone": "bog", "shape": "area", "radius": 1, "rounds": 2,
+                "stops_walk": true, "on_enter": true, "on_start": true, "condition": "slowed"}]},
+  {"id": "pit", "name": "Pit", "kind": "active", "targeting": "hex",
+   "effects": [{"type": "zone", "zone": "pit", "shape": "area", "radius": 1, "rounds": 3, "on_enter": true, "damage": 40}]},
+  {"id": "shove", "name": "Shove", "kind": "active", "targeting": "enemy", "range": 1,
+   "effects": [{"type": "push", "distance": 2}]},
+  {"id": "hurl", "name": "Hurl", "kind": "active", "targeting": "enemy", "range": 1,
+   "effects": [{"type": "slide", "distance": 3}]},
+  {"id": "othismos", "name": "Othismos", "kind": "active", "targeting": "enemy", "attack": "strike",
+   "effects": [{"type": "push", "distance": 1}, {"type": "step_in"}]},
+  {"id": "next_blow_test", "name": "Next Blow", "kind": "active", "targeting": "enemy", "attack": "strike",
+   "effects": [{"type": "status", "affects": "friends", "radius": 3, "pick": "next", "until": "strike",
+                "rounds": 2, "attack": 2}]},
+  {"id": "signal", "name": "Signal Note", "kind": "active", "targeting": "enemy", "attack": "strike",
+   "effects": [{"type": "free_step", "radius": 1, "distance": 1}]},
+  {"id": "leap", "name": "Shield Leap", "kind": "active", "targeting": "friend", "range": 3, "encounter": true,
+   "effects": [{"type": "swap"}, {"type": "mark", "around": "caster", "radius": 1}]},
+  {"id": "thorn_lash", "name": "Thorn Lash", "kind": "active", "targeting": "enemy", "attack": "shot", "range": 4,
+   "effects": [{"type": "condition", "condition": "slowed"}]}
+]})json";
+
+const AbilityBook& book() {
+    static AbilityBook b;
+    static bool loaded = false;
+    if (!loaded) {
+        const auto error = parseAbilities(kControl, "control.json", nullptr, b);
+        if (error) std::cerr << "  (control book: " << *error << ")\n";
+        loaded = true;
+    }
+    return b;
+}
+
+std::deque<UnitType> s_types;
+
+// A plain troop: attack 5 against defence 5, damage the roll itself (fixed).
+const UnitType* troop(const std::string& name, int speed, int dmg, int hp, int move = 3, int shots = 0,
+                      std::vector<std::string> traits = {}) {
+    UnitType t;
+    t.id = t.name = name;
+    t.speed = speed; t.minDamage = t.maxDamage = dmg; t.hitPoints = hp;
+    t.attack = 5; t.defense = 5; t.moveRange = move; t.shots = shots;
+    t.abilities = std::move(traits);
+    s_types.push_back(std::move(t));
+    return &s_types.back();
+}
+
+CombatUnit stack(const UnitType* t, int n, bool player, std::vector<std::string> abilities = {}) {
+    CombatUnit u = CombatUnit::make(t, n, player);
+    for (const auto& id : abilities) {
+        const AbilityDef* def = book().find(id);
+        if (def) u.grant(def);
+        else std::cerr << "  (no ability '" << id << "' in the control book)\n";
+    }
+    return u;
+}
+
+CombatLayout wide(std::vector<HexCoord> trees = {}) {
+    CombatLayout l = CombatLayout::field();
+    l.id = "control";
+    l.width = 13;
+    l.height = 7;
+    for (const HexCoord& h : trees) l.obstacles.push_back({h, "tree", 30, true});
+    return l;
+}
+
+CombatEngine battle(std::vector<CombatUnit> player, std::vector<CombatUnit> enemy,
+                    const CombatLayout& layout = wide(), uint32_t seed = 7) {
+    CombatArmy p, e;
+    p.isPlayer = true;
+    p.stacks = std::move(player);
+    e.stacks = std::move(enemy);
+    return CombatEngine(std::move(p), std::move(e), 0, seed, layout, &book());
+}
+
+HexCoord at(int col, int row) { return CombatMap::toHex(col, row); }
+HexCoord step(HexCoord h, int dir, int n = 1) {
+    for (int i = 0; i < n; ++i) h = h.neighbor(dir);
+    return h;
+}
+bool contains(const std::vector<HexCoord>& v, HexCoord h) { return std::find(v.begin(), v.end(), h) != v.end(); }
+int count(const std::vector<CombatEvent>& events, CombatEvent::Type type) {
+    int n = 0;
+    for (const auto& e : events) n += e.type == type;
+    return n;
+}
+bool isTurn(const CombatEngine& eng, bool player, int index) {
+    return !eng.isOver() && eng.currentTurn().isPlayer == player && eng.currentTurn().stackIndex == index;
+}
+// Defend until it is that stack's turn (at most a few rounds).
+void until(CombatEngine& eng, bool player, int index) {
+    for (int n = 0; n < 40 && !isTurn(eng, player, index); ++n) eng.doDefend();
+}
+std::string parseError(const std::string& ability) {
+    AbilityBook b;
+    const auto e = parseAbilities(R"({"abilities": [)" + ability + "]}", "control.json", nullptr, b);
+    return e ? *e : std::string{};
+}
+bool has(const std::string& text, const std::string& part) { return text.find(part) != std::string::npos; }
+
+} // namespace
+
+SUITE("Control — the schema loads, and its rules are named errors") {
+    REQUIRE(book().find("thorn_lash") && book().find("signal") && book().find("fire_pots"));
+    CHECK(book().find("roots")->encounter);
+    CHECK(book().find("challenge")->attack == AbilityDef::Attack::Strike);
+    CHECK(book().find("thorn_lash")->attack == AbilityDef::Attack::Shot);
+    CHECK(book().find("fire_pots")->effects[1].grows);
+    // Immobilized is the big one: only an encounter power, on one stack.
+    CHECK(has(parseError(R"({"id": "x", "name": "X", "kind": "active", "targeting": "enemy",
+        "effects": [{"type": "condition", "condition": "immobilized"}]})"), "only in an encounter power"));
+    CHECK(has(parseError(R"({"id": "x", "name": "X", "kind": "active", "targeting": "enemy", "encounter": true,
+        "effects": [{"type": "condition", "condition": "immobilized", "radius": 1}]})"), "one stack"));
+    CHECK(has(parseError(R"({"id": "x", "name": "X", "kind": "active", "targeting": "hex",
+        "effects": [{"type": "zone", "zone": "z", "rounds": 2, "on_enter": true, "condition": "immobilized"}]})"), "never immobilizes"));
+    CHECK(has(parseError(R"({"id": "x", "name": "X", "kind": "active", "targeting": "hex",
+        "effects": [{"type": "zone", "zone": "z", "rounds": 2, "damage": 3}]})"), "on_enter or on_start"));
+    CHECK(has(parseError(R"({"id": "x", "name": "X", "kind": "active", "targeting": "enemy", "encounter": true, "cooldown": 2,
+        "effects": [{"type": "condition", "condition": "slowed"}]})"), "no cooldown"));
+    CHECK(has(parseError(R"({"id": "x", "name": "X", "kind": "active", "targeting": "enemy", "attack": "strike", "range": 3,
+        "effects": [{"type": "mark"}]})"), "no range"));
+    CHECK(has(parseError(R"({"id": "x", "name": "X", "kind": "active", "targeting": "friend",
+        "effects": [{"type": "condition", "condition": "slowed"}]})"), "lands on enemies"));
+    CHECK(has(parseError(R"({"id": "x", "name": "X", "kind": "active", "targeting": "enemy",
+        "effects": [{"type": "swap"}]})"), "swap needs targeting friend"));
+}
+
+SUITE("Control — slowed walks at most 2 hexes, until the end of its next turn") {
+    CombatEngine eng = battle({stack(troop("Caster", 10, 1, 50), 1, true, {"slow_it"})},
+                              {stack(troop("Runner", 5, 5, 50, 5), 1, false)});
+    eng.teleportUnit(true, 0, at(1, 3));
+    eng.teleportUnit(false, 0, at(9, 3));
+    REQUIRE(eng.useAbility("slow_it", at(9, 3)));
+    REQUIRE(isTurn(eng, false, 0));
+    CHECK(eng.activeUnit().hasCondition(kSlowed));
+    CHECK_EQ(eng.activeUnit().effectiveMove(), 2);
+    const auto reach = eng.reachableTiles();
+    CHECK(!reach.empty());
+    for (const HexCoord& h : reach) CHECK(h.distanceTo(at(9, 3)) <= 2);
+    eng.doDefend();
+    until(eng, false, 0);
+    CHECK(!eng.activeUnit().hasCondition(kSlowed));               // gone after its next turn
+    CHECK_EQ(eng.activeUnit().effectiveMove(), 5);
+}
+
+SUITE("Control — immobilized cannot walk but strikes; once per stack per battle") {
+    const UnitType* caster = troop("Root Caller", 10, 1, 50);
+    const UnitType* bull = troop("Bull", 5, 10, 100, 4);
+    CombatEngine eng = battle({stack(caster, 1, true, {"roots"}), stack(caster, 1, true, {"roots"})},
+                              {stack(bull, 1, false), stack(bull, 1, false)});
+    eng.teleportUnit(true, 0, at(1, 1));
+    eng.teleportUnit(true, 1, at(6, 3));
+    eng.teleportUnit(false, 0, step(at(6, 3), 0));                // next to the second caller
+    eng.teleportUnit(false, 1, at(10, 5));
+    REQUIRE(isTurn(eng, true, 0));
+    REQUIRE(eng.useAbility("roots", eng.enemyArmy().stacks[0].pos));
+    CHECK(eng.enemyArmy().stacks[0].hasCondition(kImmobilized));
+    CHECK(eng.enemyArmy().stacks[0].immobilizedOnce);
+    // The second caller cannot hold the same stack again: only the other is offered.
+    REQUIRE(isTurn(eng, true, 1));
+    const auto targets = eng.abilityTargets("roots");
+    CHECK(!contains(targets, eng.enemyArmy().stacks[0].pos));
+    CHECK(contains(targets, eng.enemyArmy().stacks[1].pos));
+    CHECK(!eng.useAbility("roots", eng.enemyArmy().stacks[0].pos));
+    eng.doDefend();
+    REQUIRE(isTurn(eng, false, 0));
+    CHECK(eng.reachableTiles().empty());                           // it cannot walk...
+    CHECK(eng.canAttack(1));                                       // ...but strikes what stands next to it
+    CHECK(!eng.canAttack(0));                                      // and walks to nothing
+}
+
+SUITE("Control — dazed walks or strikes, not both") {
+    CombatEngine eng = battle({stack(troop("Dazer", 10, 1, 50), 1, true, {"daze_it"}), stack(troop("Target", 3, 1, 50), 1, true)},
+                              {stack(troop("Brute", 5, 10, 100, 4), 1, false)});
+    eng.teleportUnit(true, 0, at(1, 1));
+    eng.teleportUnit(true, 1, at(5, 3));
+    eng.teleportUnit(false, 0, at(8, 3));                          // three hexes off: a walk-and-strike without the daze
+    REQUIRE(eng.useAbility("daze_it", at(8, 3)));
+    REQUIRE(isTurn(eng, false, 0));
+    CHECK(!eng.reachableTiles().empty());                          // it may walk
+    CHECK(eng.attackHexesFor(1).empty());                          // but not walk and strike
+    CHECK(!eng.canAttack(1));
+}
+
+SUITE("Control — weakened deals half damage") {
+    CombatEngine eng = battle({stack(troop("Weakener", 10, 1, 50), 1, true, {"weaken_it"})},
+                              {stack(troop("Brute", 5, 10, 100, 4), 4, false)});
+    const double before = CombatEngine::damageRange(eng.enemyArmy().stacks[0], eng.playerArmy().stacks[0]).avg;
+    REQUIRE(eng.useAbility("weaken_it", eng.enemyArmy().stacks[0].pos));
+    const double after = CombatEngine::damageRange(eng.enemyArmy().stacks[0], eng.playerArmy().stacks[0]).avg;
+    CHECK_NEAR(after / before, 0.5, 0.02);
+}
+
+SUITE("Control — a mark: -2 attack on others, the marker answers a blow on someone else, once per round") {
+    const UnitType* guard = troop("Shield", 10, 6, 100);
+    const UnitType* other = troop("Shield", 9, 6, 100);
+    const UnitType* raider = troop("Raider", 5, 10, 100, 3);
+    // The marker stands next to both raiders; the friend next to both as well.
+    const HexCoord m = at(6, 3);
+    CombatEngine eng = battle({stack(guard, 1, true, {"taunt"}), stack(other, 1, true)},
+                              {stack(raider, 1, false), stack(raider, 1, false)});
+    eng.teleportUnit(true, 0, m);
+    eng.teleportUnit(false, 0, step(m, 0));
+    eng.teleportUnit(false, 1, step(m, 1));
+    const HexCoord f = step(step(m, 0), 1);                        // next to both raiders, not to the marker
+    REQUIRE(f.distanceTo(step(m, 0)) == 1 && f.distanceTo(step(m, 1)) == 1 && f.distanceTo(m) > 1);
+    eng.teleportUnit(true, 1, f);
+    const double onFriend = CombatEngine::damageRange(eng.enemyArmy().stacks[0], eng.playerArmy().stacks[1]).avg;
+    REQUIRE(eng.useAbility("taunt", m));
+    const CombatUnit& r0 = eng.enemyArmy().stacks[0];
+    REQUIRE(r0.mark() != nullptr);
+    CHECK(r0.mark()->markerIsPlayer && r0.mark()->markerIndex == 0);
+    CHECK(eng.enemyArmy().stacks[1].mark() != nullptr);
+    CHECK(CombatEngine::damageRange(r0, eng.playerArmy().stacks[1]).avg < onFriend);   // -2 attack on the friend
+    CHECK_NEAR(CombatEngine::damageRange(r0, eng.playerArmy().stacks[0]).avg, onFriend, 1e-9);   // none on its marker
+    eng.drainEvents();
+    eng.doDefend();                                                // the friend
+    REQUIRE(isTurn(eng, false, 0));
+    REQUIRE(eng.doAttackFrom(eng.activeUnit().pos, 1));            // it strikes the friend, not its marker
+    const auto first = eng.drainEvents();
+    int punish = 0;
+    for (const auto& e : first)
+        if (e.type == CombatEvent::Type::UnitAttacked && e.isPunish) {
+            ++punish;
+            CHECK(e.isPlayer && e.stackIndex == 0 && !e.targetIsPlayer && e.targetIndex == 0);
+        }
+    CHECK_EQ(punish, 1);
+    CHECK(eng.playerArmy().stacks[0].hasPunished);
+    REQUIRE(isTurn(eng, false, 1));
+    REQUIRE(eng.doAttackFrom(eng.activeUnit().pos, 1));            // the second raider: the marker has answered this round
+    int again = 0;
+    for (const auto& e : eng.drainEvents()) again += e.type == CombatEvent::Type::UnitAttacked && e.isPunish;
+    CHECK_EQ(again, 0);
+}
+
+SUITE("Control — a new mark replaces the old one") {
+    const UnitType* guard = troop("Shield", 10, 6, 100);
+    CombatEngine eng = battle({stack(guard, 1, true, {"taunt"}), stack(guard, 1, true, {"taunt"})},
+                              {stack(troop("Raider", 5, 10, 100), 1, false)});
+    const HexCoord r = at(6, 3);
+    eng.teleportUnit(false, 0, r);
+    eng.teleportUnit(true, 0, step(r, 3));
+    eng.teleportUnit(true, 1, step(r, 0));
+    REQUIRE(eng.useAbility("taunt", eng.playerArmy().stacks[0].pos));
+    REQUIRE(isTurn(eng, true, 1));
+    REQUIRE(eng.useAbility("taunt", eng.playerArmy().stacks[1].pos));
+    int marks = 0;
+    for (const auto& s : eng.enemyArmy().stacks[0].statuses) marks += s.markerIndex >= 0;
+    CHECK_EQ(marks, 1);
+    CHECK_EQ(eng.enemyArmy().stacks[0].mark()->markerIndex, 1);
+}
+
+SUITE("Control — the Hunter can lay a snare and pull prey into it in one turn") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    auto hunter = stack(troop("Hunter", 10, 1, 50, 4, 5), 1, true);
+    for (const auto* id : {"barb_snare", "barbed_tongue"}) {
+        const auto* power = rm.abilities().find(id);
+        REQUIRE(power != nullptr);
+        hunter.grant(power);
+    }
+    const auto* prey = troop("Prey", 5, 1, 100, 5);
+    CombatEngine eng = battle({hunter}, {stack(prey, 1, false)});
+    eng.teleportUnit(true, 0, at(2, 3));
+    eng.teleportUnit(false, 0, at(6, 3));
+    REQUIRE(eng.useAbility("barb_snare", at(5, 3)));
+    CHECK(isTurn(eng, true, 0));
+    CHECK(!eng.useAbility("barb_snare", at(5, 3)));
+    REQUIRE(eng.useAbility("barbed_tongue", at(6, 3)));
+    REQUIRE(isTurn(eng, false, 0));
+    CHECK(eng.activeUnit().pos.distanceTo(at(2, 3)) == 3);
+    CHECK(eng.activeUnit().hasCondition(kDazed));
+    CHECK(eng.canMoveTo(at(3, 3)));
+    CHECK(!eng.canAttack(0));
+}
+
+SUITE("Control — haste reaches nearby allies, leaves the caster free and expires on ally turns") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    for (const std::string id : {"quick_march", "tailwind"}) {
+        const auto* power = rm.abilities().find(id);
+        REQUIRE(power != nullptr);
+        auto caster = stack(troop("Piper", 10, 1, 50), 1, true);
+        caster.grant(power);
+        const auto* soldier = troop("Soldier", 5, 1, 50, 4);
+        CombatEngine eng = battle({caster, stack(soldier, 1, true), stack(soldier, 1, true)}, {stack(soldier, 1, false)});
+        eng.teleportUnit(true, 0, at(4, 3));
+        eng.teleportUnit(true, 1, at(6, 3));
+        eng.teleportUnit(true, 2, at(7, 3));
+        eng.teleportUnit(false, 0, at(5, 3));
+        REQUIRE(eng.useAbility(id, at(4, 3)));
+        CHECK(isTurn(eng, true, 0));
+        CHECK(!eng.useAbility(id, at(4, 3)));
+        const auto& allies = eng.playerArmy().stacks;
+        CHECK_EQ(allies[0].effectiveMove(), id == "tailwind" ? 4 : 5);
+        CHECK_EQ(allies[2].effectiveMove(), 4);
+        CHECK_EQ(eng.enemyArmy().stacks[0].effectiveMove(), 4);
+        for (int turn = 0; turn < (id == "tailwind" ? 2 : 1); ++turn) {
+            until(eng, true, 1);
+            CHECK_EQ(allies[1].effectiveMove(), id == "tailwind" ? 5 : 6);
+            CHECK_EQ(allies[1].effectiveSpeed(), id == "tailwind" ? 7 : 5);
+            eng.doDefend();
+        }
+        CHECK_EQ(allies[1].effectiveMove(), 4);
+        CHECK_EQ(allies[1].effectiveSpeed(), 5);
+    }
+}
+
+SUITE("Control — rough ground stops a walk at the edge, including explicit routes") {
+    const UnitType* caster = troop("Warden", 10, 1, 50, 6);
+    const UnitType* walker = troop("Walker", 5, 5, 100, 6);
+    CombatEngine eng = battle({stack(caster, 1, true, {"bog"})}, {stack(walker, 1, false)});
+    eng.teleportUnit(true, 0, at(1, 3));
+    eng.teleportUnit(false, 0, at(8, 3));
+    REQUIRE(eng.useAbility("bog", at(6, 3)));
+    CHECK(eng.canMoveTo(at(7, 3)));
+    CHECK(!eng.canMoveTo(at(6, 3)));
+    CHECK(!eng.doMoveAlong({at(7, 3), at(6, 3)}));
+    CHECK(eng.routeTo(at(6, 3)).empty());
+    REQUIRE(eng.doMoveAlong({at(7, 3)}));
+    until(eng, true, 0);
+    CHECK(eng.canMoveTo(at(6, 3)));
+    until(eng, false, 0);
+    CHECK_EQ(eng.activeUnit().effectiveMove(), 2);
+    CHECK(eng.canMoveTo(at(6, 3)));
+    CHECK(!eng.canMoveTo(at(5, 3)));
+}
+
+SUITE("Control — a zone sets off on entering, never blocks, and the routed walk goes round it") {
+    const UnitType* caster = troop("Trapper", 10, 1, 50);
+    const UnitType* walker = troop("Walker", 5, 5, 100, 6);
+    CombatEngine eng = battle({stack(caster, 1, true, {"caltrops"})}, {stack(walker, 1, false)});
+    eng.teleportUnit(true, 0, at(1, 3));
+    eng.teleportUnit(false, 0, at(9, 3));
+    REQUIRE(eng.useAbility("caltrops", at(6, 3)));
+    REQUIRE(eng.zones().size() == 1);
+    const auto cells = eng.zones()[0].cells;
+    CHECK_EQ(static_cast<int>(cells.size()), 3);
+    CHECK(contains(cells, at(6, 3)) && contains(cells, at(6, 4)) && contains(cells, at(6, 2)));
+    REQUIRE(isTurn(eng, false, 0));
+    CHECK(contains(eng.reachableTiles(), at(6, 3)));               // zones do not block movement
+    // Straight west runs through it; the routed walk to the far side goes round.
+    const HexCoord beyond = at(5, 3);
+    CHECK(eng.hazardAlong(false, at(9, 3), at(9, 3).lineTo(beyond)).triggers > 0);
+    CHECK_EQ(eng.walkHazard(beyond).triggers, 0);
+    eng.drainEvents();
+    eng.doMove(beyond);
+    CHECK_EQ(count(eng.drainEvents(), CombatEvent::Type::ZoneTriggered), 0);
+    CHECK(eng.enemyArmy().stacks[0].pos == beyond);
+    // Into it: it sets off — damage and slowed.
+    until(eng, false, 0);
+    const int hp = eng.enemyArmy().stacks[0].totalHp();
+    eng.drainEvents();
+    eng.doMove(at(6, 3));
+    const auto events = eng.drainEvents();
+    CHECK_EQ(count(events, CombatEvent::Type::ZoneTriggered), 1);
+    CHECK_EQ(eng.enemyArmy().stacks[0].totalHp(), hp - 7);
+    CHECK(eng.enemyArmy().stacks[0].hasCondition(kSlowed));
+}
+
+SUITE("Control — a zone on the hex a stack starts its turn on, for its rounds; it grows with level") {
+    const UnitType* potter = troop("Potter", 10, 1, 50);
+    CombatEngine eng = battle({stack(potter, 1, true, {"fire_pots"})}, {stack(troop("Squatter", 5, 5, 200, 3), 1, false)});
+    eng.teleportUnit(true, 0, at(1, 3));
+    eng.teleportUnit(false, 0, at(6, 3));
+    REQUIRE(eng.useAbility("fire_pots", at(6, 3)));                // under the enemy: targeting hex takes held hexes
+    REQUIRE(eng.zones().size() == 1);
+    CHECK_EQ(eng.zones()[0].damage, 9);                            // level 1: the +5 opens at level 3
+    // Round 1: its turn starts on the fire.
+    CHECK_EQ(eng.enemyArmy().stacks[0].totalHp(), 200 - 9);
+    eng.doDefend();
+    // Round 2 (rounds 1: the rest of round 1 and one more).
+    REQUIRE(eng.roundNumber() == 2);
+    eng.doDefend();
+    CHECK_EQ(eng.enemyArmy().stacks[0].totalHp(), 200 - 18);
+    eng.drainEvents();
+    eng.doDefend();
+    REQUIRE(eng.roundNumber() == 3);
+    CHECK(eng.zones().empty());
+    CHECK_EQ(count(eng.drainEvents(), CombatEvent::Type::ZoneExpired), 1);
+    eng.doDefend();
+    CHECK_EQ(eng.enemyArmy().stacks[0].totalHp(), 200 - 18);       // gone: no third burn
+    // At level 3 the same pots burn for 14.
+    CombatUnit veteran = stack(potter, 1, true, {"fire_pots"});
+    veteran.scLevel = 3;
+    CombatEngine lvl = battle({veteran}, {stack(troop("Squatter", 5, 5, 200, 3), 1, false)});
+    lvl.teleportUnit(false, 0, at(6, 3));
+    REQUIRE(lvl.useAbility("fire_pots", at(6, 3)));
+    CHECK_EQ(lvl.zones()[0].damage, 14);
+}
+
+SUITE("Control — forced movement into a zone sets it off") {
+    const UnitType* caster = troop("Trapper", 10, 1, 50);
+    const UnitType* shover = troop("Shover", 9, 1, 50);
+    CombatEngine eng = battle({stack(caster, 1, true, {"caltrops"}), stack(shover, 1, true, {"shove"})},
+                              {stack(troop("Victim", 5, 5, 100, 3), 1, false)});
+    const HexCoord v = at(6, 3);
+    eng.teleportUnit(false, 0, v);
+    eng.teleportUnit(true, 1, step(v, 3));                         // west of it: a push runs east
+    eng.teleportUnit(true, 0, at(1, 0));
+    const HexCoord landing = step(v, 0, 2);
+    REQUIRE(eng.useAbility("caltrops", landing));
+    REQUIRE(eng.zones().size() == 1 && eng.zones()[0].has(landing));
+    REQUIRE(isTurn(eng, true, 1));
+    eng.drainEvents();
+    REQUIRE(eng.useAbility("shove", v));
+    const auto events = eng.drainEvents();
+    CHECK_EQ(count(events, CombatEvent::Type::ZoneTriggered), 1);
+    CHECK_EQ(eng.enemyArmy().stacks[0].totalHp(), 100 - 7);
+    CHECK(eng.enemyArmy().stacks[0].hasCondition(kSlowed));
+}
+
+SUITE("Control — a slide goes where the user says, over open hexes within its distance") {
+    const HexCoord e = at(6, 3), tree = step(e, 0);
+    CombatEngine eng = battle({stack(troop("Hurler", 10, 1, 50), 1, true, {"hurl"}), stack(troop("Friend", 3, 1, 50), 1, true)},
+                              {stack(troop("Victim", 5, 5, 100, 3), 1, false)}, wide({tree}));
+    eng.teleportUnit(false, 0, e);
+    eng.teleportUnit(true, 0, step(e, 3));
+    eng.teleportUnit(true, 1, step(e, 1));
+    const auto dests = eng.abilityDestinations("hurl", e);
+    CHECK(!dests.empty());
+    CHECK(!contains(dests, tree));                                  // never into an obstacle
+    CHECK(!contains(dests, step(e, 1)) && !contains(dests, step(e, 3)));   // nor onto a stack
+    for (const HexCoord& h : dests) CHECK(h.distanceTo(e) <= 3);
+    CHECK(!contains(dests, step(e, 0, 4)));
+    CHECK(!eng.useAbility("hurl", e));                             // a slide needs its destination
+    const HexCoord pick = step(e, 5, 3);
+    REQUIRE(contains(dests, pick));
+    eng.drainEvents();
+    REQUIRE(eng.useAbility("hurl", e, pick));
+    CHECK(eng.enemyArmy().stacks[0].pos == pick);
+    bool slid = false;
+    for (const auto& ev : eng.drainEvents()) slid |= ev.type == CombatEvent::Type::UnitShoved && ev.how == "slide";
+    CHECK(slid);
+}
+
+SUITE("Control — an at-will strike: the unit's own blow, riders only on a hit, no cooldown") {
+    // The roll stands for "on a hit": over seeds, some uses mark and some do not; all strike.
+    bool marked = false, unmarked = false;
+    for (uint32_t seed = 1; seed <= 30 && !(marked && unmarked); ++seed) {
+        CombatEngine eng = battle({stack(troop("Challenger", 10, 4, 60), 1, true, {"lucky_challenge"})},
+                                  {stack(troop("Foe", 5, 4, 60), 3, false)}, wide(), seed);
+        eng.teleportUnit(true, 0, at(5, 3));
+        eng.teleportUnit(false, 0, at(8, 3));                      // a walk-and-strike
+        REQUIRE(eng.useAbility("lucky_challenge", at(8, 3)));
+        const auto events = eng.drainEvents();
+        bool success = false, hit = false;
+        for (const auto& ev : events) {
+            if (ev.type == CombatEvent::Type::AbilityUsed) success = ev.success;
+            hit |= ev.type == CombatEvent::Type::UnitDamaged && !ev.isPlayer && ev.stackIndex == 0;
+        }
+        CHECK(hit);
+        CHECK(eng.playerArmy().stacks[0].pos.distanceTo(eng.enemyArmy().stacks[0].pos) == 1);   // it walked up
+        const bool hasMark = eng.enemyArmy().stacks[0].mark() != nullptr;
+        CHECK_EQ(hasMark, success);
+        CHECK_EQ(eng.enemyArmy().stacks[0].hasCondition(kSlowed), success);   // both riders: one does not undo the other
+        (success ? marked : unmarked) = true;
+        // No cooldown: next turn it may strike so again.
+        until(eng, true, 0);
+        CHECK(eng.abilityBlocked("lucky_challenge").empty());
+    }
+    CHECK(marked);
+    CHECK(unmarked);
+}
+
+SUITE("Control — an at-will shot: no ammunition, no retaliation, never engaged") {
+    CombatEngine eng = battle({stack(troop("Lasher", 10, 5, 50), 1, true, {"thorn_lash"})},
+                              {stack(troop("Charger", 5, 9, 100, 4), 2, false)});
+    eng.teleportUnit(true, 0, at(3, 3));
+    eng.teleportUnit(false, 0, at(6, 3));
+    REQUIRE(eng.abilityStrikeHexes("thorn_lash", at(6, 3)) == std::vector<HexCoord>{at(3, 3)});
+    const int hp = eng.playerArmy().stacks[0].totalHp();
+    REQUIRE(eng.useAbility("thorn_lash", at(6, 3)));
+    CHECK(eng.enemyArmy().stacks[0].totalHp() < 200);
+    CHECK_EQ(eng.playerArmy().stacks[0].totalHp(), hp);            // no retaliation
+    CHECK(eng.enemyArmy().stacks[0].hasCondition(kSlowed));
+    CHECK(eng.playerArmy().stacks[0].pos == at(3, 3));             // it did not walk
+    CombatEngine close = battle({stack(troop("Lasher", 10, 5, 50), 1, true, {"thorn_lash"})},
+                                {stack(troop("Charger", 5, 9, 100, 4), 2, false), stack(troop("Far", 4, 9, 100, 4), 1, false)});
+    close.teleportUnit(true, 0, at(3, 3));
+    close.teleportUnit(false, 0, at(4, 3));
+    close.teleportUnit(false, 1, at(6, 1));
+    CHECK(!close.abilityBlocked("thorn_lash").empty());           // an enemy next to it: no shot
+}
+
+SUITE("Control — push and step into its place") {
+    CombatEngine eng = battle({stack(troop("Promachos", 10, 3, 80), 1, true, {"othismos"})},
+                              {stack(troop("Line", 5, 3, 80), 2, false)});
+    const HexCoord e = at(6, 3);
+    eng.teleportUnit(false, 0, e);
+    eng.teleportUnit(true, 0, step(e, 3));
+    REQUIRE(eng.useAbility("othismos", e));
+    CHECK(eng.enemyArmy().stacks[0].pos == step(e, 0));
+    CHECK(eng.playerArmy().stacks[0].pos == e);
+}
+
+SUITE("Carnyx War Note — range, level and one follow-up per melee attack") {
+    ResourceManager resources;
+    REQUIRE(!resources.load("data"));
+    const auto* note = resources.abilities().find("war_note");
+    REQUIRE(note && note->kind == AbilityDef::Kind::Aura);
+    CombatUnit horn = stack(troop("Horn", 4, 1, 200), 1, true);
+    horn.grant(note);
+    const auto ally = stack(troop("Blade", 10, 4, 200), 1, true);
+    const auto foe = stack(troop("Guard", 5, 1, 200), 1, false);
+    const auto origin = at(5, 3);
+    int doubles = 0;
+    for (int level = 1; level <= 5; ++level) {
+        horn.scLevel = level;
+        const int expected = 15 + 5 * (level - 1);
+        CHECK_EQ(auraSummary(*note, level).mods.doubleStrikePct, expected);
+        for (int seed = 1; seed <= 30; ++seed) {
+            auto fight = battle({ally, horn}, {foe}, wide(), seed);
+            fight.teleportUnit(true, 0, origin);
+            fight.teleportUnit(false, 0, step(origin, 0));
+            fight.teleportUnit(true, 1, step(origin, 3, 4));
+            CHECK_EQ(fight.previewAttack(0, origin).doubleStrikePct, 0);
+            fight.teleportUnit(true, 1, step(origin, 3, 3));
+            CHECK_EQ(fight.previewAttack(0, origin).doubleStrikePct, expected);
+            CHECK_EQ(fight.playerArmy().stacks[1].auraDoubleStrikePct, 0);
+            CHECK_EQ(fight.enemyArmy().stacks[0].auraDoubleStrikePct, 0);
+            REQUIRE(fight.doAttackFrom(origin, 0));
+            const auto events = fight.drainEvents();
+            const int second = std::count_if(events.begin(), events.end(), [](const auto& e) { return e.isDoubleStrike; });
+            CHECK(second <= 1);
+            CHECK_EQ(count(events, CombatEvent::Type::UnitAttacked), 2 + second);
+            CHECK_EQ(fight.enemyArmy().stacks[0].totalHp(), 200 - 4 * (1 + second));
+            doubles += second;
+        }
+    }
+    CHECK(doubles > 0 && doubles < 150);
+}
+
+SUITE("Control — +2 attack on the friend who acts next, until its strike") {
+    const UnitType* friendly = troop("Spears", 9, 5, 50);
+    CombatEngine eng = battle({stack(troop("Carnyx", 10, 2, 50), 1, true, {"next_blow_test"}), stack(friendly, 3, true),
+                               stack(troop("Late", 3, 5, 50), 3, true)},
+                              {stack(troop("Foe", 5, 5, 200), 1, false)});
+    const HexCoord e = at(6, 3);
+    eng.teleportUnit(false, 0, e);
+    eng.teleportUnit(true, 0, step(e, 3));
+    eng.teleportUnit(true, 1, step(e, 2));
+    eng.teleportUnit(true, 2, step(e, 4));
+    REQUIRE(eng.useAbility("next_blow_test", e));
+    const CombatUnit& next = eng.playerArmy().stacks[1];
+    CHECK(next.hasStatus("next_blow_test"));
+    CHECK(!eng.playerArmy().stacks[2].hasStatus("next_blow_test"));
+    CHECK_EQ(next.statusMods().attack, 2);
+    REQUIRE(isTurn(eng, true, 1));
+    REQUIRE(eng.doAttackFrom(next.pos, 0));
+    CHECK(!eng.playerArmy().stacks[1].hasStatus("next_blow_test"));    // spent on that strike
+}
+
+SUITE("Control — free steps: friends next to him step 1 hex before the turn goes on") {
+    CombatEngine eng = battle({stack(troop("Auletes", 10, 2, 50), 1, true, {"signal"}), stack(troop("Phalanx", 4, 5, 50), 2, true)},
+                              {stack(troop("Foe", 5, 5, 200), 1, false)});
+    const HexCoord e = at(6, 3);
+    eng.teleportUnit(false, 0, e);
+    eng.teleportUnit(true, 0, step(e, 3));
+    eng.teleportUnit(true, 1, step(step(e, 3), 3));                // next to him, behind
+    REQUIRE(eng.useAbility("signal", e));
+    REQUIRE(eng.hasPendingSteps());
+    CHECK_EQ(eng.pendingSteps().front().stackIndex, 1);
+    CHECK_EQ(eng.pendingSteps().front().distance, 1);
+    CHECK(isTurn(eng, true, 0));                                   // the turn waits
+    eng.doDefend();
+    CHECK(isTurn(eng, true, 0));                                   // nothing else is taken meanwhile
+    const auto targets = eng.freeStepTargets(1);
+    CHECK(!targets.empty());
+    for (const HexCoord& h : targets) CHECK(h.distanceTo(eng.playerArmy().stacks[1].pos) == 1);
+    const HexCoord to = targets.front();
+    eng.drainEvents();
+    REQUIRE(eng.doFreeStep(1, to));
+    CHECK(eng.playerArmy().stacks[1].pos == to);
+    bool free = false;
+    for (const auto& ev : eng.drainEvents()) free |= ev.type == CombatEvent::Type::UnitMoved && ev.freeStep;
+    CHECK(free);
+    CHECK(!eng.hasPendingSteps());
+    CHECK(!isTurn(eng, true, 0));                                  // and the turn has passed
+}
+
+SUITE("Control — a swap trades places, and marks the enemies around where he lands") {
+    CombatEngine eng = battle({stack(troop("Tarian", 10, 3, 80), 1, true, {"leap"}), stack(troop("Slingers", 2, 5, 20, 3, 6), 4, true)},
+                              {stack(troop("Raider", 5, 8, 60), 2, false)});
+    const HexCoord s = at(5, 3), t = at(3, 3);
+    eng.teleportUnit(true, 0, t);
+    eng.teleportUnit(true, 1, s);
+    eng.teleportUnit(false, 0, step(s, 0));
+    REQUIRE(eng.useAbility("leap", s));
+    CHECK(eng.playerArmy().stacks[0].pos == s);
+    CHECK(eng.playerArmy().stacks[1].pos == t);
+    REQUIRE(eng.enemyArmy().stacks[0].mark());
+    CHECK_EQ(eng.enemyArmy().stacks[0].mark()->markerIndex, 0);
+}
+
+SUITE("Control — an encounter power is refused the second time, for the whole battle") {
+    CombatEngine eng = battle({stack(troop("Root Caller", 10, 1, 50), 1, true, {"roots"})},
+                              {stack(troop("Bull", 5, 10, 100, 4), 1, false), stack(troop("Ox", 4, 10, 100, 4), 1, false)});
+    REQUIRE(eng.useAbility("roots", eng.enemyArmy().stacks[0].pos));
+    until(eng, true, 0);
+    CHECK(eng.roundNumber() == 2);
+    CHECK(has(eng.abilityBlocked("roots"), "used this battle"));
+    CHECK(eng.abilityTargets("roots").empty());
+    CHECK(!eng.useAbility("roots", eng.enemyArmy().stacks[1].pos));
+    eng.doDefend();
+    until(eng, true, 0);
+    CHECK(!eng.abilityBlocked("roots").empty());
+}
+
+// ── Troop traits ──────────────────────────────────────────────────────────────
+
+namespace {
+// The damage `side`'s stack `index` took in these events (its own UnitDamaged, not a bodyguard's).
+int damageTo(const std::vector<CombatEvent>& events, bool side, int index) {
+    int n = 0;
+    for (const auto& e : events)
+        if (e.type == CombatEvent::Type::UnitDamaged && e.isPlayer == side && e.stackIndex == index) n += e.damage;
+    return n;
+}
+} // namespace
+
+SUITE("Traits — ride_down: +25% on a stack that carries a condition or a mark") {
+    const UnitType* slower = troop("Slower", 10, 1, 50);
+    const UnitType* rider = troop("Gododdin", 9, 8, 40, 4, 0, {"ride_down"});
+    auto blow = [&](bool slowFirst) {
+        CombatEngine eng = battle({stack(slower, 1, true, {"slow_it"}), stack(rider, 5, true)},
+                                  {stack(troop("Target", 5, 1, 1000), 1, false)});
+        eng.teleportUnit(false, 0, at(6, 3));
+        eng.teleportUnit(true, 0, at(1, 0));
+        eng.teleportUnit(true, 1, step(at(6, 3), 3));
+        if (slowFirst) eng.useAbility("slow_it", at(6, 3)); else eng.doDefend();
+        const double preview = eng.previewAttack(0).damage.avg;
+        eng.drainEvents();
+        eng.doAttackFrom(eng.activeUnit().pos, 0);
+        return std::make_pair(preview, damageTo(eng.drainEvents(), false, 0));
+    };
+    const auto plain = blow(false), down = blow(true);
+    CHECK(plain.second > 0);
+    CHECK_EQ(down.second, plain.second + plain.second / 4);
+    CHECK_NEAR(down.first / plain.first, 1.25, 1e-9);              // the preview says so too
+}
+
+SUITE("Traits — shield_wall: +2 defence while a friend stands next to it") {
+    const UnitType* wall = troop("Armoured", 5, 5, 30, 3, 0, {"shield_wall"});
+    CombatEngine eng = battle({stack(wall, 5, true), stack(troop("Friend", 4, 5, 30), 5, true)},
+                              {stack(troop("Foe", 3, 5, 30), 5, false)});
+    eng.teleportUnit(true, 0, at(3, 3));
+    eng.teleportUnit(true, 1, at(1, 0));
+    const int alone = eng.playerArmy().stacks[0].effectiveDefense();
+    CHECK_EQ(eng.playerArmy().stacks[0].auraBonus, 0);
+    eng.teleportUnit(true, 1, step(at(3, 3), 1));
+    CHECK_EQ(eng.playerArmy().stacks[0].auraBonus, 2);
+    CHECK_EQ(eng.playerArmy().stacks[0].effectiveDefense(), alone + 2);
+    CHECK_EQ(eng.playerArmy().stacks[1].auraBonus, 0);             // its own trait, not an aura for the friend
+}
+
+SUITE("Traits — parting_shot: a step of up to 2 hexes after a shot, then the turn ends") {
+    const UnitType* archer = troop("Rider Archer", 10, 6, 20, 4, 8, {"parting_shot"});
+    CombatEngine eng = battle({stack(archer, 4, true)}, {stack(troop("Foe", 5, 5, 60, 3), 3, false)});
+    eng.teleportUnit(true, 0, at(3, 3));
+    eng.teleportUnit(false, 0, at(8, 3));
+    eng.doAttack(0);
+    REQUIRE(eng.hasPendingSteps());
+    CHECK_EQ(eng.pendingSteps().front().stackIndex, 0);
+    CHECK_EQ(eng.pendingSteps().front().distance, 2);
+    CHECK(isTurn(eng, true, 0));
+    const HexCoord back = step(at(3, 3), 3, 2);
+    REQUIRE(contains(eng.freeStepTargets(0), back));
+    REQUIRE(eng.doFreeStep(0, back));
+    CHECK(eng.playerArmy().stacks[0].pos == back);
+    CHECK(isTurn(eng, false, 0));
+    // The battle computer shoots and takes the step in one turn; a shot is worth the step.
+    CombatEngine ai = battle({stack(archer, 4, true)}, {stack(troop("Foe", 5, 5, 60, 3), 3, false)});
+    ai.teleportUnit(true, 0, at(3, 3));
+    ai.teleportUnit(false, 0, at(8, 3));
+    CombatAI::takeTurn(ai);
+    CHECK(!ai.hasPendingSteps());
+    CHECK(isTurn(ai, false, 0));
+    CHECK(ai.enemyArmy().stacks[0].totalHp() < 180);
+    const UnitType* plainArcher = troop("Plain Archer", 10, 6, 20, 4, 8);
+    CombatEngine plain = battle({stack(plainArcher, 4, true)}, {stack(troop("Foe", 5, 5, 60, 3), 3, false)});
+    plain.teleportUnit(true, 0, at(3, 3));
+    plain.teleportUnit(false, 0, at(8, 3));
+    CombatEngine traited = battle({stack(archer, 4, true)}, {stack(troop("Foe", 5, 5, 60, 3), 3, false)});
+    traited.teleportUnit(true, 0, at(3, 3));
+    traited.teleportUnit(false, 0, at(8, 3));
+    auto shot = [](const CombatEngine& eng) {
+        for (const auto& c : CombatAI::scoreActions(eng)) if (c.kind == CombatAI::Candidate::Kind::Attack) return c.score;
+        return -1e9;
+    };
+    CHECK(shot(traited) >= shot(plain));
+}
+
+SUITE("Traits — charge: +5% per hex walked before the strike, at most +25%") {
+    const UnitType* knight = troop("Rider Knight", 10, 10, 60, 8, 0, {"charge"});
+    auto strike = [&](int walk) {
+        CombatEngine eng = battle({stack(knight, 2, true)}, {stack(troop("Target", 5, 1, 1000), 1, false)});
+        const HexCoord t = at(10, 3);
+        eng.teleportUnit(false, 0, t);
+        eng.teleportUnit(true, 0, step(t, 3, walk + 1));
+        const HexCoord from = step(t, 3);
+        const double preview = eng.previewAttack(0, from).damage.avg;
+        eng.drainEvents();
+        REQUIRE(eng.doAttackFrom(from, 0));
+        return std::make_pair(preview, damageTo(eng.drainEvents(), false, 0));
+    };
+    const auto still = strike(0), three = strike(3), seven = strike(7);
+    CHECK(still.second > 0);
+    CHECK_EQ(three.second, still.second * 115 / 100);
+    CHECK_EQ(seven.second, still.second * 125 / 100);             // capped
+    CHECK_NEAR(three.first / still.first, 1.15, 0.01);
+}
+
+// ── The battle computer ───────────────────────────────────────────────────────
+
+SUITE("AI — slides an enemy into its own side's zone") {
+    // The pit (40 a stack walking in) lies three hexes from the brute; the hurler is weak.
+    const UnitType* digger = troop("Digger", 10, 1, 50);
+    const UnitType* hurler = troop("Hurler", 9, 1, 50);
+    const UnitType* brute = troop("Brute", 5, 20, 50, 3);
+    CombatEngine eng = battle({stack(digger, 1, true, {"pit"}), stack(hurler, 1, true, {"hurl"})}, {stack(brute, 1, false)});
+    const HexCoord e = at(7, 3);
+    eng.teleportUnit(false, 0, e);
+    eng.teleportUnit(true, 1, step(e, 3));
+    eng.teleportUnit(true, 0, at(1, 0));
+    const HexCoord pit = at(7, 0);
+    REQUIRE(eng.useAbility("pit", pit));
+    REQUIRE(isTurn(eng, true, 1));
+    const auto choice = CombatAI::chooseAction(eng);
+    CHECK(choice.kind == CombatAI::Candidate::Kind::Ability);
+    CHECK(choice.ability == "hurl");
+    CHECK(choice.hasDest && eng.zones()[0].has(choice.dest));
+    // Every hurl into the pit beats every hurl elsewhere.
+    double into = -1e9, beside = -1e9;
+    for (const auto& c : CombatAI::scoreActions(eng)) {
+        if (c.ability != "hurl" || !c.hasDest) continue;
+        (eng.zones()[0].has(c.dest) ? into : beside) = std::max(eng.zones()[0].has(c.dest) ? into : beside, c.score);
+    }
+    CHECK(into > beside);
+    CombatAI::takeTurn(eng);
+    CHECK_EQ(eng.enemyArmy().stacks[0].totalHp(), 50 - 40);
+}
+
+SUITE("AI — walks round an enemy zone when a free way exists, and scores standing in it low") {
+    const UnitType* caster = troop("Trapper", 10, 1, 500);
+    const UnitType* walker = troop("Walker", 5, 5, 100, 5);
+    CombatEngine eng = battle({stack(caster, 1, true, {"caltrops"})}, {stack(walker, 4, false)});
+    eng.teleportUnit(true, 0, at(1, 3));
+    eng.teleportUnit(false, 0, at(10, 3));
+    REQUIRE(eng.useAbility("caltrops", at(7, 3)));
+    REQUIRE(isTurn(eng, false, 0));
+    double inZone = -1e9, besideZone = -1e9;
+    for (const auto& c : CombatAI::scoreActions(eng)) {
+        if (c.kind != CombatAI::Candidate::Kind::Move) continue;
+        if (c.hex == at(7, 3)) inZone = c.score;
+        if (c.hex == at(7, 5)) besideZone = c.score;          // as far west, out of the line
+    }
+    CHECK(inZone > -1e8 && besideZone > -1e8);
+    CHECK(besideZone > inZone);
+    eng.drainEvents();
+    CombatAI::takeTurn(eng);
+    CHECK_EQ(count(eng.drainEvents(), CombatEvent::Type::ZoneTriggered), 0);
+    CHECK(eng.enemyArmy().stacks[0].pos.distanceTo(at(1, 3)) < at(10, 3).distanceTo(at(1, 3)));   // it still came on
+}
+
+SUITE("AI — holds an encounter power for a better turn") {
+    // Slingers behind; a mouse that can reach them (a small gain) and an ox far off.
+    const UnitType* caller = troop("Root Caller", 10, 1, 50);
+    const UnitType* sling = troop("Slingers", 2, 40, 20, 3, 8);
+    const UnitType* mouse = troop("Mouse", 1, 2, 10, 4);
+    const UnitType* ox = troop("Ox", 1, 60, 300, 4);
+    auto setup = [&](HexCoord oxAt) {
+        CombatEngine eng = battle({stack(caller, 1, true, {"roots"}), stack(sling, 10, true)},
+                                  {stack(mouse, 1, false), stack(ox, 1, false)});
+        eng.teleportUnit(true, 0, at(3, 0));
+        eng.teleportUnit(true, 1, at(1, 3));
+        eng.teleportUnit(false, 0, at(5, 3));                      // the mouse: within a walk of the slingers
+        eng.teleportUnit(false, 1, oxAt);
+        return eng;
+    };
+    auto rootsOn = [](const CombatEngine& eng, HexCoord h) {
+        for (const auto& c : CombatAI::scoreActions(eng)) if (c.ability == "roots" && c.hex == h) return true;
+        return false;
+    };
+    // Round one, only the mouse in reach: held.
+    CombatEngine small = setup(at(12, 6));
+    REQUIRE(isTurn(small, true, 0));
+    CHECK(!rootsOn(small, at(5, 3)));
+    CHECK(CombatAI::chooseAction(small).ability != "roots");
+    // The ox within a walk of the slingers: worth it now.
+    CombatEngine big = setup(at(5, 5));
+    REQUIRE(isTurn(big, true, 0));
+    const auto choice = CombatAI::chooseAction(big);
+    CHECK(choice.ability == "roots");
+    CHECK(choice.hex == at(5, 5));
+    // By round 5 the reserve has faded: the small gain is taken.
+    for (int n = 0; n < 200 && !(small.roundNumber() == 5 && isTurn(small, true, 0)); ++n) small.doDefend();
+    REQUIRE(small.roundNumber() == 5 && isTurn(small, true, 0));
+    CHECK(rootsOn(small, at(5, 3)));
+}
+
+SUITE("AI — displacing into a start-only hazard earns the next tick, crossing it does not") {
+    auto caster = troop("Flame", 10, 1, 50);
+    auto hurler = troop("Hurler", 9, 1, 50);
+    auto brute = troop("Brute", 5, 20, 50, 3);
+    auto eng = battle({stack(caster, 1, true, {"fire_pots"}), stack(hurler, 1, true, {"hurl"})},
+                      {stack(brute, 1, false)});
+    const auto origin = at(7, 3), flame = at(7, 1);
+    eng.teleportUnit(true, 0, at(3, 1));
+    eng.teleportUnit(true, 1, step(origin, 3));
+    eng.teleportUnit(false, 0, origin);
+    REQUIRE(eng.useAbility("fire_pots", flame));
+    auto choice = CombatAI::chooseAction(eng);
+    REQUIRE(choice.ability == "hurl");
+    CHECK(choice.dest == flame);
+    REQUIRE(CombatAI::useCandidate(eng, choice));
+    CHECK_EQ(eng.enemyArmy().stacks[0].totalHp(), 41);
+}
+
+SUITE("Items — any troop may spend the shared power, without consuming its attack") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    auto u = troop("Guard", 10, 4, 50);
+    auto a = stack(u, 1, true), b = stack(u, 1, true), enemy = stack(u, 1, false);
+    for (auto* st : {&a, &b, &enemy})
+        for (auto id : {"item_rally", "item_ward"}) {
+            const auto* power = rm.abilities().find(id);
+            REQUIRE(power && power->armyItem);
+            st->grant(power);
+        }
+    auto eng = battle({a, b}, {enemy});
+    eng.teleportUnit(true, 0, at(2, 1));
+    eng.teleportUnit(true, 1, at(2, 2));
+    REQUIRE(eng.useAbility("item_rally", {}));
+    CHECK(isTurn(eng, true, 0));
+    CHECK_EQ(eng.activeUnit().effectiveAttack(), 9);
+    CHECK_EQ(eng.playerArmy().stacks[1].effectiveAttack(), 9);
+    CHECK(!eng.useAbility("item_ward", {}));
+    eng.doDefend();
+    REQUIRE(isTurn(eng, true, 1));
+    CHECK(!eng.useAbility("item_rally", {}));
+    CHECK(!eng.useAbility("item_ward", {}));
+    eng.doDefend();
+    CHECK(eng.useAbility("item_ward", {}));
+}
+
+SUITE("AI — four quiet rounds trigger pursuit until damage resumes") {
+    auto u = troop("Guard", 10, 4, 50);
+    auto eng = battle({stack(u, 1, true)}, {stack(u, 1, false)});
+    eng.teleportUnit(true, 0, at(1, 3));
+    eng.teleportUnit(false, 0, at(11, 3));
+    for (int i = 0; i < 8; ++i) {
+        CHECK(!eng.stalled());
+        eng.doDefend();
+    }
+    REQUIRE(eng.stalled());
+    CombatAI::takeTurn(eng);
+    CHECK(eng.playerArmy().stacks[0].pos != at(1, 3) || eng.enemyArmy().stacks[0].pos != at(11, 3));
+    for (int i = 0; i < 5 && eng.stalled(); ++i) CombatAI::takeTurn(eng);
+    CHECK(!eng.stalled());
+}
+
+SUITE("Combos — specialized follow-ups scale and the preview matches the hit") {
+    auto caster = troop("Binder", 10, 1, 50);
+    auto fighter = troop("Finisher", 9, 100, 50);
+    auto enemy = troop("Target", 1, 1, 1000);
+    for (int level : {1, 3, 5, 10}) {
+        auto hero = CombatUnit::companion(fighter, level, true);
+        auto eng = battle({stack(caster, 1, true, {"weaken_it"}), hero}, {stack(enemy, 1, false)});
+        eng.teleportUnit(true, 0, at(1, 0));
+        eng.teleportUnit(true, 1, at(5, 3));
+        eng.teleportUnit(false, 0, at(6, 3));
+        REQUIRE(eng.useAbility("weaken_it", at(6, 3)));
+        const auto preview = eng.previewAttack(0);
+        const int expected = level == 1 ? 0 : level == 3 ? 15 : level == 5 ? 27 : 55;
+        CHECK_EQ(preview.comboPct, expected);
+        CHECK_EQ(preview.damage.min, 100 + expected);
+        CHECK_EQ(preview.damage.max, preview.damage.min);
+        eng.drainEvents();
+        eng.doAttackFrom(eng.activeUnit().pos, 0);
+        CHECK_EQ(damageTo(eng.drainEvents(), false, 0), preview.damage.min);
+    }
+    UnitType elite = *fighter;
+    elite.tier = 5;
+    const auto u = stack(&elite, 1, true);
+    CHECK_EQ(CombatEngine::comboPct(u, true, kSlowed, false), 27);
+    CHECK_EQ(CombatEngine::comboPct(u, false, kSlowed, false), 0);
+    CHECK_EQ(CombatEngine::comboPct(u, true, kWeakened, false), 0);
+    CHECK_EQ(CombatEngine::comboPct(u, false, kDazed, false), 27);
+    CHECK_EQ(CombatEngine::comboPct(u, true, kPoisoned | kImmobilized, true), 27);
+    CHECK_EQ(CombatEngine::comboPct(u, false, 0, false), 0);
+}

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/storm_caller.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+faction = "symmachy"
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(52, 27, 231, 257), Rect2i(363, 23, 227, 261), Rect2i(674, 19, 223, 264), Rect2i(977, 19, 229, 265), Rect2i(54, 336, 224, 260), Rect2i(360, 334, 231, 263), Rect2i(665, 333, 232, 264), Rect2i(977, 332, 236, 265), Rect2i(37, 653, 242, 258), Rect2i(342, 643, 237, 268), Rect2i(641, 643, 276, 268), Rect2i(978, 645, 239, 266), Rect2i(23, 964, 247, 261), Rect2i(334, 964, 251, 256), Rect2i(655, 973, 247, 246), Rect2i(974, 984, 230, 233)])
+pose_offsets = {10: Vector2(19, 0)}
+reference_height = 264.0
+seconds_per_hex = 0.240
+walk_cycle_seconds = 0.620
+windup = 0.24
+recovery = 0.20
+hit_seconds = 0.32
+slash = false
+projectile = "orb"
+release = Vector2(26, -34)

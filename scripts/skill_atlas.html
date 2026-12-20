@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raids of Umm · Skill atlas</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:32px 5%;max-width:1220px;background:#102322;color:#eee9d9;font:16px/1.5 system-ui}
+h1,h2{font:normal 2.4em Georgia;margin:.35em 0}h2{font-size:1.75em}small,output{color:#92cec1}header,section{margin-bottom:28px}
+label,button,b,summary strong{color:#f5c376}label,button{font-weight:600}button,input,select{background:#193631;color:inherit;padding:10px;border:1px solid #487168;border-radius:5px;font:inherit}
+button,select,summary{cursor:pointer}button[aria-pressed=true]{color:#102322;background:#f5c376}
+button{min-width:44px}button:hover,summary:hover{background:#32514b}
+#scales,#timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(228px,1fr));gap:8px;margin:14px 0}
+#timeline{grid-template-columns:repeat(auto-fit,minmax(115px,1fr))}article{background:#193631;padding:14px;border-radius:5px}article b{display:block;font:24px Georgia;margin-top:8px}article small{display:block}
+nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}input{flex:auto;min-width:0;width:220px}
+summary{padding:12px 4px;display:grid;grid-template-columns:1fr 1.4fr 1.2fr;gap:8px;align-items:center}
+summary:before{display:none}summary span:before{content:'＋ ';color:#92cec1}details[open]>summary span:before{content:'− '}
+details{border-top:1px solid #365753}details p,pre{margin:0 12px 14px;overflow-wrap:anywhere}pre{white-space:pre-wrap;font-size:13px;color:#a8d7ce}
+@media(max-width:680px){summary{grid-template-columns:1fr}summary strong,summary small{padding-left:24px}body{padding:18px 4%}}
+#board{position:relative;width:min(100%,390px);aspect-ratio:1.13;margin:auto}
+#board span{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);width:18%;height:24%;background:#213d39;font-size:clamp(11px,3vw,14px)}
+#board .core{background:#ffbf69;color:#30220d}#board .edge{background:#8c4230;color:white}
+#progression>div{padding:7px 0;border-bottom:1px solid #365753}
+#progression small{display:inline-block;min-width:85px}
+#progression .fork{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:8px;margin:6px 0}
+#progression .fork button{text-align:left}
+#progression button[aria-pressed=true]{color:#102322}
+#progression button{padding:5px 10px}
+</style>
+<header><small>RAIDS OF UMM　 /　 SYSTEM DESIGN</small><h1>Skill atlas</h1>
+Choose a rank to compare proposed values. Ranks are presets. Explore damage and duration independently below.</header>
+<section><nav id="ranks"><label>Rank</label></nav><div id="scales"></div>
+<label for="walk">Base walk</label> <select id="walk"></select> <output id="result"></output></section>
+<section>
+<h2>Ice</h2>
+<p>Defence protects against weapons. Resistance reduces elemental damage and the chance of Slow from Ice. Use Base walk above to try a different target.</p>
+<nav><label for="resist">Resistance</label><select id="resist"></select>
+<button id="castIce">Cast Ice</button></nav>
+<article><b id="iceStats"></b><p id="iceWalk"></p><output id="iceRoll" aria-live="polite"></output></article>
+<small>One roll per surviving target stack. Resistance applies across all examples below.</small>
+</section>
+<section>
+<h2>Fire &amp; splash</h2>
+<p>Fire lingers on the ground through the next two rounds. Enemies take damage on entry and at turn start. Wildfire adds an optional spread roll.</p>
+<label id="wild"><input style="width:auto" id="spread" type="checkbox"> Wildfire mastery</label>
+<nav><label for="spell">Ability</label><select id="spell"></select>
+<button id="odds">Show odds</button><button id="roll">Roll once</button></nav>
+<output id="legend" aria-live="polite"></output><div id="board"></div>
+<p id="rule"></p>
+<small>Open terrain · percentages rounded · the rank buttons change fire and poison. Splash uses each ability’s own payload.</small>
+</section>
+<section>
+<h2>Venom Gas &amp; Resistance</h2>
+<p>One exposure deals 8 base damage and weakens the stack. Poison starts on its next turn. Try a short, strong dose or a lingering one. Selecting a rank above resets both poison values.</p>
+<nav>
+<label for="dose">Damage per tick</label><select id="dose"></select>
+<label for="ticks">Ticks</label><select id="ticks"></select>
+<label for="again">Exposure</label><select id="again"><option value="1">Once</option><option value="2">Two consecutive starts</option></select>
+
+</nav>
+<div id="timeline"></div>
+<output id="total" aria-live="polite"></output>
+<p><small>Set Resistance above to compare both hazards. Each damage packet rounds separately. Assumes the stack survives. Live values are 5 × 3 with no mitigation.</small></p>
+</section>
+<section>
+<h2>Friendly Drag</h2>
+<p>Try a Drag II pull along the middle row. Each example starts with an unused reaction and clear terrain.</p>
+<nav><label for="play">Tactic</label><select id="play"><option>Position a Mauler</option><option>Rescue a shooter</option></select>
+<button id="pull">Drag ally</button><button id="leave">Enemy walks away</button><button id="resetPlay">Reset</button></nav>
+<div id="lane" style="width:88%;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;text-align:center;font-size:clamp(12px,3vw,16px)"></div>
+<p><output id="reaction" aria-live="polite"></output></p>
+<small>Opportunity Strike · Mauler, Stone Guard and Frost Giant. One opportunity strike per stack per round. Forced movement still triggers hazards.</small>
+</section>
+<section>
+<h2>Character progression</h2>
+<p>Choose a path, then pick one of two upgrades at each fork. Fixed unlocks happen automatically.</p>
+<nav><label for="branch">Path</label><select style="max-width:100%" id="branch"></select></nav>
+<article id="progression"></article>
+<nav><button id="nextLevel">Add level</button><button id="clearBuild">Reset this path</button></nav>
+<p>Level 10 completes the kit. Later levels revisit earlier skills. Changing a pick clears any later selections that no longer fit. Plans last until you reload.</p>
+</section>
+<h2>Battle abilities</h2>
+<nav><input id="query" type="search" aria-label="Search abilities" placeholder="Skill, effect, faction or owner…">
+<select id="kind" aria-label="Ability type"><option value="">All types</option><option>active</option><option>aura</option><option>passive</option></select>
+<output id="count"></output></nav>
+<small>Expand a row for base effects and grants. Trained characters choose their improvements. Retired classes retain level growth.</small>
+<div id="list"></div>
+<details><summary><span>Other systems</span><strong>Commander, spells &amp; tags</strong><small>Separate data · includes story and unused tags</small></summary><!-- appendix --></details>
+<script>
+const [scales, abilities, paths] = /* data */;
+const el = id => document.getElementById(id);
+function add(parent,tag,text){
+  const child=document.createElement(tag);
+  child.textContent=text;
+  parent.append(child);
+  return child;
+}
+for(const n of [0,10,20,30,40,50]) add(el('resist'),'option',n+'%').value=n;
+function mitigate(damage){
+  return Math.round(damage*(100-Number(el('resist').value))/100);
+}
+function previewIce(cast=false){
+  const [baseDamage,baseChance]=scales.find(s=>s[0]==='Ice')[2][rank-1];
+  const chance=mitigate(baseChance);
+  const walk=Number(el('walk').value);
+  const cap=scales.find(s=>s[0]==='Slow')[2][2];
+  const useful=walk>cap;
+  el('iceStats').textContent='Ice '+rank+' · '+mitigate(baseDamage)+' damage · '+chance+'% chance of Slow III';
+  el('iceWalk').textContent=useful?
+    'Next turn · '+chance+'% to walk '+cap+' hexes or '+(100-chance)+'% to walk '+walk+'.':
+    'Already at or below the cap. Walk stays at '+walk+' hexes.';
+  let result='';
+  if(cast){
+    const roll=1+Math.floor(Math.random()*100);
+    result='Rolled '+roll+' / 100 · '+(roll>chance?'No Slow':useful?'Slowed for one turn':'Slow applied without reducing movement');
+  }
+  el('iceRoll').textContent=result;
+}
+el('castIce').onclick=()=>previewIce(true);
+el('resist').onchange=()=>{simulate();paint();previewIce()};
+const spells=abilities.filter(a=>a.effects[0].type==='scatter'||a.effects[0].zone==='fire');
+for(const a of spells) add(el('spell'),'option',a.name).value=a.id;
+el('spell').value='beacon_fire';
+const hexes=[];
+for(let q=-2;q<=2;q++) for(let r=-2;r<=2;r++)
+  if(Math.abs(q+r)<=2) hexes.push({q,r});
+function distance(a,b){
+  const q=a.q-b.q,r=a.r-b.r;
+  return Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r));
+}
+function possibilities(a){
+  const e=a.effects[0];
+  if(e.type==='scatter'){
+    const aim=e.accuracy??50;
+    return hexes.filter(h=>distance(h,{q:0,r:0})<=1).map(h=>{
+      const direct=!h.q&&!h.r;
+      return {p:direct?aim:(100-aim)/6,label:direct?'On aim':'Drifted one hex',
+        damage(cell){
+          const d=distance(h,cell);
+          return d===0?e.damage:d===1?e.splash:0;
+        }};
+    }).filter(o=>o.p);
+  }
+  const fire=scales.find(s=>s[0]==='Fire / Hazard')[2][rank-1];
+  const end=e.length-2;
+  const spread=el("spread").checked;
+  return (spread?[0,-1,1]:[0]).map(side=>({
+    p:spread?(side?12.5:75):100,label:side===0?'Original wall':side<0?'Left end ignites':'Right end ignites',
+    damage(cell){
+      if(cell.r!==0) return 0;
+      const core=cell.q>=-1&&cell.q<=end;
+      const extra=(side<0&&cell.q===-2)||(side>0&&cell.q===end+1);
+      return core||extra?mitigate(fire):0;
+    }
+  }));
+}
+function paint(roll=false){
+  const a=spells.find(s=>s.id===el('spell').value);
+  const scatter=a.effects[0].type==='scatter';
+  el("wild").hidden=scatter;
+  const options=possibilities(a);
+  let selected;
+  if(roll){
+    let face=Math.random()*100;
+    selected=options.find(o=>(face-=o.p)<0)??options.at(-1);
+  }
+  el('board').replaceChildren();
+  for(const h of hexes){
+    const odds=options.reduce((p,o)=>p+(o.damage(h)?o.p:0),0);
+    const value=selected?selected.damage(h):odds;
+    const cell=add(el('board'),'span',value?(roll?value:Math.round(value*10)/10+'%'):'·');
+    cell.style.left=(50+19*(h.q+h.r/2))+'%';
+    cell.style.top=(50+19*h.r)+'%';
+    if(value) cell.className=roll||odds>99.99?'core':'edge';
+    if(scatter&&!h.q&&!h.r) cell.textContent+=' ◎';
+  }
+  el('legend').textContent=roll?selected.label+' · damage per affected stack':'Chance each hex is affected';
+  el('rule').textContent=scatter?
+    (a.effects[0].accuracy??50)+'% on aim (◎). One thrower on open ground. Raw impact includes friendly fire and excludes later clouds.':
+    'Fire '+rank+' · '+mitigate(5*rank)+' damage per trigger after Resistance. '+(el('spread').checked?'Next round, 75% unchanged or 12.5% at either end. Only one extra hex can ignite.':'The wall holds its shape.');
+}
+el('spread').onchange=el('spell').onchange=()=>paint();
+el('roll').onclick=()=>paint(true);
+el('odds').onclick=()=>paint();
+function simulate(){
+  const dose=Number(el('dose').value);
+  const ticks=Number(el('ticks').value);
+  const exposures=Number(el('again').value);
+  let lost=0, resisted=0;
+  el('timeline').replaceChildren();
+  for(let turn=1;turn<=exposures+ticks;turn++){
+    const poison=turn>1?dose:0;
+    const gas=turn<=exposures?8:0;
+    const blocked=poison+gas-mitigate(poison)-mitigate(gas);
+    const hit=poison+gas-blocked;
+    resisted+=blocked;
+    lost+=hit;
+    const card=add(el('timeline'),'article','Start '+turn);
+    add(card,'b',hit+' HP lost');
+    if(poison) add(card,'small',poison+' poison');
+    if(gas) add(card,'small','8 gas · '+(turn===1?'apply':'refresh'));
+    if(blocked) add(card,'small',blocked+' resisted');
+  }
+  el('total').textContent=lost+' HP lost · '+resisted+' resisted · '+(lost+resisted)+' incoming';
+}
+for(const id of ['dose','ticks','again']){
+  if(id==='dose'||id==='ticks'){
+    for(let n=1;n<=(id==='dose'?10:6);n++) add(el(id),'option',n);
+  }
+  el(id).onchange=simulate;
+}
+let rank=3;
+function compare(){
+  el('scales').replaceChildren();
+  for(const [name,unit,values] of scales){
+    const card=add(el('scales'),'article',name);
+    const value=values[rank-1];
+    add(card,'b',name==='Ice'?value.join(' / ')+'%':Array.isArray(value)?value.join(' × '):value);
+    add(card,'small',unit);
+  }
+  for(const btn of el('ranks').querySelectorAll('button'))
+    btn.setAttribute('aria-pressed', Number(btn.value)===rank);
+  const [dose,ticks]=scales.find(s=>s[0]==='Poison')[2][rank-1];
+  el('dose').value=dose;
+  el('ticks').value=ticks;
+  simulate();
+  paint();
+  previewWalk();
+}
+function previewWalk(){
+  previewIce();
+  const base=Number(el('walk').value);
+  const cap=scales.find(s=>s[0]==='Slow')[2][rank-1];
+  el('result').textContent='Slow leaves '+Math.min(base,cap)+' hexes'+(base<=cap?' · no effect':' · loses '+(base-cap));
+}
+for(let n=1;n<=5;n++){
+  const btn=add(el('ranks'),'button',n);
+  btn.value=n;
+  btn.onclick=()=>{rank=n; compare()};
+}
+for(let n=2;n<=7;n++) add(el('walk'),'option',n);
+el('walk').value=4;
+el('walk').onchange=previewWalk;
+compare();
+function showPlay(step=0){
+  const rescue=el('play').selectedIndex===1;
+  const lane=el('lane');
+  lane.replaceChildren();
+  const foe=rescue?3:1;
+  const ally=step?1:3;
+  for(let i=0;i<8;i++){
+    const friendly=i===ally+4||i===4;
+    const enemy=i===foe+(step===2?1:0);
+    const cell=add(lane,'div',i===4?'Caster':friendly?(rescue?'Shooter':'Mauler'):enemy?(rescue?'Giant':'Enemy'):'·');
+    cell.style.padding='14px 0';
+    if(i<4) cell.style.transform='translateX(50%)';
+    cell.style.background=friendly?'#206258':enemy?'#8c4230':'#193631';
+    cell.style.clipPath='polygon(50% 0,100% 20%,100% 80%,50% 100%,0 80%,0 20%)';
+  }
+  el('pull').disabled=step!==0;
+  el('leave').hidden=rescue;
+  el('leave').disabled=step!==1;
+  const setup=['Pull the Mauler two hexes left to cover the enemy.','Mauler in reach. No hit on arrival. Reaction ready.','The enemy leaves reach. Mauler strikes once before the enemy escapes, assuming it survives. Reaction spent.'];
+  el('reaction').textContent=rescue?(step?'Shooter safe. Forced movement does not spend the giant’s reaction.':'The shooter is in the enemy giant’s reach.'):setup[step];
+}
+el('play').onchange=el('resetPlay').onclick=()=>showPlay();
+el('pull').onclick=()=>showPlay(1);
+el('leave').onclick=()=>showPlay(2);
+showPlay();
+for(const path of Object.keys(paths)) add(el('branch'),'option',path);
+const byId=new Map(abilities.map(a=>[a.id,a]));
+const builds=new Map();
+function showPath(){
+  const branch=el('branch').value;
+  const path=paths[branch];
+  if(!builds.has(branch)) builds.set(branch,{last:12,picks:{}});
+  const {last,picks}=builds.get(branch);
+  el('nextLevel').disabled=last>=path.max;
+  const known=[],spent=new Set();
+  el('progression').replaceChildren();
+  for(let level=1;level<=last;level++){
+    const row=add(el('progression'),'div','');
+    add(row,'small','Level '+level);
+    const grant=path[level];
+    if(grant && (level===1 || grant.length===1)){
+      known.push(...grant);
+      row.append(grant.map(id=>byId.get(id).name).join(' + '));
+      if(level===10) row.append(' · '+path.mastery);
+      continue;
+    }
+    const options=[];
+    if(grant){
+      for(const id of grant) options.push([id,byId.get(id).name]);
+    }else{
+      const revisit=path.revisit[level-(path.max-path.revisit.length+1)];
+      const targetLevel=revisit??level;
+      const focus=targetLevel<=11?targetLevel-1:1;
+      const id=focus===1?path[1][targetLevel-12]:path[focus].find(key=>known.includes(key));
+      if(!id || (revisit && !picks[revisit])){
+        row.append('Choose the level '+(id?revisit:focus)+' option first.');
+        delete picks[level];
+        continue;
+      }
+      const skill=byId.get(id);
+      skill.upgrades.forEach((effect,index)=>{
+        const key=id+'/'+index;
+        if(!spent.has(key)) options.push([key,skill.name+' · '+effect]);
+      });
+      if(revisit){
+        const stat=level%2?'Defence':'Attack';
+        options.push([stat,stat+' +1']);
+      }
+    }
+    const pair=options.slice(0,2);
+    if(!pair.some(([key])=>key===picks[level])) delete picks[level];
+    if(picks[level]){
+      if(grant) known.push(picks[level]);
+      else spent.add(picks[level]);
+    }
+    const fork=add(row,'div','');
+    fork.className='fork';
+    fork.id='pick'+level;
+    fork.setAttribute('role','group');
+    fork.setAttribute('aria-label','Level '+level);
+    for(const [key,label] of pair){
+      const button=add(fork,'button',label);
+      button.setAttribute('aria-pressed',picks[level]===key);
+      button.onclick=()=>{
+        picks[level]=key;
+        showPath();
+        el(fork.id).querySelector('[aria-pressed=true]').focus({preventScroll:true});
+      };
+    }
+  }
+}
+el('branch').onchange=showPath;
+el('nextLevel').onclick=()=>{builds.get(el('branch').value).last++;showPath()};
+el('clearBuild').onclick=()=>{builds.delete(el('branch').value);showPath()};
+showPath();
+const cards=abilities.sort((a,b)=>a.name.localeCompare(b.name)).map(a=>{
+  const row=add(el('list'),'details','');
+  const head=add(row,'summary','');
+  add(head,'span',a.name);
+  add(head,'strong',a.recipe);
+  add(head,'small',a.note);
+  const cost=a.kind!=='active'?a.kind:[a.army_item?'shared item':a.encounter?'once per battle':a.cooldown?'cooldown '+a.cooldown:'repeatable',a.ends_turn===false?'free action':'uses action',a.attack||a.targeting].join(' · ');
+  add(row,'p',cost+'  /  '+a.id);
+  add(row,'p',a.description);
+  add(row,'p',a.sources.join('  /  '));
+  const raw=add(row,'details','');
+  add(add(raw,'summary',''),'span','Live effects');
+  add(raw,'pre',JSON.stringify(a.effects,null,2));
+  return {row,kind:a.kind,search:[a.name,a.id,a.recipe,a.note,a.sources.join(' '),cost].join(' ').toLowerCase()};
+});
+function filter(){
+  let count=0;
+  for(const c of cards){
+    c.row.hidden=!!((el('kind').value && el('kind').value!==c.kind)||!c.search.includes(el('query').value.trim().toLowerCase()));
+    if(!c.row.hidden) count++;
+  }
+  el('count').textContent=count+' / '+cards.length;
+}
+el('query').oninput=el('kind').onchange=filter;
+filter();
+</script></html>

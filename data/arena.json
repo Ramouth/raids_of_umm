@@ -1,0 +1,53 @@
+{
+  "budget": 5000,
+  "seed": 1,
+  "layouts": ["field", "narrow_ford", "broken_ground"],
+  "armies": {
+    "cruths": {
+      "balanced": [{"id":"woad_runner","count":16},{"id":"cruth_slinger","count":11},{"id":"painted_blade","count":4},{"id":"gododdin_rider","count":2},{"id":"teulu","count":1}],
+      "focused": [{"id":"woad_runner","count":15},{"id":"cruth_slinger","count":5},{"id":"painted_blade","count":4},{"id":"gododdin_rider","count":7}],
+      "combo": [{"id":"woad_runner","count":11},{"id":"cruth_slinger","count":4},{"id":"painted_blade","count":3},{"id":"gododdin_rider","count":4},{"class":"cruth_defender","level":8,"branches":["bramble_ring","train_drag_out_1","train_bramble_ring_1","train_hook_1"]}],
+      "swarm": [{"id":"woad_runner","count":13}, {"id":"woad_runner","count":13}, {"id":"woad_runner","count":14}, {"id":"woad_runner","count":8}, {"id":"cruth_slinger","count":3}, {"id":"cruth_slinger","count":2}, {"id":"cruth_slinger","count":3}]
+    },
+    "symmachy": {
+      "balanced": [{"id":"levy_spearman","count":10},{"id":"desert_archer","count":7},{"id":"tomb_mummy","count":1},{"id":"scorpion_rider","count":7},{"id":"wind_djinn","count":3}],
+      "focused": [{"id":"levy_spearman","count":7},{"id":"desert_archer","count":2},{"id":"tomb_mummy","count":3},{"id":"dune_stalker","count":2},{"id":"wind_djinn","count":6}],
+      "combo": [{"id":"storm_caller","count":2},{"id":"desert_archer","count":1},{"id":"tomb_mummy","count":6},{"id":"wind_djinn","count":2},{"class":"symmachy_defender","level":8,"branches":["caltrops","train_caltrops_1","train_raise_palisade_1","train_pinning_stakes_1"]}]
+    },
+    "giantkin": {
+      "balanced": [{"id":"hill_giant","count":1},{"id":"giant_slinger","count":2},{"id":"giant_mauler","count":1},{"id":"giant_guard","count":2},{"id":"frost_giant","count":1}],
+      "focused": [{"id":"hill_giant","count":2},{"id":"giant_slinger","count":1},{"id":"giant_guard","count":3},{"id":"frost_giant","count":1}],
+      "combo": [{"id":"giant_slinger","count":2},{"id":"giant_guard","count":2},{"id":"frost_giant","count":2}]
+    },
+    "reedfolk": {
+      "balanced": [{"id":"reed_poler","count":7},{"id":"reed_hunter","count":7},{"id":"reed_weaver","count":3},{"id":"reed_bow","count":1},{"id":"reed_pilot","count":5}],
+      "focused": [{"id":"reed_poler","count":6},{"id":"reed_hunter","count":14},{"id":"reed_weaver","count":3},{"id":"reed_bow","count":6}],
+      "combo": [{"id":"reed_poler","count":2},{"id":"reed_hunter","count":1},{"id":"reed_weaver","count":5},{"id":"reed_bow","count":4},{"id":"reed_pilot","count":5}]
+    },
+    "below": {
+      "balanced": [{"id":"vein_grub","count":22},{"id":"vein_spitter","count":8},{"id":"vein_feeder","count":6},{"id":"vein_caller","count":1},{"id":"vein_hunter","count":1}],
+      "focused": [{"id":"vein_grub","count":7},{"id":"vein_spitter","count":10},{"id":"vein_feeder","count":10},{"id":"vein_caller","count":1},{"id":"vein_hunter","count":1}],
+      "combo": [{"id":"vein_grub","count":5},{"id":"vein_spitter","count":7},{"id":"vein_feeder","count":1},{"id":"vein_caller","count":6},{"id":"vein_hunter","count":4}],
+      "brood": [{"id":"vein_grub","count":7}, {"id":"vein_grub","count":6}, {"id":"vein_grub","count":6}, {"id":"vein_spitter","count":5}, {"id":"vein_feeder","count":7}, {"id":"vein_caller","count":3}, {"id":"vein_hunter","count":1}],
+      "elite": [{"id":"vein_feeder","count":7}, {"id":"vein_caller","count":6}, {"id":"vein_hunter","count":4}]
+    }
+  },
+  "alpha_default_layout": "open_flanks",
+  "alpha_characters": {
+    "cruths": [{"class":"cruth_defender","level":4,"branches":["bramble_ring","train_drag_out_1"]},{"class":"cruth_booster","level":4,"branches":["beacon_fire","train_beacon_fire_1"]}],
+    "symmachy": [{"class":"symmachy_defender","level":4,"branches":["caltrops","train_caltrops_1"]},{"class":"symmachy_booster","level":4,"branches":["fire_pots","train_fire_pots_1"]}],
+    "giantkin": [{"class":"giantkin_keeper","level":4,"branches":["repel","train_repel_1"]},{"class":"giantkin_breaker","level":4,"branches":["wrestler","train_hurl_1"]}],
+    "reedfolk": [{"class":"reedfolk_pilot","level":4,"branches":["guide","train_cut_channel_1"]},{"class":"reedfolk_weaver","level":4,"branches":["traps","train_pinning_stakes_1"]}],
+    "below": [{"class":"below_hunter","level":4,"branches":["trapper","train_grasping_roots_1"]},{"class":"below_caller","level":4,"branches":["spores","train_blight_1"]}]
+  },
+  "scenarios": [
+    {"name":"Open Field", "layout":"field", "first":["cruths","focused"], "second":["giantkin","balanced"], "prompt":"Can the riders reach the slingers before the shield line closes?"},
+    {"name":"Narrow Ford", "layout":"narrow_ford", "first":["symmachy","combo"], "second":["giantkin","combo"], "prompt":"Cover one crossing with caltrops. Can a Frost Giant clear the other?"},
+    {"name":"Broken Ground", "layout":"broken_ground", "first":["giantkin","combo"], "second":["below","combo"], "prompt":"Use the trees to break sight lines. Watch where a push would land."},
+    {"name":"The Press", "layout":"field", "first":["cruths","combo"], "second":["symmachy","balanced"], "prompt":"Pull a defender out of formation and send riders after the exposed stack."},
+    {"name":"Stonefall", "layout":"field", "first":["giantkin","combo"], "second":["below","brood"], "prompt":"Aim Shatterstone between the grubs. Can you catch several stacks without hitting a giant?"},
+    {"name":"The Swarm", "layout":"field", "first":["below","elite"], "second":["cruths","swarm"], "prompt":"Can one line of blight slow seven stacks without a screen?"},
+    {"name":"The Cut", "layout":"narrow_ford", "first":["reedfolk","combo"], "second":["giantkin","focused"], "prompt":"Block a crossing, then cut a new lane before the giants reach the bows."},
+    {"name":"The Dead Ground", "layout":"broken_ground", "first":["below","focused"], "second":["symmachy","focused"], "prompt":"Keep Feeders beside a dying enemy. Can the archers deny them a second kill?"}
+  ]
+}

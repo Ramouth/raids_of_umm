@@ -1,0 +1,601 @@
+army,faction,tactic,opponent_tactic,runs,wins,losses,unfinished,win_pct
+all,Veined,powers,any,3600,1494,2106,0,41.5
+all,Veined,powers,powers,720,304,416,0,42.2
+all,Veined,powers,rush,720,376,344,0,52.2
+all,Veined,powers,skirmish,720,291,429,0,40.4
+all,Veined,powers,standard,720,305,415,0,42.4
+all,Veined,powers,stonewall,720,218,502,0,30.3
+all,Veined,rush,any,3600,1115,2484,1,31.0
+all,Veined,rush,powers,720,195,525,0,27.1
+all,Veined,rush,rush,720,300,420,0,41.7
+all,Veined,rush,skirmish,720,217,503,0,30.1
+all,Veined,rush,standard,720,197,523,0,27.4
+all,Veined,rush,stonewall,720,206,513,1,28.6
+all,Veined,skirmish,any,3600,1664,1936,0,46.2
+all,Veined,skirmish,powers,720,375,345,0,52.1
+all,Veined,skirmish,rush,720,446,274,0,61.9
+all,Veined,skirmish,skirmish,720,258,462,0,35.8
+all,Veined,skirmish,standard,720,372,348,0,51.7
+all,Veined,skirmish,stonewall,720,213,507,0,29.6
+all,Veined,standard,any,3600,1479,2121,0,41.1
+all,Veined,standard,powers,720,300,420,0,41.7
+all,Veined,standard,rush,720,376,344,0,52.2
+all,Veined,standard,skirmish,720,287,433,0,39.9
+all,Veined,standard,standard,720,297,423,0,41.2
+all,Veined,standard,stonewall,720,219,501,0,30.4
+all,Veined,stonewall,any,3600,1576,2024,0,43.8
+all,Veined,stonewall,powers,720,364,356,0,50.6
+all,Veined,stonewall,rush,720,410,310,0,56.9
+all,Veined,stonewall,skirmish,720,253,467,0,35.1
+all,Veined,stonewall,standard,720,360,360,0,50.0
+all,Veined,stonewall,stonewall,720,189,531,0,26.2
+all,Cruths,powers,any,3600,1573,2027,0,43.7
+all,Cruths,powers,powers,720,325,395,0,45.1
+all,Cruths,powers,rush,720,388,332,0,53.9
+all,Cruths,powers,skirmish,720,300,420,0,41.7
+all,Cruths,powers,standard,720,313,407,0,43.5
+all,Cruths,powers,stonewall,720,247,473,0,34.3
+all,Cruths,rush,any,3600,1144,2456,0,31.8
+all,Cruths,rush,powers,720,228,492,0,31.7
+all,Cruths,rush,rush,720,260,460,0,36.1
+all,Cruths,rush,skirmish,720,230,490,0,31.9
+all,Cruths,rush,standard,720,219,501,0,30.4
+all,Cruths,rush,stonewall,720,207,513,0,28.8
+all,Cruths,skirmish,any,3600,1290,2310,0,35.8
+all,Cruths,skirmish,powers,720,290,430,0,40.3
+all,Cruths,skirmish,rush,720,333,387,0,46.2
+all,Cruths,skirmish,skirmish,720,219,501,0,30.4
+all,Cruths,skirmish,standard,720,290,430,0,40.3
+all,Cruths,skirmish,stonewall,720,158,562,0,21.9
+all,Cruths,standard,any,3600,1569,2031,0,43.6
+all,Cruths,standard,powers,720,324,396,0,45.0
+all,Cruths,standard,rush,720,385,335,0,53.5
+all,Cruths,standard,skirmish,720,297,423,0,41.2
+all,Cruths,standard,standard,720,313,407,0,43.5
+all,Cruths,standard,stonewall,720,250,470,0,34.7
+all,Cruths,stonewall,any,3600,1194,2406,0,33.2
+all,Cruths,stonewall,powers,720,266,454,0,36.9
+all,Cruths,stonewall,rush,720,287,433,0,39.9
+all,Cruths,stonewall,skirmish,720,195,525,0,27.1
+all,Cruths,stonewall,standard,720,262,458,0,36.4
+all,Cruths,stonewall,stonewall,720,184,536,0,25.6
+all,Giantkin,powers,any,3600,2155,1445,0,59.9
+all,Giantkin,powers,powers,720,474,246,0,65.8
+all,Giantkin,powers,rush,720,539,181,0,74.9
+all,Giantkin,powers,skirmish,720,333,387,0,46.2
+all,Giantkin,powers,standard,720,472,248,0,65.6
+all,Giantkin,powers,stonewall,720,337,383,0,46.8
+all,Giantkin,rush,any,3600,2131,1469,0,59.2
+all,Giantkin,rush,powers,720,442,278,0,61.4
+all,Giantkin,rush,rush,720,543,177,0,75.4
+all,Giantkin,rush,skirmish,720,331,389,0,46.0
+all,Giantkin,rush,standard,720,448,272,0,62.2
+all,Giantkin,rush,stonewall,720,367,353,0,51.0
+all,Giantkin,skirmish,any,3600,2126,1474,0,59.1
+all,Giantkin,skirmish,powers,720,429,291,0,59.6
+all,Giantkin,skirmish,rush,720,453,267,0,62.9
+all,Giantkin,skirmish,skirmish,720,432,288,0,60.0
+all,Giantkin,skirmish,standard,720,433,287,0,60.1
+all,Giantkin,skirmish,stonewall,720,379,341,0,52.6
+all,Giantkin,standard,any,3600,2159,1441,0,60.0
+all,Giantkin,standard,powers,720,476,244,0,66.1
+all,Giantkin,standard,rush,720,539,181,0,74.9
+all,Giantkin,standard,skirmish,720,328,392,0,45.6
+all,Giantkin,standard,standard,720,472,248,0,65.6
+all,Giantkin,standard,stonewall,720,344,376,0,47.8
+all,Giantkin,stonewall,any,3600,2087,1513,0,58.0
+all,Giantkin,stonewall,powers,720,434,286,0,60.3
+all,Giantkin,stonewall,rush,720,470,250,0,65.3
+all,Giantkin,stonewall,skirmish,720,406,314,0,56.4
+all,Giantkin,stonewall,standard,720,447,273,0,62.1
+all,Giantkin,stonewall,stonewall,720,330,390,0,45.8
+all,Reedfolk,powers,any,3600,1020,2580,0,28.3
+all,Reedfolk,powers,powers,720,151,569,0,21.0
+all,Reedfolk,powers,rush,720,249,471,0,34.6
+all,Reedfolk,powers,skirmish,720,195,525,0,27.1
+all,Reedfolk,powers,standard,720,151,569,0,21.0
+all,Reedfolk,powers,stonewall,720,274,446,0,38.1
+all,Reedfolk,rush,any,3600,941,2659,0,26.1
+all,Reedfolk,rush,powers,720,143,577,0,19.9
+all,Reedfolk,rush,rush,720,199,521,0,27.6
+all,Reedfolk,rush,skirmish,720,178,542,0,24.7
+all,Reedfolk,rush,standard,720,151,569,0,21.0
+all,Reedfolk,rush,stonewall,720,270,450,0,37.5
+all,Reedfolk,skirmish,any,3600,1375,2225,0,38.2
+all,Reedfolk,skirmish,powers,720,208,512,0,28.9
+all,Reedfolk,skirmish,rush,720,278,442,0,38.6
+all,Reedfolk,skirmish,skirmish,720,290,430,0,40.3
+all,Reedfolk,skirmish,standard,720,211,509,0,29.3
+all,Reedfolk,skirmish,stonewall,720,388,332,0,53.9
+all,Reedfolk,standard,any,3600,1066,2534,0,29.6
+all,Reedfolk,standard,powers,720,167,553,0,23.2
+all,Reedfolk,standard,rush,720,258,462,0,35.8
+all,Reedfolk,standard,skirmish,720,199,521,0,27.6
+all,Reedfolk,standard,standard,720,169,551,0,23.5
+all,Reedfolk,standard,stonewall,720,273,447,0,37.9
+all,Reedfolk,stonewall,any,3600,1816,1784,0,50.4
+all,Reedfolk,stonewall,powers,720,290,430,0,40.3
+all,Reedfolk,stonewall,rush,720,337,383,0,46.8
+all,Reedfolk,stonewall,skirmish,720,412,308,0,57.2
+all,Reedfolk,stonewall,standard,720,287,433,0,39.9
+all,Reedfolk,stonewall,stonewall,720,490,230,0,68.1
+all,Tomb Courts,powers,any,3600,2859,741,0,79.4
+all,Tomb Courts,powers,powers,720,546,174,0,75.8
+all,Tomb Courts,powers,rush,720,598,122,0,83.1
+all,Tomb Courts,powers,skirmish,720,595,125,0,82.6
+all,Tomb Courts,powers,standard,720,545,175,0,75.7
+all,Tomb Courts,powers,stonewall,720,575,145,0,79.9
+all,Tomb Courts,rush,any,3600,2343,1257,0,65.1
+all,Tomb Courts,rush,powers,720,442,278,0,61.4
+all,Tomb Courts,rush,rush,720,498,222,0,69.2
+all,Tomb Courts,rush,skirmish,720,515,205,0,71.5
+all,Tomb Courts,rush,standard,720,439,281,0,61.0
+all,Tomb Courts,rush,stonewall,720,449,271,0,62.4
+all,Tomb Courts,skirmish,any,3600,2994,606,0,83.2
+all,Tomb Courts,skirmish,powers,720,584,136,0,81.1
+all,Tomb Courts,skirmish,rush,720,619,101,0,86.0
+all,Tomb Courts,skirmish,skirmish,720,601,119,0,83.5
+all,Tomb Courts,skirmish,standard,720,591,129,0,82.1
+all,Tomb Courts,skirmish,stonewall,720,599,121,0,83.2
+all,Tomb Courts,standard,any,3600,2837,763,0,78.8
+all,Tomb Courts,standard,powers,720,547,173,0,76.0
+all,Tomb Courts,standard,rush,720,588,132,0,81.7
+all,Tomb Courts,standard,skirmish,720,592,128,0,82.2
+all,Tomb Courts,standard,standard,720,549,171,0,76.2
+all,Tomb Courts,standard,stonewall,720,561,159,0,77.9
+all,Tomb Courts,stonewall,any,3600,2992,607,1,83.1
+all,Tomb Courts,stonewall,powers,720,595,125,0,82.6
+all,Tomb Courts,stonewall,rush,720,596,123,1,82.8
+all,Tomb Courts,stonewall,skirmish,720,597,123,0,82.9
+all,Tomb Courts,stonewall,standard,720,597,123,0,82.9
+all,Tomb Courts,stonewall,stonewall,720,607,113,0,84.3
+balanced,Veined,powers,any,1200,498,702,0,41.5
+balanced,Veined,powers,powers,240,96,144,0,40.0
+balanced,Veined,powers,rush,240,135,105,0,56.2
+balanced,Veined,powers,skirmish,240,86,154,0,35.8
+balanced,Veined,powers,standard,240,96,144,0,40.0
+balanced,Veined,powers,stonewall,240,85,155,0,35.4
+balanced,Veined,rush,any,1200,346,854,0,28.8
+balanced,Veined,rush,powers,240,61,179,0,25.4
+balanced,Veined,rush,rush,240,89,151,0,37.1
+balanced,Veined,rush,skirmish,240,65,175,0,27.1
+balanced,Veined,rush,standard,240,61,179,0,25.4
+balanced,Veined,rush,stonewall,240,70,170,0,29.2
+balanced,Veined,skirmish,any,1200,567,633,0,47.2
+balanced,Veined,skirmish,powers,240,131,109,0,54.6
+balanced,Veined,skirmish,rush,240,151,89,0,62.9
+balanced,Veined,skirmish,skirmish,240,86,154,0,35.8
+balanced,Veined,skirmish,standard,240,128,112,0,53.3
+balanced,Veined,skirmish,stonewall,240,71,169,0,29.6
+balanced,Veined,standard,any,1200,497,703,0,41.4
+balanced,Veined,standard,powers,240,97,143,0,40.4
+balanced,Veined,standard,rush,240,130,110,0,54.2
+balanced,Veined,standard,skirmish,240,88,152,0,36.7
+balanced,Veined,standard,standard,240,93,147,0,38.8
+balanced,Veined,standard,stonewall,240,89,151,0,37.1
+balanced,Veined,stonewall,any,1200,607,593,0,50.6
+balanced,Veined,stonewall,powers,240,142,98,0,59.2
+balanced,Veined,stonewall,rush,240,155,85,0,64.6
+balanced,Veined,stonewall,skirmish,240,98,142,0,40.8
+balanced,Veined,stonewall,standard,240,145,95,0,60.4
+balanced,Veined,stonewall,stonewall,240,67,173,0,27.9
+balanced,Cruths,powers,any,1200,618,582,0,51.5
+balanced,Cruths,powers,powers,240,131,109,0,54.6
+balanced,Cruths,powers,rush,240,145,95,0,60.4
+balanced,Cruths,powers,skirmish,240,120,120,0,50.0
+balanced,Cruths,powers,standard,240,124,116,0,51.7
+balanced,Cruths,powers,stonewall,240,98,142,0,40.8
+balanced,Cruths,rush,any,1200,444,756,0,37.0
+balanced,Cruths,rush,powers,240,81,159,0,33.8
+balanced,Cruths,rush,rush,240,105,135,0,43.8
+balanced,Cruths,rush,skirmish,240,94,146,0,39.2
+balanced,Cruths,rush,standard,240,78,162,0,32.5
+balanced,Cruths,rush,stonewall,240,86,154,0,35.8
+balanced,Cruths,skirmish,any,1200,655,545,0,54.6
+balanced,Cruths,skirmish,powers,240,144,96,0,60.0
+balanced,Cruths,skirmish,rush,240,158,82,0,65.8
+balanced,Cruths,skirmish,skirmish,240,124,116,0,51.7
+balanced,Cruths,skirmish,standard,240,140,100,0,58.3
+balanced,Cruths,skirmish,stonewall,240,89,151,0,37.1
+balanced,Cruths,standard,any,1200,618,582,0,51.5
+balanced,Cruths,standard,powers,240,131,109,0,54.6
+balanced,Cruths,standard,rush,240,145,95,0,60.4
+balanced,Cruths,standard,skirmish,240,120,120,0,50.0
+balanced,Cruths,standard,standard,240,124,116,0,51.7
+balanced,Cruths,standard,stonewall,240,98,142,0,40.8
+balanced,Cruths,stonewall,any,1200,629,571,0,52.4
+balanced,Cruths,stonewall,powers,240,136,104,0,56.7
+balanced,Cruths,stonewall,rush,240,138,102,0,57.5
+balanced,Cruths,stonewall,skirmish,240,108,132,0,45.0
+balanced,Cruths,stonewall,standard,240,138,102,0,57.5
+balanced,Cruths,stonewall,stonewall,240,109,131,0,45.4
+balanced,Giantkin,powers,any,1200,512,688,0,42.7
+balanced,Giantkin,powers,powers,240,123,117,0,51.2
+balanced,Giantkin,powers,rush,240,150,90,0,62.5
+balanced,Giantkin,powers,skirmish,240,67,173,0,27.9
+balanced,Giantkin,powers,standard,240,121,119,0,50.4
+balanced,Giantkin,powers,stonewall,240,51,189,0,21.2
+balanced,Giantkin,rush,any,1200,458,742,0,38.2
+balanced,Giantkin,rush,powers,240,101,139,0,42.1
+balanced,Giantkin,rush,rush,240,137,103,0,57.1
+balanced,Giantkin,rush,skirmish,240,59,181,0,24.6
+balanced,Giantkin,rush,standard,240,101,139,0,42.1
+balanced,Giantkin,rush,stonewall,240,60,180,0,25.0
+balanced,Giantkin,skirmish,any,1200,511,689,0,42.6
+balanced,Giantkin,skirmish,powers,240,123,117,0,51.2
+balanced,Giantkin,skirmish,rush,240,107,133,0,44.6
+balanced,Giantkin,skirmish,skirmish,240,97,143,0,40.4
+balanced,Giantkin,skirmish,standard,240,121,119,0,50.4
+balanced,Giantkin,skirmish,stonewall,240,63,177,0,26.2
+balanced,Giantkin,standard,any,1200,518,682,0,43.2
+balanced,Giantkin,standard,powers,240,124,116,0,51.7
+balanced,Giantkin,standard,rush,240,150,90,0,62.5
+balanced,Giantkin,standard,skirmish,240,70,170,0,29.2
+balanced,Giantkin,standard,standard,240,122,118,0,50.8
+balanced,Giantkin,standard,stonewall,240,52,188,0,21.7
+balanced,Giantkin,stonewall,any,1200,432,768,0,36.0
+balanced,Giantkin,stonewall,powers,240,91,149,0,37.9
+balanced,Giantkin,stonewall,rush,240,110,130,0,45.8
+balanced,Giantkin,stonewall,skirmish,240,92,148,0,38.3
+balanced,Giantkin,stonewall,standard,240,92,148,0,38.3
+balanced,Giantkin,stonewall,stonewall,240,47,193,0,19.6
+balanced,Reedfolk,powers,any,1200,258,942,0,21.5
+balanced,Reedfolk,powers,powers,240,38,202,0,15.8
+balanced,Reedfolk,powers,rush,240,71,169,0,29.6
+balanced,Reedfolk,powers,skirmish,240,41,199,0,17.1
+balanced,Reedfolk,powers,standard,240,39,201,0,16.2
+balanced,Reedfolk,powers,stonewall,240,69,171,0,28.8
+balanced,Reedfolk,rush,any,1200,247,953,0,20.6
+balanced,Reedfolk,rush,powers,240,38,202,0,15.8
+balanced,Reedfolk,rush,rush,240,58,182,0,24.2
+balanced,Reedfolk,rush,skirmish,240,41,199,0,17.1
+balanced,Reedfolk,rush,standard,240,41,199,0,17.1
+balanced,Reedfolk,rush,stonewall,240,69,171,0,28.8
+balanced,Reedfolk,skirmish,any,1200,442,758,0,36.8
+balanced,Reedfolk,skirmish,powers,240,71,169,0,29.6
+balanced,Reedfolk,skirmish,rush,240,98,142,0,40.8
+balanced,Reedfolk,skirmish,skirmish,240,88,152,0,36.7
+balanced,Reedfolk,skirmish,standard,240,66,174,0,27.5
+balanced,Reedfolk,skirmish,stonewall,240,119,121,0,49.6
+balanced,Reedfolk,standard,any,1200,280,920,0,23.3
+balanced,Reedfolk,standard,powers,240,45,195,0,18.8
+balanced,Reedfolk,standard,rush,240,76,164,0,31.7
+balanced,Reedfolk,standard,skirmish,240,42,198,0,17.5
+balanced,Reedfolk,standard,standard,240,50,190,0,20.8
+balanced,Reedfolk,standard,stonewall,240,67,173,0,27.9
+balanced,Reedfolk,stonewall,any,1200,579,621,0,48.2
+balanced,Reedfolk,stonewall,powers,240,95,145,0,39.6
+balanced,Reedfolk,stonewall,rush,240,110,130,0,45.8
+balanced,Reedfolk,stonewall,skirmish,240,131,109,0,54.6
+balanced,Reedfolk,stonewall,standard,240,93,147,0,38.8
+balanced,Reedfolk,stonewall,stonewall,240,150,90,0,62.5
+balanced,Tomb Courts,powers,any,1200,1067,133,0,88.9
+balanced,Tomb Courts,powers,powers,240,212,28,0,88.3
+balanced,Tomb Courts,powers,rush,240,229,11,0,95.4
+balanced,Tomb Courts,powers,skirmish,240,206,34,0,85.8
+balanced,Tomb Courts,powers,standard,240,210,30,0,87.5
+balanced,Tomb Courts,powers,stonewall,240,210,30,0,87.5
+balanced,Tomb Courts,rush,any,1200,977,223,0,81.4
+balanced,Tomb Courts,rush,powers,240,189,51,0,78.8
+balanced,Tomb Courts,rush,rush,240,211,29,0,87.9
+balanced,Tomb Courts,rush,skirmish,240,205,35,0,85.4
+balanced,Tomb Courts,rush,standard,240,186,54,0,77.5
+balanced,Tomb Courts,rush,stonewall,240,186,54,0,77.5
+balanced,Tomb Courts,skirmish,any,1200,1060,140,0,88.3
+balanced,Tomb Courts,skirmish,powers,240,211,29,0,87.9
+balanced,Tomb Courts,skirmish,rush,240,222,18,0,92.5
+balanced,Tomb Courts,skirmish,skirmish,240,205,35,0,85.4
+balanced,Tomb Courts,skirmish,standard,240,211,29,0,87.9
+balanced,Tomb Courts,skirmish,stonewall,240,211,29,0,87.9
+balanced,Tomb Courts,standard,any,1200,1072,128,0,89.3
+balanced,Tomb Courts,standard,powers,240,213,27,0,88.8
+balanced,Tomb Courts,standard,rush,240,232,8,0,96.7
+balanced,Tomb Courts,standard,skirmish,240,214,26,0,89.2
+balanced,Tomb Courts,standard,standard,240,211,29,0,87.9
+balanced,Tomb Courts,standard,stonewall,240,202,38,0,84.2
+balanced,Tomb Courts,stonewall,any,1200,1108,92,0,92.3
+balanced,Tomb Courts,stonewall,powers,240,223,17,0,92.9
+balanced,Tomb Courts,stonewall,rush,240,216,24,0,90.0
+balanced,Tomb Courts,stonewall,skirmish,240,218,22,0,90.8
+balanced,Tomb Courts,stonewall,standard,240,224,16,0,93.3
+balanced,Tomb Courts,stonewall,stonewall,240,227,13,0,94.6
+combo,Veined,powers,any,1200,441,759,0,36.8
+combo,Veined,powers,powers,240,89,151,0,37.1
+combo,Veined,powers,rush,240,120,120,0,50.0
+combo,Veined,powers,skirmish,240,87,153,0,36.2
+combo,Veined,powers,standard,240,90,150,0,37.5
+combo,Veined,powers,stonewall,240,55,185,0,22.9
+combo,Veined,rush,any,1200,316,883,1,26.3
+combo,Veined,rush,powers,240,56,184,0,23.3
+combo,Veined,rush,rush,240,94,146,0,39.2
+combo,Veined,rush,skirmish,240,58,182,0,24.2
+combo,Veined,rush,standard,240,57,183,0,23.8
+combo,Veined,rush,stonewall,240,51,188,1,21.2
+combo,Veined,skirmish,any,1200,438,762,0,36.5
+combo,Veined,skirmish,powers,240,100,140,0,41.7
+combo,Veined,skirmish,rush,240,130,110,0,54.2
+combo,Veined,skirmish,skirmish,240,65,175,0,27.1
+combo,Veined,skirmish,standard,240,96,144,0,40.0
+combo,Veined,skirmish,stonewall,240,47,193,0,19.6
+combo,Veined,standard,any,1200,437,763,0,36.4
+combo,Veined,standard,powers,240,85,155,0,35.4
+combo,Veined,standard,rush,240,125,115,0,52.1
+combo,Veined,standard,skirmish,240,85,155,0,35.4
+combo,Veined,standard,standard,240,86,154,0,35.8
+combo,Veined,standard,stonewall,240,56,184,0,23.3
+combo,Veined,stonewall,any,1200,412,788,0,34.3
+combo,Veined,stonewall,powers,240,102,138,0,42.5
+combo,Veined,stonewall,rush,240,135,105,0,56.2
+combo,Veined,stonewall,skirmish,240,53,187,0,22.1
+combo,Veined,stonewall,standard,240,97,143,0,40.4
+combo,Veined,stonewall,stonewall,240,25,215,0,10.4
+combo,Cruths,powers,any,1200,309,891,0,25.8
+combo,Cruths,powers,powers,240,62,178,0,25.8
+combo,Cruths,powers,rush,240,93,147,0,38.8
+combo,Cruths,powers,skirmish,240,54,186,0,22.5
+combo,Cruths,powers,standard,240,61,179,0,25.4
+combo,Cruths,powers,stonewall,240,39,201,0,16.2
+combo,Cruths,rush,any,1200,181,1019,0,15.1
+combo,Cruths,rush,powers,240,32,208,0,13.3
+combo,Cruths,rush,rush,240,47,193,0,19.6
+combo,Cruths,rush,skirmish,240,40,200,0,16.7
+combo,Cruths,rush,standard,240,29,211,0,12.1
+combo,Cruths,rush,stonewall,240,33,207,0,13.8
+combo,Cruths,skirmish,any,1200,278,922,0,23.2
+combo,Cruths,skirmish,powers,240,61,179,0,25.4
+combo,Cruths,skirmish,rush,240,75,165,0,31.2
+combo,Cruths,skirmish,skirmish,240,46,194,0,19.2
+combo,Cruths,skirmish,standard,240,61,179,0,25.4
+combo,Cruths,skirmish,stonewall,240,35,205,0,14.6
+combo,Cruths,standard,any,1200,305,895,0,25.4
+combo,Cruths,standard,powers,240,61,179,0,25.4
+combo,Cruths,standard,rush,240,90,150,0,37.5
+combo,Cruths,standard,skirmish,240,51,189,0,21.2
+combo,Cruths,standard,standard,240,61,179,0,25.4
+combo,Cruths,standard,stonewall,240,42,198,0,17.5
+combo,Cruths,stonewall,any,1200,306,894,0,25.5
+combo,Cruths,stonewall,powers,240,68,172,0,28.3
+combo,Cruths,stonewall,rush,240,76,164,0,31.7
+combo,Cruths,stonewall,skirmish,240,53,187,0,22.1
+combo,Cruths,stonewall,standard,240,63,177,0,26.2
+combo,Cruths,stonewall,stonewall,240,46,194,0,19.2
+combo,Giantkin,powers,any,1200,974,226,0,81.2
+combo,Giantkin,powers,powers,240,201,39,0,83.8
+combo,Giantkin,powers,rush,240,219,21,0,91.2
+combo,Giantkin,powers,skirmish,240,180,60,0,75.0
+combo,Giantkin,powers,standard,240,198,42,0,82.5
+combo,Giantkin,powers,stonewall,240,176,64,0,73.3
+combo,Giantkin,rush,any,1200,950,250,0,79.2
+combo,Giantkin,rush,powers,240,193,47,0,80.4
+combo,Giantkin,rush,rush,240,220,20,0,91.7
+combo,Giantkin,rush,skirmish,240,165,75,0,68.8
+combo,Giantkin,rush,standard,240,194,46,0,80.8
+combo,Giantkin,rush,stonewall,240,178,62,0,74.2
+combo,Giantkin,skirmish,any,1200,979,221,0,81.6
+combo,Giantkin,skirmish,powers,240,189,51,0,78.8
+combo,Giantkin,skirmish,rush,240,204,36,0,85.0
+combo,Giantkin,skirmish,skirmish,240,200,40,0,83.3
+combo,Giantkin,skirmish,standard,240,185,55,0,77.1
+combo,Giantkin,skirmish,stonewall,240,201,39,0,83.8
+combo,Giantkin,standard,any,1200,974,226,0,81.2
+combo,Giantkin,standard,powers,240,202,38,0,84.2
+combo,Giantkin,standard,rush,240,219,21,0,91.2
+combo,Giantkin,standard,skirmish,240,174,66,0,72.5
+combo,Giantkin,standard,standard,240,198,42,0,82.5
+combo,Giantkin,standard,stonewall,240,181,59,0,75.4
+combo,Giantkin,stonewall,any,1200,1017,183,0,84.8
+combo,Giantkin,stonewall,powers,240,198,42,0,82.5
+combo,Giantkin,stonewall,rush,240,213,27,0,88.8
+combo,Giantkin,stonewall,skirmish,240,208,32,0,86.7
+combo,Giantkin,stonewall,standard,240,198,42,0,82.5
+combo,Giantkin,stonewall,stonewall,240,200,40,0,83.3
+combo,Reedfolk,powers,any,1200,296,904,0,24.7
+combo,Reedfolk,powers,powers,240,48,192,0,20.0
+combo,Reedfolk,powers,rush,240,90,150,0,37.5
+combo,Reedfolk,powers,skirmish,240,48,192,0,20.0
+combo,Reedfolk,powers,standard,240,49,191,0,20.4
+combo,Reedfolk,powers,stonewall,240,61,179,0,25.4
+combo,Reedfolk,rush,any,1200,268,932,0,22.3
+combo,Reedfolk,rush,powers,240,41,199,0,17.1
+combo,Reedfolk,rush,rush,240,73,167,0,30.4
+combo,Reedfolk,rush,skirmish,240,54,186,0,22.5
+combo,Reedfolk,rush,standard,240,47,193,0,19.6
+combo,Reedfolk,rush,stonewall,240,53,187,0,22.1
+combo,Reedfolk,skirmish,any,1200,369,831,0,30.8
+combo,Reedfolk,skirmish,powers,240,59,181,0,24.6
+combo,Reedfolk,skirmish,rush,240,85,155,0,35.4
+combo,Reedfolk,skirmish,skirmish,240,72,168,0,30.0
+combo,Reedfolk,skirmish,standard,240,62,178,0,25.8
+combo,Reedfolk,skirmish,stonewall,240,91,149,0,37.9
+combo,Reedfolk,standard,any,1200,311,889,0,25.9
+combo,Reedfolk,standard,powers,240,53,187,0,22.1
+combo,Reedfolk,standard,rush,240,92,148,0,38.3
+combo,Reedfolk,standard,skirmish,240,51,189,0,21.2
+combo,Reedfolk,standard,standard,240,52,188,0,21.7
+combo,Reedfolk,standard,stonewall,240,63,177,0,26.2
+combo,Reedfolk,stonewall,any,1200,506,694,0,42.2
+combo,Reedfolk,stonewall,powers,240,78,162,0,32.5
+combo,Reedfolk,stonewall,rush,240,102,138,0,42.5
+combo,Reedfolk,stonewall,skirmish,240,104,136,0,43.3
+combo,Reedfolk,stonewall,standard,240,78,162,0,32.5
+combo,Reedfolk,stonewall,stonewall,240,144,96,0,60.0
+combo,Tomb Courts,powers,any,1200,1029,171,0,85.8
+combo,Tomb Courts,powers,powers,240,200,40,0,83.3
+combo,Tomb Courts,powers,rush,240,213,27,0,88.8
+combo,Tomb Courts,powers,skirmish,240,209,31,0,87.1
+combo,Tomb Courts,powers,standard,240,201,39,0,83.8
+combo,Tomb Courts,powers,stonewall,240,206,34,0,85.8
+combo,Tomb Courts,rush,any,1200,761,439,0,63.4
+combo,Tomb Courts,rush,powers,240,143,97,0,59.6
+combo,Tomb Courts,rush,rush,240,166,74,0,69.2
+combo,Tomb Courts,rush,skirmish,240,170,70,0,70.8
+combo,Tomb Courts,rush,standard,240,144,96,0,60.0
+combo,Tomb Courts,rush,stonewall,240,138,102,0,57.5
+combo,Tomb Courts,skirmish,any,1200,1070,130,0,89.2
+combo,Tomb Courts,skirmish,powers,240,213,27,0,88.8
+combo,Tomb Courts,skirmish,rush,240,219,21,0,91.2
+combo,Tomb Courts,skirmish,skirmish,240,217,23,0,90.4
+combo,Tomb Courts,skirmish,standard,240,220,20,0,91.7
+combo,Tomb Courts,skirmish,stonewall,240,201,39,0,83.8
+combo,Tomb Courts,standard,any,1200,1026,174,0,85.5
+combo,Tomb Courts,standard,powers,240,200,40,0,83.3
+combo,Tomb Courts,standard,rush,240,203,37,0,84.6
+combo,Tomb Courts,standard,skirmish,240,215,25,0,89.6
+combo,Tomb Courts,standard,standard,240,203,37,0,84.6
+combo,Tomb Courts,standard,stonewall,240,205,35,0,85.4
+combo,Tomb Courts,stonewall,any,1200,1046,153,1,87.2
+combo,Tomb Courts,stonewall,powers,240,217,23,0,90.4
+combo,Tomb Courts,stonewall,rush,240,220,19,1,91.7
+combo,Tomb Courts,stonewall,skirmish,240,207,33,0,86.2
+combo,Tomb Courts,stonewall,standard,240,217,23,0,90.4
+combo,Tomb Courts,stonewall,stonewall,240,185,55,0,77.1
+focused,Veined,powers,any,1200,555,645,0,46.2
+focused,Veined,powers,powers,240,119,121,0,49.6
+focused,Veined,powers,rush,240,121,119,0,50.4
+focused,Veined,powers,skirmish,240,118,122,0,49.2
+focused,Veined,powers,standard,240,119,121,0,49.6
+focused,Veined,powers,stonewall,240,78,162,0,32.5
+focused,Veined,rush,any,1200,453,747,0,37.8
+focused,Veined,rush,powers,240,78,162,0,32.5
+focused,Veined,rush,rush,240,117,123,0,48.8
+focused,Veined,rush,skirmish,240,94,146,0,39.2
+focused,Veined,rush,standard,240,79,161,0,32.9
+focused,Veined,rush,stonewall,240,85,155,0,35.4
+focused,Veined,skirmish,any,1200,659,541,0,54.9
+focused,Veined,skirmish,powers,240,144,96,0,60.0
+focused,Veined,skirmish,rush,240,165,75,0,68.8
+focused,Veined,skirmish,skirmish,240,107,133,0,44.6
+focused,Veined,skirmish,standard,240,148,92,0,61.7
+focused,Veined,skirmish,stonewall,240,95,145,0,39.6
+focused,Veined,standard,any,1200,545,655,0,45.4
+focused,Veined,standard,powers,240,118,122,0,49.2
+focused,Veined,standard,rush,240,121,119,0,50.4
+focused,Veined,standard,skirmish,240,114,126,0,47.5
+focused,Veined,standard,standard,240,118,122,0,49.2
+focused,Veined,standard,stonewall,240,74,166,0,30.8
+focused,Veined,stonewall,any,1200,557,643,0,46.4
+focused,Veined,stonewall,powers,240,120,120,0,50.0
+focused,Veined,stonewall,rush,240,120,120,0,50.0
+focused,Veined,stonewall,skirmish,240,102,138,0,42.5
+focused,Veined,stonewall,standard,240,118,122,0,49.2
+focused,Veined,stonewall,stonewall,240,97,143,0,40.4
+focused,Cruths,powers,any,1200,646,554,0,53.8
+focused,Cruths,powers,powers,240,132,108,0,55.0
+focused,Cruths,powers,rush,240,150,90,0,62.5
+focused,Cruths,powers,skirmish,240,126,114,0,52.5
+focused,Cruths,powers,standard,240,128,112,0,53.3
+focused,Cruths,powers,stonewall,240,110,130,0,45.8
+focused,Cruths,rush,any,1200,519,681,0,43.2
+focused,Cruths,rush,powers,240,115,125,0,47.9
+focused,Cruths,rush,rush,240,108,132,0,45.0
+focused,Cruths,rush,skirmish,240,96,144,0,40.0
+focused,Cruths,rush,standard,240,112,128,0,46.7
+focused,Cruths,rush,stonewall,240,88,152,0,36.7
+focused,Cruths,skirmish,any,1200,357,843,0,29.8
+focused,Cruths,skirmish,powers,240,85,155,0,35.4
+focused,Cruths,skirmish,rush,240,100,140,0,41.7
+focused,Cruths,skirmish,skirmish,240,49,191,0,20.4
+focused,Cruths,skirmish,standard,240,89,151,0,37.1
+focused,Cruths,skirmish,stonewall,240,34,206,0,14.2
+focused,Cruths,standard,any,1200,646,554,0,53.8
+focused,Cruths,standard,powers,240,132,108,0,55.0
+focused,Cruths,standard,rush,240,150,90,0,62.5
+focused,Cruths,standard,skirmish,240,126,114,0,52.5
+focused,Cruths,standard,standard,240,128,112,0,53.3
+focused,Cruths,standard,stonewall,240,110,130,0,45.8
+focused,Cruths,stonewall,any,1200,259,941,0,21.6
+focused,Cruths,stonewall,powers,240,62,178,0,25.8
+focused,Cruths,stonewall,rush,240,73,167,0,30.4
+focused,Cruths,stonewall,skirmish,240,34,206,0,14.2
+focused,Cruths,stonewall,standard,240,61,179,0,25.4
+focused,Cruths,stonewall,stonewall,240,29,211,0,12.1
+focused,Giantkin,powers,any,1200,669,531,0,55.8
+focused,Giantkin,powers,powers,240,150,90,0,62.5
+focused,Giantkin,powers,rush,240,170,70,0,70.8
+focused,Giantkin,powers,skirmish,240,86,154,0,35.8
+focused,Giantkin,powers,standard,240,153,87,0,63.8
+focused,Giantkin,powers,stonewall,240,110,130,0,45.8
+focused,Giantkin,rush,any,1200,723,477,0,60.2
+focused,Giantkin,rush,powers,240,148,92,0,61.7
+focused,Giantkin,rush,rush,240,186,54,0,77.5
+focused,Giantkin,rush,skirmish,240,107,133,0,44.6
+focused,Giantkin,rush,standard,240,153,87,0,63.8
+focused,Giantkin,rush,stonewall,240,129,111,0,53.8
+focused,Giantkin,skirmish,any,1200,636,564,0,53.0
+focused,Giantkin,skirmish,powers,240,117,123,0,48.8
+focused,Giantkin,skirmish,rush,240,142,98,0,59.2
+focused,Giantkin,skirmish,skirmish,240,135,105,0,56.2
+focused,Giantkin,skirmish,standard,240,127,113,0,52.9
+focused,Giantkin,skirmish,stonewall,240,115,125,0,47.9
+focused,Giantkin,standard,any,1200,667,533,0,55.6
+focused,Giantkin,standard,powers,240,150,90,0,62.5
+focused,Giantkin,standard,rush,240,170,70,0,70.8
+focused,Giantkin,standard,skirmish,240,84,156,0,35.0
+focused,Giantkin,standard,standard,240,152,88,0,63.3
+focused,Giantkin,standard,stonewall,240,111,129,0,46.2
+focused,Giantkin,stonewall,any,1200,638,562,0,53.2
+focused,Giantkin,stonewall,powers,240,145,95,0,60.4
+focused,Giantkin,stonewall,rush,240,147,93,0,61.2
+focused,Giantkin,stonewall,skirmish,240,106,134,0,44.2
+focused,Giantkin,stonewall,standard,240,157,83,0,65.4
+focused,Giantkin,stonewall,stonewall,240,83,157,0,34.6
+focused,Reedfolk,powers,any,1200,466,734,0,38.8
+focused,Reedfolk,powers,powers,240,65,175,0,27.1
+focused,Reedfolk,powers,rush,240,88,152,0,36.7
+focused,Reedfolk,powers,skirmish,240,106,134,0,44.2
+focused,Reedfolk,powers,standard,240,63,177,0,26.2
+focused,Reedfolk,powers,stonewall,240,144,96,0,60.0
+focused,Reedfolk,rush,any,1200,426,774,0,35.5
+focused,Reedfolk,rush,powers,240,64,176,0,26.7
+focused,Reedfolk,rush,rush,240,68,172,0,28.3
+focused,Reedfolk,rush,skirmish,240,83,157,0,34.6
+focused,Reedfolk,rush,standard,240,63,177,0,26.2
+focused,Reedfolk,rush,stonewall,240,148,92,0,61.7
+focused,Reedfolk,skirmish,any,1200,564,636,0,47.0
+focused,Reedfolk,skirmish,powers,240,78,162,0,32.5
+focused,Reedfolk,skirmish,rush,240,95,145,0,39.6
+focused,Reedfolk,skirmish,skirmish,240,130,110,0,54.2
+focused,Reedfolk,skirmish,standard,240,83,157,0,34.6
+focused,Reedfolk,skirmish,stonewall,240,178,62,0,74.2
+focused,Reedfolk,standard,any,1200,475,725,0,39.6
+focused,Reedfolk,standard,powers,240,69,171,0,28.8
+focused,Reedfolk,standard,rush,240,90,150,0,37.5
+focused,Reedfolk,standard,skirmish,240,106,134,0,44.2
+focused,Reedfolk,standard,standard,240,67,173,0,27.9
+focused,Reedfolk,standard,stonewall,240,143,97,0,59.6
+focused,Reedfolk,stonewall,any,1200,731,469,0,60.9
+focused,Reedfolk,stonewall,powers,240,117,123,0,48.8
+focused,Reedfolk,stonewall,rush,240,125,115,0,52.1
+focused,Reedfolk,stonewall,skirmish,240,177,63,0,73.8
+focused,Reedfolk,stonewall,standard,240,116,124,0,48.3
+focused,Reedfolk,stonewall,stonewall,240,196,44,0,81.7
+focused,Tomb Courts,powers,any,1200,763,437,0,63.6
+focused,Tomb Courts,powers,powers,240,134,106,0,55.8
+focused,Tomb Courts,powers,rush,240,156,84,0,65.0
+focused,Tomb Courts,powers,skirmish,240,180,60,0,75.0
+focused,Tomb Courts,powers,standard,240,134,106,0,55.8
+focused,Tomb Courts,powers,stonewall,240,159,81,0,66.2
+focused,Tomb Courts,rush,any,1200,605,595,0,50.4
+focused,Tomb Courts,rush,powers,240,110,130,0,45.8
+focused,Tomb Courts,rush,rush,240,121,119,0,50.4
+focused,Tomb Courts,rush,skirmish,240,140,100,0,58.3
+focused,Tomb Courts,rush,standard,240,109,131,0,45.4
+focused,Tomb Courts,rush,stonewall,240,125,115,0,52.1
+focused,Tomb Courts,skirmish,any,1200,864,336,0,72.0
+focused,Tomb Courts,skirmish,powers,240,160,80,0,66.7
+focused,Tomb Courts,skirmish,rush,240,178,62,0,74.2
+focused,Tomb Courts,skirmish,skirmish,240,179,61,0,74.6
+focused,Tomb Courts,skirmish,standard,240,160,80,0,66.7
+focused,Tomb Courts,skirmish,stonewall,240,187,53,0,77.9
+focused,Tomb Courts,standard,any,1200,739,461,0,61.6
+focused,Tomb Courts,standard,powers,240,134,106,0,55.8
+focused,Tomb Courts,standard,rush,240,153,87,0,63.8
+focused,Tomb Courts,standard,skirmish,240,163,77,0,67.9
+focused,Tomb Courts,standard,standard,240,135,105,0,56.2
+focused,Tomb Courts,standard,stonewall,240,154,86,0,64.2
+focused,Tomb Courts,stonewall,any,1200,838,362,0,69.8
+focused,Tomb Courts,stonewall,powers,240,155,85,0,64.6
+focused,Tomb Courts,stonewall,rush,240,160,80,0,66.7
+focused,Tomb Courts,stonewall,skirmish,240,172,68,0,71.7
+focused,Tomb Courts,stonewall,standard,240,156,84,0,65.0
+focused,Tomb Courts,stonewall,stonewall,240,195,45,0,81.2

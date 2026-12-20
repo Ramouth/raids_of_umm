@@ -1,0 +1,19 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/reed_bow.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+faction = "reedfolk"
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(50, 23, 223, 265), Rect2i(368, 21, 206, 266), Rect2i(681, 19, 208, 267), Rect2i(993, 16, 234, 269), Rect2i(53, 331, 218, 271), Rect2i(376, 332, 199, 269), Rect2i(686, 329, 199, 275), Rect2i(985, 329, 254, 272), Rect2i(47, 650, 212, 259), Rect2i(359, 643, 239, 266), Rect2i(670, 643, 224, 266), Rect2i(979, 649, 220, 260), Rect2i(48, 960, 212, 262), Rect2i(353, 962, 211, 261), Rect2i(665, 970, 220, 253), Rect2i(967, 988, 239, 234)])
+reference_height = 269.0
+seconds_per_hex = 0.220
+walk_cycle_seconds = 0.540
+windup = 0.25
+recovery = 0.18
+hit_seconds = 0.29
+slash = false
+projectile = "arrow"
+release = Vector2(30, -32)

@@ -80,6 +80,7 @@ func _run() -> void:
     await _story()
     await _town_recruiting()
     await _hero_and_companions()
+    await _combat_item()
     await _route_planning()
     await _ridge_pass()
     await _passage_wins()
@@ -218,6 +219,10 @@ func _hero_and_companions() -> void:
     check(sheet.put_on("greyfang_helm") and sheet.put_on("barrow_blade"), "The commander wears a helm and a blade")
     check(int(scene.state.army_bonus.defense) == 2 and int(scene.state.army_bonus.attack) == 2, "Worn items help every troop stack")
     check("+2 attack" in sheet._bonus.text, "The screen spells out the army-wide bonus")
+    var gather: Button = sheet._map_actions.get_node("item_rally")
+    check(not gather.disabled and "item_ward" in scene.state.army_bonus.item_powers, "Worn gear unlocks map and combat powers")
+    gather.pressed.emit()
+    check(scene.state.item_used_today and sheet._map_actions.get_node("item_ward").disabled, "One activation spends the map use for all gear")
     check(sheet.put_on("drowned_crown"), "The cursed crown goes on")
     check(not sheet.take_off("trinket1") and "cursed" in sheet._message.text, "The cursed crown will not come off")
     sheet._describe("drowned_crown")
@@ -612,5 +617,28 @@ func _sites() -> void:
         check(top.recruit("grey_wolf", 2), "Wolves can be recruited")
         top.find_child("Leave", true, false).pressed.emit()
         await process_frame
+    scene.queue_free()
+    await process_frame
+
+func _combat_item() -> void:
+    var scene := await _scene("res://content/maps/old_passage.json", [{"id":"woad_runner", "count":12}])
+    for id in ["wolfpelt_boots", "barrow_blade"]:
+        scene._apply_state(JSON.parse_string(scene.adventure.add_item(id)))
+        check(scene.equip(id).ok, "The commander equips " + id)
+    check(scene.use_item("wolfpelt_boots").ok, "Use March on the map")
+    scene.army = [{"id":"woad_runner", "count":12}]
+    var encounter := {"guards":[{"id":"giant_guard","count":1}], "seed":1}
+    check(scene.start_battle(encounter, "Equipment", func(_result): pass), "Enter battle with gear")
+    var battle: Control = scene.battle
+    battle.animation_speed = 0.02
+    while battle.busy: await process_frame
+    battle.give_orders()
+    while battle.busy: await process_frame
+    var active: String = battle.state.active
+    var attack := int(battle.units[active].attack)
+    check(battle.press_ability("item_rally"), "Map use leaves the battle activation available")
+    while battle.busy: await process_frame
+    check(battle.state.active == active and int(battle.units[active].attack) == attack + 4, "Rally buffs the acting troop without ending its turn")
+    check(not battle.press_ability("item_march"), "The army cannot use a second item")
     scene.queue_free()
     await process_frame

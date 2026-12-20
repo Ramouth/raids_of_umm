@@ -1,0 +1,20 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/rider_archer.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+faction = "symmachy"
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(30, 22, 248, 259), Rect2i(346, 22, 247, 252), Rect2i(653, 22, 247, 221), Rect2i(967, 22, 261, 253), Rect2i(30, 335, 249, 255), Rect2i(347, 334, 246, 246), Rect2i(655, 336, 246, 229), Rect2i(967, 336, 270, 253), Rect2i(30, 662, 253, 243), Rect2i(344, 648, 247, 247), Rect2i(654, 650, 252, 234), Rect2i(968, 653, 266, 243), Rect2i(38, 963, 239, 262), Rect2i(345, 964, 245, 262), Rect2i(653, 981, 248, 236), Rect2i(968, 986, 264, 236)])
+pose_offsets = {2: Vector2(0, -20), 6: Vector2(0, -20), 11: Vector2(8, 0)}
+reference_height = 252.0
+seconds_per_hex = 0.200
+walk_cycle_seconds = 0.480
+windup = 0.23
+recovery = 0.18
+hit_seconds = 0.34
+slash = false
+projectile = "arrow"
+release = Vector2(28, -36)

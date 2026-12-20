@@ -5,6 +5,7 @@
 #include "hex/HexCoord.h"
 #include <algorithm>
 #include <map>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -67,18 +68,24 @@ struct CombatUnit {
     int auraAttack    = 0;
     int auraSpeed     = 0;
     int auraDamagePct = 0;
+    int auraDoubleStrikePct = 0;
 
     // Abilities (data: see Ability.h), from the unit's tags and aura
     // (bindAbilities) or from its class tree (buildScUnit). cooldowns runs parallel:
     // own turns left before an active ability may be used again.
     std::string                    scClass;      // SCClassDef id ("" = not a class character)
+    // A built army is copied for previews and simulation. Keep its resolved
+    // class skills alive independently of both the source unit and the book.
+    std::shared_ptr<const std::map<std::string, AbilityDef>> learned;
     std::vector<const AbilityDef*> abilities;
     std::vector<int>               cooldowns;
+    std::vector<char>              spent;        // parallel too: an encounter power used this battle
     // Add an ability (one of the same id is replaced: the later book wins).
     void grant(const AbilityDef* def) {
         for (auto& a : abilities) if (a->id == def->id) { a = def; return; }
         abilities.push_back(def);
         cooldowns.push_back(0);
+        spent.push_back(0);
     }
     // The definitions of the unit's ability tags in `book`, and its units.json
     // "aura": {radius, defense} as the aura ability it is.
@@ -99,8 +106,17 @@ struct CombatUnit {
 
     // Timed statuses (weaken, slow, a blessing...), one per ability that cast it.
     // turns: own turns left, counted down after this stack acts; fresh = cast
-    // during this stack's own turn, which is not counted.
-    struct Status { std::string id; StatMods mods; int turns = 0; bool fresh = false; };
+    // during this stack's own turn, which is not counted. A status carries stat
+    // changes, or the control conditions it gives (Condition flags), or a mark
+    // (markerIndex >= 0: the stack of side markerIsPlayer that marked it); an
+    // ability's stat change, each of its conditions and its mark are separate
+    // entries. untilStrike: it also ends with this stack's next strike or shot.
+    struct Status {
+        std::string id; StatMods mods; int turns = 0; bool fresh = false;
+        unsigned conditions = 0;
+        bool markerIsPlayer = false; int markerIndex = -1;
+        bool untilStrike = false;
+    };
     std::vector<Status> statuses;
     StatMods statusMods() const {
         if (statuses.empty()) return {};
@@ -108,6 +124,29 @@ struct CombatUnit {
         for (const auto& s : statuses) pool.add(s.mods);
         return pool.total();
     }
+    bool hasCondition(unsigned c) const {
+        for (const auto& s : statuses) if (s.conditions & c) return true;
+        return false;
+    }
+    unsigned conditions() const {
+        unsigned out = 0;
+        for (const auto& s : statuses) out |= s.conditions;
+        return out;
+    }
+    const Status* mark() const {
+        for (const auto& s : statuses) if (s.markerIndex >= 0) return &s;
+        return nullptr;
+    }
+    // Attack lost striking `defender`: marked by someone else (kMarkPenalty).
+    int markPenaltyAgainst(const CombatUnit& defender) const {
+        const Status* m = statuses.empty() ? nullptr : mark();
+        if (!m) return 0;
+        return defender.isPlayer == m->markerIsPlayer && defender.battleIndex == m->markerIndex ? 0 : kMarkPenalty;
+    }
+    // Its index in its army (set by CombatEngine; marks name their marker by it).
+    int  battleIndex      = -1;
+    bool immobilizedOnce  = false;   // immobilized once this battle: never again
+    bool hasPunished      = false;   // a marker's free strike, once per round
     bool hasStatus(const std::string& id) const {
         for (const auto& s : statuses) if (s.id == id) return true;
         return false;
@@ -124,8 +163,11 @@ struct CombatUnit {
         return n;
     }
     bool curseSlows() const { return slowedTurns() > 0; }
-    // Damage dealt, as a factor: statuses and auras ("damage_pct").
-    double damageFactor() const { return std::max(0.1, 1.0 + (statusMods().damagePct + auraDamagePct) / 100.0); }
+    // Damage dealt, as a factor: statuses and auras ("damage_pct"); weakened halves it.
+    double damageFactor() const {
+        const double f = std::max(0.1, 1.0 + (statusMods().damagePct + auraDamagePct) / 100.0);
+        return !statuses.empty() && hasCondition(kWeakened) ? f * 0.5 : f;
+    }
 
     // Renown (the Cruths' paint): attack earned this battle by destroying enemy stacks.
     int renown       = 0;
@@ -143,12 +185,22 @@ struct CombatUnit {
 
     // Effective stats (base + item bonuses) — convenience used by CombatEngine.
     int effectiveAttack()  const { return type->attack  + attackBonus + renown + auraAttack + statusMods().attack; }
+    int resisted(int amount) const { return (amount * (100 - type->resistance) + 50) / 100; }
     int effectiveDefense() const { return std::max(0, type->defense + defenseBonus + auraBonus + statusMods().defense); }
     int maxHp()            const { return type->hitPoints + hpBonus; }
     int effectiveSpeed()   const { return type->speed   + speedBonus + auraSpeed + statusMods().speed; }
 
-    // A slowed stack still crawls: movement never drops below 1.
-    int effectiveMove() const { return type->moveRange > 0 ? std::max(1, type->moveRange + statusMods().move) : type->moveRange; }
+    // A slowed stack still crawls: movement never drops below 1 (the slowed
+    // condition: kSlowedMove at most); an immobilized one does not walk at all.
+    int effectiveMove() const {
+        int m = type->moveRange > 0 ? std::max(1, type->moveRange + statusMods().move) : type->moveRange;
+        if (statuses.empty()) return m;
+        if (hasCondition(kImmobilized)) return 0;
+        if (hasCondition(kSlowed)) m = std::min(m, kSlowedMove);
+        return m;
+    }
+    // How far it may walk before a strike this turn (dazed: walks or strikes, not both).
+    int strikeMove() const { return !statuses.empty() && hasCondition(kDazed) ? 0 : effectiveMove(); }
 
     bool isDead()  const { return count <= 0; }
 

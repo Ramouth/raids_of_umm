@@ -36,7 +36,7 @@ func _shows(node: Node, texture: Texture2D) -> bool:
     var shown: Texture2D = null
     if node is Sprite2D or node is TextureRect: shown = node.texture
     elif node is Button: shown = node.icon
-    if shown is AtlasTexture: shown = shown.atlas
+    if shown is AtlasTexture and not texture is AtlasTexture: shown = shown.atlas
     if shown != null and shown == texture: return true
     for child in node.get_children():
         if _shows(child, texture): return true
@@ -61,6 +61,11 @@ func _run() -> void:
     check(Art.texture("object.no_such_landmark") == unknown, "Placeholders are cached")
     check(not Art.has_art("object.no_such_landmark") and Art.path("object.no_such_landmark") == "", "Unknown id reports no art")
     check(Art.texture("feature.no_such_terrain").get_image().get_pixel(64, 64).a > 0.0, "Placeholder is visibly drawn")
+    var painted := preload("res://scripts/battle_art.gd")
+    for sheet in painted.SHEETS:
+        for id in painted.SHEETS[sheet]:
+            var sprite := painted.sprite(id) as AtlasTexture
+            check(sprite != null and sprite.atlas != null and Rect2(Vector2.ZERO, sprite.atlas.get_size()).encloses(sprite.region), "Atlas region for " + id)
     check(Art.path("unit.armoured_warrior_anim").ends_with("units/armoured_warrior_anim.png"), "unit.<id> finds units/<id>.png without an art.json entry")
     check(Art.texture("unit.no_such_unit") == Art.placeholder("unit.no_such_unit"), "A unit without a file gets a placeholder")
     Art.override("hero.walk", "units/no_such_walk_sheet.png")
@@ -118,7 +123,7 @@ func _run() -> void:
     if is_instance_valid(scene.battle):
         for i in 3: await process_frame
         check(_shows(scene.battle, Art.placeholder("unit.mummy")), "Battle shows the missing unit's placeholder")
-        check(_shows(scene.battle, Art.texture("unit.desert_archer")), "Battle still shows real unit art")
+        check(_shows(scene.battle, Art.battle_unit("desert_archer")), "Battle still shows real unit art")
     Art.clear_overrides()
     scene.queue_free()
     await process_frame

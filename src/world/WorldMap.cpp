@@ -244,8 +244,10 @@ std::optional<std::string> WorldMap::saveJson(const std::string& path) const {
         if (m_start) j["start"] = {{"q", m_start->q}, {"r", m_start->r}};
         if (!m_skirmishSides.empty()) {   // omit the key on a story map
             json sides = json::array();
-            for (const auto& side : m_skirmishSides)
+            for (const auto& side : m_skirmishSides) {
                 sides.push_back({{"start", {side.start.q, side.start.r}}, {"roster", side.roster}});
+                if (!side.control.empty()) sides.back()["control"] = side.control;   // omitted: the default
+            }
             j["skirmish"] = {{"sides", std::move(sides)}};
         }
 
@@ -285,7 +287,7 @@ std::optional<std::string> WorldMap::loadJson(const std::string& path) {
         if (j.contains("skirmish"))
             for (const auto& side : j["skirmish"].at("sides"))
                 m_skirmishSides.push_back({ HexCoord{ side.at("start").at(0).get<int>(), side.at("start").at(1).get<int>() },
-                                            side.at("roster").get<std::string>() });
+                                            side.at("roster").get<std::string>(), side.value("control", std::string{}) });
 
         for (const auto& t : j.at("tiles")) {
             HexCoord coord{ t.at("q").get<int>(), t.at("r").get<int>() };

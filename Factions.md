@@ -4,14 +4,37 @@ Factions are tied to **land**. Each land shapes how its people fight, and each
 land has one **school of magic**. The campaign is an odyssey through these
 lands, so the player meets each people where they live.
 
-Status key: **Decided** = the user has decided it. *Proposal* = written by
-Claude, waiting for the user. The full proposal, with open questions, is the
-Claude Doc "Lands, Factions and Magic: Proposal"
+**Decided** marks choices the designer has made. *Proposal* marks ideas
+waiting for review. The earlier campaign proposal is the Claude Doc "Lands, Factions and Magic: Proposal"
 (https://claude.ai/artifact/4zRccMgeP9qSFdoUPD7naU).
 
 The previous six-faction design (Pha'raxh, the Crown, the Eye of Djangjix) is
 archived in `docs/archive/factions_six_2026-10-07.md`. Its parts are folded into
 the lands below.
+
+## Arena rosters for testing · 18 December 2026
+
+**A faction’s lore should predict how it plays.** A player
+who knows the people should be able to guess how many fighters a purse
+buys, how they move, where they want to stand and what they fear. In a
+blind playtest, ask what the army does well and why. If the answer depends
+on reading the faction name, revisit the roster.
+
+We’re keeping all five factions for the arena. The Egyptian-inspired
+**Tomb Courts** name and the balance numbers are provisional. The five
+factions can come from four campaign lands. A marsh community need not
+add a chapter or a school of magic.
+
+| Faction and life at home | How that feels in battle | What breaks the plan |
+|---|---|---|
+| **Tomb Courts** guard buried kings with bound spirits and the embalmed dead. | Scorpion Riders spread lingering poison. Royal Mummies bind enemies in gas and Wind Djinn sweep them back in. | Spread out, shoot while bound and pull allies clear before their turn. |
+| **Giantkin** guard mountain passes in small family bands. They throw boulders and brace granite shields. | At 5,000 gold, five to seven giants move only two or three hexes per turn. A Stone Slinger can shatter a boulder over a crowd, but a stray throw can hit kin. | Spread out, threaten two routes or engage the slingers before they throw. |
+| **Cruths** raid in small warbands. A warrior earns honour by breaking away from the line. | A lone blade hits harder. Tarian on the Hook Warden path drags a target out of position for the riders. | Screen shooters and attack isolated riders. |
+| **The Veined** live off what dies underground. | Blight a cluster, then keep Feeders beside a stack about to fall. | Spread out and deny the Feeders an adjacent casualty. |
+| **Reedfolk** steer ferries through shifting channels and weave screens for hunting. | A Weaver closes a firing lane. A Pilot cuts another open. Skiff Bowmen shoot and step away. | Break the fragile screen, or use the opening yourself before the bowmen escape. |
+
+These are [arena experiments](docs/arena.md). The campaign names, town
+recruitment, magic schools and story decisions below remain separate.
 
 ## The four lands (Decided, 2026-10-08)
 

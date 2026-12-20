@@ -121,6 +121,8 @@ add_executable(raids_tests
     tests/test_sides.cpp
     tests/test_rosters.cpp
     tests/test_versus.cpp
+    tests/test_side_ai.cpp
+    tests/test_sc_hall.cpp
     tests/test_adventure_sites.cpp
     tests/test_campaign.cpp
     tests/test_story_objectives.cpp
@@ -135,11 +137,13 @@ add_executable(raids_tests
     tests/test_regalia.cpp
     tests/test_determinism.cpp
     tests/test_abilities.cpp
+    tests/test_control.cpp
     tests/test_skirmish.cpp
     src/adventure/AdventureSession.cpp
     src/adventure/Scenario.cpp
     src/adventure/Condition.cpp
     src/adventure/Rivals.cpp
+    src/adventure/SideAI.cpp
     src/adventure/Specials.cpp
     src/adventure/SessionSave.cpp
     src/adventure/CampaignState.cpp

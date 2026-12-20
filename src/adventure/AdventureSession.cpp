@@ -4,7 +4,9 @@
 #include <fstream>
 #include <iostream>
 #include <queue>
+#include <map>
 #include <random>
+#include <set>
 
 namespace {
 
@@ -97,23 +99,25 @@ std::optional<std::string> AdventureSession::start(WorldMap map, const std::stri
 }
 
 std::optional<std::string> AdventureSession::startSkirmish(const std::string& mapPath, const std::string& dataDir,
-                                                           const std::string& encountersPath, uint32_t seed) {
+                                                           const std::string& encountersPath, uint32_t seed,
+                                                           const SkirmishOptions& options) {
     WorldMap map;
     if (auto err = map.loadJson(mapPath)) return err;
-    auto err = startMap(std::move(map), dataDir, encountersPath, seed, "", nullptr, true);
+    auto err = startMap(std::move(map), dataDir, encountersPath, seed, "", nullptr, true, options);
     if (!err) m_startArgs = StartArgs{mapPath, dataDir, encountersPath, "", seed};
     return err;
 }
 
 std::optional<std::string> AdventureSession::startSkirmish(WorldMap map, const std::string& dataDir,
-                                                           const std::string& encountersPath, uint32_t seed) {
-    return startMap(std::move(map), dataDir, encountersPath, seed, "", nullptr, true);
+                                                           const std::string& encountersPath, uint32_t seed,
+                                                           const SkirmishOptions& options) {
+    return startMap(std::move(map), dataDir, encountersPath, seed, "", nullptr, true, options);
 }
 
 std::optional<std::string> AdventureSession::startMap(WorldMap map, const std::string& dataDir,
                                                       const std::string& encountersPath, uint32_t seed,
                                                       const std::string& triggersPath, const CampaignState* carry,
-                                                      bool versus) {
+                                                      bool versus, const SkirmishOptions& options) {
     m_started = false;
     auto resources = std::make_unique<ResourceManager>();
     if (auto err = resources->load(dataDir)) return err;
@@ -127,11 +131,18 @@ std::optional<std::string> AdventureSession::startMap(WorldMap map, const std::s
     m_sides.assign(1, Side{});
     m_active = 0;
     m_versus = versus;
+    m_poolCap = versus ? options.poolCap : PoolCap::None;
+    std::vector<bool> computer;     // versus: who plays each side (options, else the map, else the default)
     if (versus) {                    // the map's sides: the first is side 0, the others join once the map stands
         const auto& sides = m_map.skirmishSides();
         if (sides.size() < 2) return "This map names no skirmish sides (\"skirmish\": two \"sides\" at least).";
         for (size_t i = 0; i < sides.size(); ++i) {
             const std::string who = "Skirmish side " + std::to_string(i + 1);
+            std::string control = i < options.control.size() ? options.control[i] : std::string{};
+            if (control.empty()) control = sides[i].control;
+            if (!control.empty() && control != "human" && control != "ai")
+                return who + ": control is \"human\" or \"ai\", not '" + control + "'.";
+            computer.push_back(control.empty() ? i > 0 : control == "ai");
             if (!m_map.tileAt(sides[i].start)) return who + " starts off the map.";
             if (!knownRoster(sides[i].roster))
                 return who + ": no units or buildings have the roster '" + sides[i].roster + "'.";
@@ -145,6 +156,7 @@ std::optional<std::string> AdventureSession::startMap(WorldMap map, const std::s
     m_encounters.clear();
     m_mineFinds.clear();
     m_pending.reset();
+    m_pendingPower = 0;
     m_passage.reset();
     m_won = false;
     m_ruledOut.clear();
@@ -262,7 +274,10 @@ std::optional<std::string> AdventureSession::startMap(WorldMap map, const std::s
                 m_started = false;
                 return "Skirmish side " + std::to_string(i + 1) + " cannot be placed.";
             }
-        for (m_active = 0; m_active < sideCount(); ++m_active) setArmy(startingArmy(cur().roster));
+        for (m_active = 0; m_active < sideCount(); ++m_active) {
+            setArmy(startingArmy(cur().roster));
+            cur().ai = computer[m_active];
+        }
         m_active = 0;
     }
     return std::nullopt;
@@ -395,12 +410,13 @@ std::optional<std::string> AdventureSession::loadEncounters(const std::string& p
 std::vector<HexCoord> AdventureSession::route(const HexCoord& to) const {
     if (to == cur().hero.pos) return {};
     auto opened = [&](const HexCoord& c) { return m_opened.count(c) > 0; };
-    // Prefer a route that skirts guard zones; if none exists, walk into one.
+    // Prefer a route that skirts guard zones; if none exists, walk into one. In a
+    // skirmish, only what the side knows of: what hides in the fog is run into.
     auto path = m_map.findPathWeighted(cur().hero.pos, to,
-        [&](const HexCoord& c) { return c != to && (isEncounter(c) || guardZoneAt(c)); }, opened);
+        [&](const HexCoord& c) { return c != to && (knownEncounter(c) || knownGuardZoneAt(c)); }, opened);
     if (path.size() < 2)
         path = m_map.findPathWeighted(cur().hero.pos, to,
-            [&](const HexCoord& c) { return c != to && isEncounter(c); }, opened);
+            [&](const HexCoord& c) { return c != to && knownEncounter(c); }, opened);
     if (path.size() < 2) return {};
     path.erase(path.begin());
     return path;
@@ -440,7 +456,7 @@ std::vector<AdventureSession::Step> AdventureSession::travel(const HexCoord& to)
     int  n    = affordableSteps(path);
     for (int i = 0; i < n; ++i) {
         if (isEncounter(path[i])) {   // attack from the neighbouring hex
-            const bool sideFight = enemyHeroAt(path[i]) >= 0 || (m_versus && hostileGarrison(path[i]));
+            const bool sideFight = enemyHeroAt(path[i]) >= 0 || sideHeld(path[i]);
             if (sideFight && cur().hero.armySize() == 0) break;   // no troops: no attack on another side
             m_pending = path[i];
             break;
@@ -449,7 +465,7 @@ std::vector<AdventureSession::Step> AdventureSession::travel(const HexCoord& to)
         cur().hero.pos = path[i];
         Step step{path[i], enter(path[i]), {}, {}};
         if (const int foe = enemyHeroAt(path[i]); foe >= 0) {   // a hero with no troops: ridden down
-            beatHero(foe);
+            beatHero(foe, m_active);
             settleDefeats();
         }
         step.found = visitSite(path[i]);
@@ -477,6 +493,7 @@ std::vector<AdventureSession::Step> AdventureSession::travel(const HexCoord& to)
             break;
         }
     }
+    if (m_pending) m_pendingPower = power(army());   // what a defending side's victory would be worth
     if (m_pending)                    // a fight is about to start: last words first
         if (const MapObjectDef* obj = m_map.objectAt(*m_pending))
             m_scenario.fire(*this, "engage", {{"name", obj->name}});
@@ -662,9 +679,12 @@ std::string AdventureSession::enter(const HexCoord& cell) {
     auto it = m_control.find(cell);
     if (it == m_control.end() || it->second.ownerFaction == cur().faction) return "";
     const auto previousRoster = townRoster(cell);
-    if (const int loser = m_versus ? sideOf(it->second.ownerFaction) : -1; loser >= 0)
+    if (const int loser = m_versus ? sideOf(it->second.ownerFaction) : -1; loser >= 0) {
         for (auto& sc : m_sides[loser].specials)
             if (sc.stationed == cell) sc.stationed.reset();   // the governor flees to the hero
+        // The loser hears whose the site is now (not with what it is held).
+        m_sides[loser].sitesSeen[cell] = Side::SiteSighting{day(), cur().faction, {}, 0, 0, 0, false};
+    }
     it->second.ownerFaction = cur().faction;
     if (it->second.objType == ObjType::Town) {
         settleRosters();
@@ -686,6 +706,17 @@ std::optional<HexCoord> AdventureSession::guardZoneAt(const HexCoord& c) const {
         HexCoord nb = c.neighbor(d);
         if (!m_encounters.count(nb)) continue;
         if (const MapObjectDef* obj = m_map.objectAt(nb); obj && obj->type == ObjType::Guard) return nb;
+    }
+    return std::nullopt;
+}
+
+std::optional<HexCoord> AdventureSession::knownGuardZoneAt(const HexCoord& c) const {
+    if (!m_versus) return guardZoneAt(c);
+    for (int d = 0; d < 6; ++d) {
+        const HexCoord nb = c.neighbor(d);
+        const MapObjectDef* obj = m_map.objectAt(nb);
+        if (!obj || obj->type != ObjType::Guard) continue;
+        if (isVisible(nb) ? m_encounters.count(nb) > 0 : campSeen(nb) != nullptr) return nb;
     }
     return std::nullopt;
 }
@@ -719,29 +750,96 @@ const std::vector<AdventureSession::Stack>* AdventureSession::hostileGarrison(co
     return hostile ? garrison(c) : nullptr;
 }
 
+std::vector<AdventureSession::Stack> AdventureSession::hostilePool(const HexCoord& c) const {
+    std::vector<Stack> out;
+    if (!m_versus) return out;
+    const int holder = owner(c);
+    if (holder == cur().faction || sideOf(holder) < 0) return out;
+    const TownState* t = town(c);
+    if (!t || m_poolCap == PoolCap::Off) return out;
+    const double growth = m_poolCap == PoolCap::None ? 0.0   // the holder's, as its growth comes
+                        : viewedBy(sideOf(holder), [&] { return growthBonus(c); });
+    for (const auto& [id, n] : t->recruitPool) {
+        const UnitType* u = m_resources->unit(id);
+        if (n <= 0 || !u) continue;
+        int defends = n;
+        if (m_poolCap != PoolCap::None) {    // at most a week's growth of each dwelling (as growTown() adds it)
+            if (m_poolCap == PoolCap::WeekT3 && u->tier > 3) continue;
+            defends = std::min(n, static_cast<int>(u->weeklyGrowth * (1.0 + growth) + 0.5));
+        }
+        if (defends > 0) out.push_back({id, defends});
+    }
+    std::sort(out.begin(), out.end(), [](const Stack& a, const Stack& b) { return a.id < b.id; });
+    return out;
+}
+
 bool AdventureSession::isEncounter(const HexCoord& c) const {
-    if (m_encounters.count(c) > 0 || rivalAt(c) != nullptr || hostileGarrison(c)) return true;
+    if (m_encounters.count(c) > 0 || rivalAt(c) != nullptr || hostileGarrison(c) || !hostilePool(c).empty()) return true;
     const int foe = enemyHeroAt(c);
     return foe >= 0 && m_sides[foe].hero.armySize() > 0;   // a hero with no troops is no fight
+}
+
+bool AdventureSession::knownEncounter(const HexCoord& c) const {
+    if (!m_versus || isVisible(c)) return isEncounter(c);
+    if (campSeen(c)) return true;
+    const Side::SiteSighting* site = siteSeen(c);
+    return site && !site->army.empty();
 }
 
 int AdventureSession::pendingDefender() const {
     if (!m_versus || !m_pending) return -1;
     if (const int foe = enemyHeroAt(*m_pending); foe >= 0) return foe;
-    return hostileGarrison(*m_pending) ? sideOf(owner(*m_pending)) : -1;
+    return sideHeld(*m_pending) ? sideOf(owner(*m_pending)) : -1;
+}
+
+// A war-band, another side's hero (with the garrison and recruits of the site it
+// stands in), a hostile garrison or a side's town with recruits at 'c'. In a
+// skirmish the battle's room limits what a side fields.
+AdventureSession::BattleSide AdventureSession::defendersAt(const HexCoord& c) const {
+    BattleSide out;
+    const Rival* r = rivalAt(c);
+    const auto* held = hostileGarrison(c);
+    const auto pool = hostilePool(c);          // the town's unhired troops (versus only)
+    const int foe = enemyHeroAt(c);            // another side's hero fights with the garrison it stands in
+    const bool hero = foe >= 0 && m_sides[foe].hero.armySize() > 0;
+    if (!r && !held && !hero && pool.empty()) return out;
+    std::map<std::string, int> combined;
+    std::set<std::string> standing;            // ids a hero, band or garrison holds: these take the room first
+    if (r) for (const auto& s : r->army) { combined[s.id] += s.count; standing.insert(s.id); }
+    if (hero) for (const auto& s : army(foe)) { combined[s.id] += s.count; standing.insert(s.id); }
+    if (held) for (const auto& s : *held) { combined[s.id] += s.count; standing.insert(s.id); }
+    for (const auto& s : pool) combined[s.id] += s.count;
+    for (const auto& [id, count] : combined) out.army.push_back({id, count});
+    if (!m_versus) return out;
+    out.side = hero ? foe : sideOf(owner(c));
+    out.hero = hero;
+    if (out.side >= 0)
+        viewedBy(out.side, [&] {
+            if (hero) out.companions = battleCompanions();
+            out.bonus = sideBonus(hero);
+            return 0;
+        });
+    const size_t room = ArmyRule::stackRoom(static_cast<int>(out.companions.size()));
+    if (out.army.size() > room) {              // the strongest stacks fight (recruits after the rest); the others are held back
+        std::vector<Stack> ranked = out.army;
+        std::stable_sort(ranked.begin(), ranked.end(), [&](const Stack& a, const Stack& b) {
+            const bool sa = standing.count(a.id) > 0, sb = standing.count(b.id) > 0;
+            if (sa != sb) return sa;
+            return power({a}) > power({b});    // equal: by id, as they stood
+        });
+        std::set<std::string> fights;
+        for (size_t i = 0; i < room; ++i) fights.insert(ranked[i].id);
+        std::vector<Stack> fielded;
+        for (const auto& st : out.army) (fights.count(st.id) ? fielded : out.heldBack).push_back(st);
+        out.army = fielded;
+    }
+    return out;
 }
 
 const AdventureSession::Encounter* AdventureSession::encounterAt(const HexCoord& c) const {
-    const Rival* r = rivalAt(c);
-    const auto* held = hostileGarrison(c);
-    const int foe = enemyHeroAt(c);            // another side's hero fights with the garrison it stands in
-    if (r || held || (foe >= 0 && m_sides[foe].hero.armySize() > 0)) {
-        std::map<std::string, int> combined;
-        if (r) for (const auto& s : r->army) combined[s.id] += s.count;
-        if (foe >= 0) for (const auto& s : army(foe)) combined[s.id] += s.count;
-        if (held) for (const auto& s : *held) combined[s.id] += s.count;
+    if (const BattleSide who = defendersAt(c); !who.army.empty()) {
         Scenario::Json army = Scenario::Json::array();
-        for (const auto& [id, count] : combined) army.push_back({{"id", id}, {"count", count}});
+        for (const auto& st : who.army) army.push_back({{"id", st.id}, {"count", st.count}});
         m_rivalEncounter = Encounter{army.dump(), {}, ""};
         return &m_rivalEncounter;
     }
@@ -749,11 +847,60 @@ const AdventureSession::Encounter* AdventureSession::encounterAt(const HexCoord&
     return it == m_encounters.end() ? nullptr : &it->second;
 }
 
+std::optional<AdventureSession::PendingBattle> AdventureSession::pendingBattle() const {
+    if (!m_pending) return std::nullopt;
+    PendingBattle out;
+    out.cell = *m_pending;
+    if (const Encounter* enc = encounterAt(out.cell)) out.layout = enc->layout;
+    out.attacker.side = m_active;
+    out.attacker.hero = !cur().heroBeaten;
+    out.attacker.army = army();
+    out.attacker.companions = battleCompanions();
+    out.attacker.bonus = armyBonus();
+    out.defender = defendersAt(out.cell);
+    if (out.defender.army.empty()) out.defender.army = guardsOf(out.cell);   // neutral guards, an old mine
+    return out;
+}
+
+AdventureSession::MineFind AdventureSession::resolveBattle(const BattleOutcome& outcome) {
+    if (!m_pending || encounterAwaitsChoice()) { m_spoils = {}; return MineFind::None; }
+    const int defender = pendingDefender();
+    setArmy(outcome.attacker);
+    companionsFell(outcome.attackerFallen, !outcome.attackerWon);
+    if (defender >= 0 && !outcome.defenderFallen.empty()) {
+        const int attacker = m_active;
+        m_active = defender;
+        companionsFell(outcome.defenderFallen, outcome.attackerWon);
+        m_active = attacker;
+    }
+    return resolveEncounter(outcome.attackerWon, outcome.defender);
+}
+
+std::optional<AdventureSession::BattleOutcome> AdventureSession::autoResolve() {
+    const auto battle = pendingBattle();
+    if (!battle || encounterAwaitsChoice()) return std::nullopt;
+    const AutoResult fight = autoFight(battle->attacker, battle->defender, nextBattleDice(), nullptr, battle->layout);
+    BattleOutcome out{fight.attackerWon, fight.attacker, fight.defender, fight.fallen, fight.defenderFallen};
+    resolveBattle(out);
+    return out;
+}
+
+int AdventureSession::viewSide() const {
+    if (!m_versus || !cur().ai) return m_active;
+    if (const int defender = pendingDefender(); defender >= 0 && !m_sides[defender].ai) return defender;
+    for (const bool standing : {true, false})          // a human still in the war first
+        for (int back = 1; back < sideCount(); ++back) {
+            const int i = (m_active - back + sideCount()) % sideCount();
+            if (!m_sides[i].ai && (!standing || !m_sides[i].defeated)) return i;
+        }
+    return m_active;
+}
+
 AdventureSession::MineFind AdventureSession::resolveEncounter(bool victory, const std::optional<std::vector<Stack>>& enemySurvivors) {
     m_spoils = {};
     if (!m_pending || encounterAwaitsChoice()) return MineFind::None;   // answer the engage choice first
     HexCoord cell = *m_pending;
-    if (m_versus && (enemyHeroAt(cell) >= 0 || hostileGarrison(cell))) {   // side against side
+    if (m_versus && (enemyHeroAt(cell) >= 0 || sideHeld(cell))) {   // side against side
         resolveSideBattle(cell, victory, enemySurvivors);
         return MineFind::None;
     }
@@ -868,32 +1015,51 @@ AdventureSession::MineFind AdventureSession::resolveEncounter(bool victory, cons
     return result;
 }
 
-// A battle between the active side (the attacker) and another side's hero and/or
-// garrison at 'cell'. The attacker's own survivors come through setArmy().
+// A battle between the active side (the attacker) and another side's hero,
+// garrison and/or a town's recruits at 'cell'. The attacker's own survivors come
+// through setArmy().
 void AdventureSession::resolveSideBattle(const HexCoord& cell, bool victory,
                                          const std::optional<std::vector<Stack>>& enemySurvivors) {
     const int foe = enemyHeroAt(cell);
     const int xpBefore  = cur().heroProgress.xp;
     const int victoryXp = encounterXp(cell);
+    const BattleSide stood = defendersAt(cell);   // as the battle was joined
+    const auto recruits = hostilePool(cell);
     m_pending.reset();
     m_pendingAmbush = false;
     m_pendingZone   = false;
     if (!victory) {
         // As for a war-band in its castle: every surviving stack is bounded by what
-        // stood there, and divided between the hero and the garrison as they stood.
+        // stood there, and divided between the hero, the recruits and the garrison
+        // as they stood (the hero's and the recruits' shares rounded down, the
+        // garrison takes the rest; what it cannot hold goes back on offer).
         if (enemySurvivors) {
             std::map<std::string, int64_t> remaining;
             for (const auto& st : *enemySurvivors) if (st.count > 0) remaining[st.id] += st.count;
             std::vector<Stack>* held = hostileGarrison(cell) ? &m_garrisons[cell] : nullptr;
-            std::map<std::string, int> totals, field;
+            std::map<std::string, int> totals, field, offered;
             if (foe >= 0) for (const auto& st : army(foe)) { totals[st.id] += st.count; field[st.id] += st.count; }
             if (held) for (const auto& st : *held) totals[st.id] += st.count;
+            for (const auto& st : recruits) { totals[st.id] += st.count; offered[st.id] += st.count; }
+            for (const auto& st : stood.heldBack) remaining[st.id] = st.count;   // never fought: untouched
             std::vector<Stack> fieldSurvivors, heldSurvivors;
+            std::map<std::string, int> poolSurvivors;
             for (const auto& [id, total] : totals) {
-                int count = static_cast<int>(std::min<int64_t>(total, remaining[id]));
+                const int count = static_cast<int>(std::min<int64_t>(total, remaining[id]));
                 int inField = total > 0 ? static_cast<int>(static_cast<int64_t>(count) * field[id] / total) : 0;
+                int inPool  = total > 0 ? static_cast<int>(static_cast<int64_t>(count) * offered[id] / total) : 0;
+                const int room = total - field[id] - offered[id];   // what the garrison had
+                int inGarrison = count - inField - inPool;
+                if (inGarrison > room) {
+                    int over = inGarrison - room;
+                    inGarrison = room;
+                    const int back = std::min(over, offered[id] - inPool);
+                    inPool += back;
+                    inField += over - back;
+                }
                 if (inField) fieldSurvivors.push_back({id, inField, foe >= 0 && m_sides[foe].bitten.count(id) > 0});
-                if (count > inField) heldSurvivors.push_back({id, count - inField});
+                if (inGarrison) heldSurvivors.push_back({id, inGarrison});
+                if (offered[id]) poolSurvivors[id] = inPool;
             }
             if (foe >= 0) {
                 const int attacker = m_active;
@@ -902,13 +1068,24 @@ void AdventureSession::resolveSideBattle(const HexCoord& cell, bool victory,
                 m_active = attacker;
             }
             if (held) *held = heldSurvivors;
+            for (const auto& [id, n] : poolSurvivors)   // with what a capped pool kept out of the fight
+                m_towns[cell].recruitPool[id] += n - offered[id];
         }
-        beatHero(m_active);
+        if (stood.hero) {            // the defending commander held: an attacker's experience for that army
+            const int attacker = m_active;
+            m_active = foe;
+            const int before = cur().heroProgress.xp;
+            grantXp(std::max(40, static_cast<int>(m_pendingPower / 3)));
+            m_spoils.defenderXp = cur().heroProgress.xp - before;
+            m_active = attacker;
+        }
+        beatHero(m_active, stood.side);
     } else {
         grantXp(victoryXp);
         m_spoils.xp = cur().heroProgress.xp - xpBefore;
         m_garrisons.erase(cell);
-        if (foe >= 0) beatHero(foe);
+        if (!recruits.empty()) m_towns[cell].recruitPool.clear();   // they died defending it: none on offer until the next growth
+        if (foe >= 0) beatHero(foe, m_active);
         cur().moves    = std::max(0.0f, cur().moves - stepCost(cell));
         cur().hero.pos = cell;
         enter(cell);
@@ -921,11 +1098,16 @@ void AdventureSession::resolveSideBattle(const HexCoord& cell, bool victory,
     }
 }
 
-void AdventureSession::beatHero(int side) {
+void AdventureSession::beatHero(int side, int witness) {
     Side& s = m_sides[side];
+    if (witness >= 0 && witness != side)        // the side that beat it knows; the others see it gone, or hear nothing
+        m_sides[witness].heroesSeen[side] = Side::Sighting{s.hero.pos, day(), {}, true};
     s.heroBeaten = true;
     s.hero.army = {};
     s.bitten.clear();
+    for (auto it = s.specials.begin(); it != s.specials.end();)   // the hall's characters fall with their hero
+        if (classOf(it->id) && !it->stationed) { sendToHall(s, it, true); it = s.specials.begin(); }
+        else ++it;
     if (side == m_active) recomputeVisibility();
 }
 
@@ -1116,18 +1298,21 @@ void AdventureSession::passTurn(TurnEnd& out) {
     }
 }
 
-// Each living side in turn order: wages, then its income; the calendar once;
-// then growth, movement and tending. The active side is switched to each in
-// turn, so a side's own governors, skills and stables count for it.
+// Each living side in turn order: its income; the calendar once; then the
+// wages (after the day's income: the hall's characters, decided 2026-11-16),
+// growth, movement and tending. The active side is switched to each in turn,
+// so a side's own governors, skills and stables count for it.
 std::string AdventureSession::turnDay() {
     for (m_active = 0; m_active < sideCount(); ++m_active) {
         if (cur().defeated) continue;
-        payUpkeep();
         coffers() += extraIncome(cur().faction);   // halls, governors, the commander's skills
     }
     m_active = 0;
     TownStateMap none;               // weekly growth is per-roster here, as in endDay()
     m_turns.nextDay(cur().hero, m_control, *m_resources, none);   // mines and towns pay every holder; the day moves on
+    for (m_active = 0; m_active < sideCount(); ++m_active)
+        if (!cur().defeated) payUpkeep();
+    m_active = 0;
     if (dayOfWeek() == 7)
         for (const auto& obj : m_map.objects()) {
             if (!m_towns.count(obj.pos)) continue;
@@ -1204,6 +1389,7 @@ std::vector<AdventureSession::Stack> AdventureSession::army(int side) const {
 }
 
 std::vector<AdventureSession::Stack> AdventureSession::setArmy(const std::vector<Stack>& stacks) {
+    cur().hero.stackRoom = stackRoom();
     cur().hero.army = {};
     cur().bitten.clear();   // a stack that died out (or left) loses its mark
     std::vector<Stack> left;
@@ -1218,7 +1404,7 @@ std::vector<AdventureSession::Stack> AdventureSession::setArmy(const std::vector
         if (s.bitten) cur().bitten.insert(s.id);
     }
     for (const auto& s : left)
-        std::cerr << "[AdventureSession] the army holds " << Hero::ARMY_SLOTS << " stacks at most: "
+        std::cerr << "[AdventureSession] the army holds " << cur().hero.stackRoom << " stacks at most: "
                   << s.count << " " << s.id << " left out\n";
     return left;
 }
@@ -1245,6 +1431,7 @@ std::optional<std::string> AdventureSession::transfer(const HexCoord& site, cons
     auto inGarrison = std::find_if(held.begin(), held.end(), [&](const Stack& s) { return s.id == unitId; });
     if (toGarrison) {
         ArmySlot* slot = cur().hero.findStack(unitId);
+        cur().hero.stackRoom = stackRoom();
         if (!slot || slot->count < count) return "Your army does not have that many.";
         if (cur().hero.armySize() == 1 && slot->count == count) return "The hero cannot travel without an army.";
         if (inGarrison == held.end() && (int)held.size() >= 5) return "The garrison has no free slot.";
@@ -1256,6 +1443,7 @@ std::optional<std::string> AdventureSession::transfer(const HexCoord& site, cons
         if (inGarrison == held.end() || inGarrison->count < count) return "The garrison does not have that many.";
         const UnitType* u = m_resources->unit(unitId);
         if (!u) return "Unknown unit.";
+        cur().hero.stackRoom = stackRoom();
         if (!cur().hero.findStack(unitId) && cur().hero.armyFull()) return "Your army has no free slot.";
         cur().hero.addUnit(u, count);
         inGarrison->count -= count;
@@ -1380,7 +1568,9 @@ bool AdventureSession::hasMarket() const {
     return false;
 }
 
-AdventureSession::ArmyBonus AdventureSession::armyBonus() const {
+AdventureSession::ArmyBonus AdventureSession::armyBonus() const { return sideBonus(true); }
+
+AdventureSession::ArmyBonus AdventureSession::sideBonus(bool commander) const {
     ArmyBonus out;
     for (const auto& [c, t] : m_towns) {
         if (owner(c) != cur().faction) continue;
@@ -1390,18 +1580,49 @@ AdventureSession::ArmyBonus AdventureSession::armyBonus() const {
                 out.readiedShot |= b->readiedShot;
             }
     }
+    if (!commander) return out;                     // a garrison alone: the buildings only
     const HeroEffects skills = heroEffects();       // the commander's path
     out.attack  += skills.attack;
     out.defense += skills.defense;
     out.readiedShot |= skills.readiedShot;
     for (const auto& [slot, id] : cur().equipped)
-        if (const WondrousItem* item = m_resources->item(id))
+        if (const WondrousItem* item = m_resources->item(id)) {
+            const auto* power = m_resources->abilities().find(item->power);
+            if (power && power->armyItem && std::find(out.itemPowers.begin(), out.itemPowers.end(), item->power) == out.itemPowers.end())
+                out.itemPowers.push_back(item->power);
             for (const auto& e : item->passiveEffects) {
                 if (e.stat == "attack")       out.attack  += e.amount;
                 else if (e.stat == "defense") out.defense += e.amount;
                 else if (e.stat == "speed")   out.speed   += e.amount;
             }
+        }
     return out;
+}
+
+std::optional<std::string> AdventureSession::useItem(const std::string& id) {
+    if (!started() || m_pending || m_pendingChest || m_won || m_lost || cur().heroBeaten || m_scenario.blocksAdventure())
+        return "Finish the current encounter or decision first.";
+    const auto* item = m_resources->item(id);
+    if (!item || item->power.empty() || !hasItem(id)) return "No usable item.";
+    const auto& worn = cur().equipped;
+    if (std::none_of(worn.begin(), worn.end(), [&](const auto& slot) { return slot.second == id; }))
+        return "Equip this item first.";
+    if (itemUsedToday()) return "Your commander can use another item tomorrow.";
+    if (item->power == "item_march") {
+        cur().moves += 2;
+        cur().movesMax += 2;
+    } else if (item->power == "item_ward") {
+        const auto before = cur().explored.size();
+        revealArea(cur().hero.pos, 7);
+        if (cur().explored.size() == before) return "All terrain within 7 hexes is already charted.";
+    } else if (item->power == "item_rally") {
+        ResourcePool supplies;
+        supplies[Resource::Wood] = supplies[Resource::Stone] = 1;
+        give(supplies);
+    } else return "No map effect.";
+    cur().mapPower = item->power;
+    cur().itemDay = day();
+    return std::nullopt;
 }
 
 const std::vector<std::string>& AdventureSession::equipSlots() {
@@ -1552,6 +1773,7 @@ std::optional<std::string> AdventureSession::recruit(const HexCoord& at, const s
     for (int i = 0; i < RESOURCE_COUNT; ++i) cost.amounts[i] = u->cost.amounts[i] * count;
     ResourcePool& treasury = coffers();
     if (!treasury.canAfford(cost))      return "You cannot afford that many.";
+    cur().hero.stackRoom = stackRoom();
     if (!cur().hero.findStack(unitId) && cur().hero.armyFull()) return "Your army has no free slot.";
     cur().hero.addUnit(u, count);
     treasury -= cost;
@@ -1631,6 +1853,28 @@ void AdventureSession::recomputeVisibility() {
         if (ctrl.ownerFaction == cur().faction)
             revealFrom(coord, OWNED_SIGHT_RADIUS);
     cur().explored.insert(cur().visible.begin(), cur().visible.end());
+    if (m_versus)                                      // other heroes in sight: where, when, how strong
+        for (int i = 0; i < sideCount(); ++i) {
+            const Side& other = m_sides[i];
+            if (i == m_active || other.heroBeaten || other.defeated || !cur().visible.count(other.hero.pos)) continue;
+            Side::Sighting seen{other.hero.pos, day(), {}};
+            for (const auto& st : army(i)) seen.army.emplace_back(st.id, st.count);
+            cur().heroesSeen[i] = seen;
+        }
+    for (const auto& [cell, enc] : m_encounters)       // camps in sight: remembered as they stand
+        if (cur().visible.count(cell)) cur().campsSeen[cell] = enc.guardsJson;
+    for (auto it = cur().campsSeen.begin(); it != cur().campsSeen.end();)
+        it = cur().visible.count(it->first) && !m_encounters.count(it->first) ? cur().campsSeen.erase(it) : std::next(it);
+    if (!m_versus) return;
+    for (const auto& [cell, ctrl] : m_control) {       // other sides' sites in sight: whose, and who defends them
+        if (!cur().visible.count(cell)) continue;
+        const int holder = ctrl.ownerFaction;
+        if (holder == cur().faction || sideOf(holder) < 0) { cur().sitesSeen.erase(cell); continue; }
+        const BattleSide who = defendersAt(cell);
+        Side::SiteSighting seen{day(), holder, {}, who.bonus.attack, who.bonus.defense, who.bonus.speed, who.bonus.readiedShot};
+        for (const auto& st : who.army) seen.army.emplace_back(st.id, st.count);
+        cur().sitesSeen[cell] = seen;
+    }
 }
 
 // BFS out to 'radius'. Mountains and walls are seen but block sight past them.

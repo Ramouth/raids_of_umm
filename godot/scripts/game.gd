@@ -14,6 +14,7 @@ const Intro = preload("res://scripts/intro.gd")
 const Menu = preload("res://scripts/menu.gd")
 const TitleCard = preload("res://scripts/title_card.gd")
 const Skirmish = preload("res://scripts/skirmish_screen.gd")
+const MapSkirmishSetup = preload("res://scripts/map_skirmish_setup.gd")
 
 @onready var screens: ScreenStack = $Screens
 var adventure: Node2D
@@ -35,9 +36,14 @@ var _card_layer: CanvasLayer
 var _skirmish_layer: CanvasLayer
 
 func campaign_save_path() -> String: return save_dir.path_join("campaign.save.json")
+## The map skirmish's own save (one slot, apart from the campaign's).
+func skirmish_save_path() -> String: return save_dir.path_join("map_skirmish.save.json")
 func map_save_path() -> String: return save_dir.path_join("campaign_map.save.json")
 
 func _ready() -> void:
+    if "--battle-alpha" in OS.get_cmdline_user_args():
+        open_skirmish()
+        return
     if skip_intro or "--skip-intro" in OS.get_cmdline_user_args() or OS.has_environment("SKIP_INTRO"):
         _show_main_menu()
         return
@@ -79,9 +85,64 @@ func _main_menu_action(result: Dictionary) -> void:
         "skirmish":
             _menu_layer.queue_free()
             open_skirmish()
+        "map_skirmish":
+            _menu_layer.queue_free()
+            open_map_skirmish()
         "quit": get_tree().quit()
 
-## Battle skirmish: one bought battle, outside the campaign; its screen returns here.
+## Map skirmish setup: pick the map, the opponent and your side; Start plays it.
+func open_map_skirmish() -> Control:
+    _leave_map()
+    if is_instance_valid(_skirmish_layer): _skirmish_layer.queue_free()
+    _skirmish_layer = CanvasLayer.new()
+    _skirmish_layer.layer = 10
+    add_child(_skirmish_layer)
+    var screen: Control = MapSkirmishSetup.new()
+    screen.name = "MapSkirmishSetup"
+    screen.can_load = FileAccess.file_exists(skirmish_save_path())
+    _skirmish_layer.add_child(screen)
+    screen.finished.connect(_map_skirmish_setup_done)
+    return screen
+
+func _map_skirmish_setup_done(result: Dictionary) -> void:
+    _skirmish_layer.queue_free()
+    match str(result.get("action", "")):
+        "start": start_map_skirmish(str(result.map), str(result.get("encounters", "")), result.get("control", []))
+        "load": load_map_skirmish()
+        _: _show_main_menu()
+
+func map_skirmish_setup() -> Control:
+    return _skirmish_layer.get_node_or_null("MapSkirmishSetup") if is_instance_valid(_skirmish_layer) else null
+
+## Starts a map skirmish on `map` (a res:// or absolute path) with the sides'
+## control flags (["human", "ai"], ...). The adventure screen plays it.
+func start_map_skirmish(map: String, encounters: String, control: Array, resume := "") -> void:
+    _leave_map()
+    bridge = null
+    adventure = Adventure.instantiate()
+    adventure.screens = screens
+    adventure.game_root = self
+    adventure.skirmish = {"map": map, "encounters": encounters, "control": control}
+    adventure.save_path = skirmish_save_path()
+    adventure.resume_save = resume
+    adventure.get_node("Map").map_path = map
+    screens.base = adventure
+    add_child(adventure)
+    move_child(adventure, 0)
+
+## Resumes the saved map skirmish: the save names its map and who plays which side.
+func load_map_skirmish() -> bool:
+    var path := skirmish_save_path()
+    var save: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+    var setup: Variant = save.get("extra", {}).get("skirmish") if save is Dictionary and save.get("extra") is Dictionary else null
+    if not setup is Dictionary or str(setup.get("map", "")).is_empty():
+        campaign_error = "There is no saved map skirmish to load."
+        _show_main_menu()
+        return false
+    start_map_skirmish(str(setup.map), str(setup.get("encounters", "")), setup.get("control", []), path)
+    return true
+
+## Battle skirmish: one battle, outside the campaign; its screen returns here.
 func open_skirmish() -> Control:
     _leave_map()
     if is_instance_valid(_skirmish_layer): _skirmish_layer.queue_free()
@@ -178,13 +239,18 @@ func open_game_menu() -> void:
     if screens.depth() > 0: return
     var menu: Control = Menu.new()
     menu.in_game = true
-    menu.can_load = can_continue()
+    menu.can_load = FileAccess.file_exists(skirmish_save_path()) if _in_map_skirmish() else can_continue()
     screens.push(menu, _game_menu_action)
+
+func _in_map_skirmish() -> bool:
+    return is_instance_valid(adventure) and not adventure.skirmish.is_empty()
 
 func _game_menu_action(result: Dictionary) -> void:
     match str(result.get("action", "")):
         "save": adventure.save_game()
-        "load": continue_campaign()
+        "load":
+            if _in_map_skirmish(): adventure.load_game()
+            else: continue_campaign()
         "main_menu": return_to_menu()
         "quit": get_tree().quit()
 

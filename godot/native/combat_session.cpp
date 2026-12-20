@@ -2,6 +2,7 @@
 #include "combat/CombatAI.h"
 #include "combat/Skirmish.h"
 #include <algorithm>
+#include <map>
 #include <queue>
 #include <stdexcept>
 #include <unordered_map>
@@ -10,6 +11,25 @@
 using Json = CombatSession::Json;
 namespace {
 Json hex(HexCoord cell) { return {cell.q, cell.r}; }
+// Count die faces, including misses, without consuming a battle roll.
+Json scatter_preview(const CombatEngine::Scatter& pattern, HexCoord aim) {
+    struct Odds { int direct = 0, splash = 0; };
+    std::map<std::pair<int, int>, Odds> odds;
+    int miss = 0;
+    for (const auto& landing : pattern.landings) {
+        if (landing.cells.empty()) miss += landing.weight;
+        for (auto h : landing.cells) {
+            auto& at = odds[{h.q, h.r}];
+            (h == landing.centre ? at.direct : at.splash) += landing.weight;
+        }
+    }
+    Json cells = Json::array();
+    for (const auto& [pos, at] : odds)
+        cells.push_back({{"cell", hex({pos.first, pos.second})}, {"direct", at.direct}, {"splash", at.splash}});
+    return {{"target", hex(aim)}, {"faces", pattern.faces}, {"aim_weight", pattern.landings.front().weight}, {"miss", miss}, {"cells", cells},
+            {"damage", pattern.direct}, {"splash", pattern.splash}};
+}
+
 std::string key(bool player, int index) { return std::string(player ? "p" : "e") + std::to_string(index); }
 const char* result_name(CombatResult result) {
     switch (result) {
@@ -25,6 +45,7 @@ const char* side_name(bool player) { return player ? "player" : "enemy"; }
 ArmySpec CombatSession::army_spec(const Json& input) {
     // Troop stacks {"id", "count"}, companions {"id", "level", "companion": true} and
     // class characters {"class", "level", "branches": [...]}; ArmyRule says how many.
+    // A character's "morale_cut": the percent its unpaid wages take off attack and defence.
     if (!input.is_array() || input.empty()) throw std::runtime_error(ArmyRule::problem(0, 0));
     ArmySpec spec;
     for (const auto& entry : input) {
@@ -33,9 +54,11 @@ ArmySpec CombatSession::army_spec(const Json& input) {
             piece = ArmyPiece::character(entry.at("class").get<std::string>(), entry.value("level", 1),
                                          entry.value("branches", std::vector<std::string>{}));
             piece.morale = entry.value("morale", 0);
+            piece.moraleCut = entry.value("morale_cut", 0);
         } else if (entry.value("companion", false)) {
             piece = ArmyPiece::companion(entry.at("id").get<std::string>(), entry.value("level", 1));
             piece.morale = entry.value("morale", 0);
+            piece.moraleCut = entry.value("morale_cut", 0);
         } else {
             piece = ArmyPiece::stack(entry.at("id").get<std::string>(), entry.at("count").get<int>());
             // Commander's items and town buildings (e.g. Drill Yard) help every troop stack.
@@ -156,6 +179,19 @@ Json CombatSession::begin(const std::string& data_dir, const Json& army, const J
             return failure("Unknown encounter reward: " + reward_);
         auto player = make_army(army, true);
         auto enemy = make_army(encounter.at("guards"), false);
+        // Commander equipment belongs to the fielded side, never a custom skirmish purchase.
+        if (skirmish.is_null()) {
+            auto grantItems = [&](CombatArmy& army, const char* key) {
+                for (const auto& id : encounter.value(key, std::vector<std::string>{})) {
+                    const auto* def = resources_->abilities().find(id);
+                    if (!def || !def->armyItem) throw std::runtime_error("Invalid item power: " + id);
+                    for (auto& stack : army.stacks)
+                        if (!stack.isSpecialCharacter) stack.grant(def);
+                }
+            };
+            grantItems(player, "item_powers");
+            grantItems(enemy, "enemy_item_powers");
+        }
         const std::optional<uint32_t> seed = encounter.contains("seed")
             ? std::optional<uint32_t>(encounter.at("seed").get<uint32_t>()) : std::nullopt;
         // The battlefield: a combat_layouts.json id; "field" (the default) is the open field.
@@ -292,6 +328,23 @@ Json CombatSession::command(const std::string& action, int q, int r, int fq, int
         CombatAI::takeTurn(*engine_);
     } else {
         if (const std::string refused = order_refusal(side); !refused.empty()) return failure(refused);
+        if (engine_->hasPendingSteps() && action != "free_step" && action != "end_free_steps")
+            return failure("Finish the free steps first (free_step, or end_free_steps).");
+        if (action == "free_step") {
+            // The stack on (fq, fr) takes its free step to (q, r).
+            int index = -1;
+            const auto& own = (engine_->freeStepSide() ? engine_->playerArmy() : engine_->enemyArmy()).stacks;
+            for (int i = 0; i < static_cast<int>(own.size()); ++i)
+                if (!own[i].isDead() && own[i].pos == HexCoord{fq, fr}) index = i;
+            if (!engine_->hasPendingSteps()) return failure("There are no free steps to take.");
+            if (index < 0 || !engine_->doFreeStep(index, cell)) return failure("That stack cannot step there.");
+            return response();
+        }
+        if (action == "end_free_steps") {
+            if (!engine_->hasPendingSteps()) return failure("There are no free steps to take.");
+            engine_->endFreeSteps();
+            return response();
+        }
         if (action == "move") {
             if (!engine_->canMoveTo(cell)) return failure("That hex is not reachable.");
             engine_->doMove(cell);
@@ -333,7 +386,20 @@ Json CombatSession::command(const std::string& action, int q, int r, int fq, int
 }
 
 Json CombatSession::use_ability(const std::string& id, int q, int r, const std::string& side) {
+    return use_ability_at(id, {{"target", {q, r}}}, side);
+}
+
+Json CombatSession::use_ability_at(const std::string& id, const Json& where, const std::string& side) {
     if (!engine_) return failure("No battle has started.");
+    HexCoord target, from;
+    std::optional<HexCoord> dest;
+    bool hasFrom = false;
+    try {
+        target = {where.at("target").at(0).get<int>(), where.at("target").at(1).get<int>()};
+        if (where.contains("from")) { from = {where["from"].at(0).get<int>(), where["from"].at(1).get<int>()}; hasFrom = true; }
+        if (where.contains("to")) dest = HexCoord{where["to"].at(0).get<int>(), where["to"].at(1).get<int>()};
+    } catch (const std::exception&) { return failure("An ability's hexes are [q, r]: target, and optional from and to."); }
+    const int q = target.q, r = target.r;
     if (awaiting_animation_) return failure("Wait for the current action to finish.");
     if (engine_->isOver()) return failure("The battle has already ended.");
     if (engine_->hasPendingChoice()) return failure("Resolve the pending character choice first.");
@@ -342,14 +408,18 @@ Json CombatSession::use_ability(const std::string& id, int q, int r, const std::
         if (fieldwork_stock() > 0) return failure("Finish placing your fieldworks first.");
         deploying_ = false;   // nothing to build: the order accepts the placement as it stands
         if (auto_turn()) return response();
-        Json reply = use_ability(id, q, r, side);
+        Json reply = use_ability_at(id, where, side);
         if (!reply.value("ok", false)) deploying_ = true;
         return reply;
     }
     if (opening_ > 0) return failure("Give your opening orders first (or skip them).");
     if (const std::string refused = order_refusal(side); !refused.empty()) return failure(refused);
     if (const std::string blocked = engine_->abilityBlocked(id); !blocked.empty()) return failure(blocked);
-    if (!engine_->useAbility(id, HexCoord{q, r})) return failure("That is not a target for it.");
+    if (!engine_->canUseAbility(id, HexCoord{q, r})) return failure("That is not a target for it.");
+    if (!engine_->abilityDestinations(id, HexCoord{q, r}).empty() && !dest)
+        return failure("Choose where to slide it (\"to\").");
+    const bool used = hasFrom ? engine_->useAbilityFrom(id, from, HexCoord{q, r}, dest) : engine_->useAbility(id, HexCoord{q, r}, dest);
+    if (!used) return failure(hasFrom ? "It cannot be used from there (or to there)." : "That is not a target for it.");
     return response();
 }
 
@@ -362,7 +432,9 @@ Json CombatSession::ability_list(const CombatUnit& unit, bool active) const {
         Json entry = {{"id", def.id}, {"name", def.name}, {"description", def.description},
                       {"kind", AbilityDef::kindName(def.kind)}, {"targeting", AbilityDef::targetName(def.target)},
                       {"range", def.range}, {"cooldown", def.cooldown}, {"cooldown_left", unit.cooldowns[i]},
-                      {"unengaged", def.unengaged}, {"ends_turn", def.endsTurn}};
+                      {"unengaged", def.unengaged}, {"ends_turn", def.endsTurn},
+                      {"encounter", def.encounter}, {"army_item", def.armyItem}, {"spent", unit.spent[i] != 0},
+                      {"attack", def.attack == AbilityDef::Attack::Strike ? "strike" : def.attack == AbilityDef::Attack::Shot ? "shot" : ""}};
         int radius = 0;   // of its aura, or of the area a status takes around its target
         for (const auto& e : def.effects) radius = std::max(radius, e.radius);
         entry["radius"] = radius;
@@ -370,7 +442,43 @@ Json CombatSession::ability_list(const CombatUnit& unit, bool active) const {
         if (active) {
             const std::string blocked = engine_->abilityBlocked(def.id);
             entry["targets"] = Json::array();
-            for (const HexCoord& cell : engine_->abilityTargets(def.id)) entry["targets"].push_back(hex(cell));
+            entry["strike_from"] = Json::array();   // attack abilities: per target, the standing hexes
+            entry["slide"] = Json::array();         // slides: per target, where it may be put
+            // Show the exact footprint, including clipped edges and skipped obstacles.
+            // Growth can extend a zone's length or radius at higher levels.
+            std::vector<AbilityEffect> zones;
+            for (const auto& effect : def.effects) {
+                if (effect.type != AbilityEffect::Type::Zone || effect.minLevel > std::max(1, unit.scLevel)) continue;
+                if (effect.affectsAll && effect.onStart) entry["all_start_damage"] = effect.damage;
+                if (!effect.grows) zones.push_back(effect);
+                else for (auto& zone : zones) {
+                    if (zone.zone != effect.zone) continue;
+                    if (zone.length > 0) zone.length = std::max(zone.length, effect.length);
+                    zone.radius = std::max(zone.radius, effect.radius);
+                }
+            }
+            for (const HexCoord& cell : engine_->abilityTargets(def.id)) {
+                if (!zones.empty()) {
+                    Json cells = Json::array();
+                    for (const auto& zone : zones)
+                        for (const auto& h : engine_->zoneCells(zone, cell)) cells.push_back(hex(h));
+                    entry["footprints"].push_back({{"target", hex(cell)}, {"cells", cells}});
+                }
+                entry["targets"].push_back(hex(cell));
+                if (def.has(AbilityEffect::Type::Scatter))
+                    entry["scatter"].push_back(scatter_preview(engine_->scatter(def.effects.front(), cell), cell));
+                if (def.attack != AbilityDef::Attack::None) {
+                    Json from = Json::array();
+                    for (const HexCoord& h : engine_->abilityStrikeHexes(def.id, cell)) from.push_back(hex(h));
+                    entry["strike_from"].push_back({{"target", hex(cell)}, {"from", from}});
+                }
+                const auto dests = engine_->abilityDestinations(def.id, cell);
+                if (!dests.empty()) {
+                    Json to = Json::array();
+                    for (const HexCoord& h : dests) to.push_back(hex(h));
+                    entry["slide"].push_back({{"target", hex(cell)}, {"to", to}});
+                }
+            }
             entry["usable"] = def.kind == AbilityDef::Kind::Active && blocked.empty() && !entry["targets"].empty();
             entry["reason"] = def.kind != AbilityDef::Kind::Active ? std::string{}
                               : !blocked.empty() ? blocked
@@ -469,6 +577,27 @@ Json CombatSession::snapshot() const {
     for (const auto& o : engine_->obstacles())
         state["obstacles"].push_back({{"cell", hex(o.cell)}, {"kind", o.kind}, {"hp", o.hp}, {"max_hp", o.maxHp},
                                       {"opaque", o.opaque}, {"fieldwork", o.fieldwork}});
+    state["zones"] = Json::array();
+    for (const auto& zone : engine_->zones()) {
+        Json cells = Json::array(), conditions = Json::array();
+        for (const auto& cell : zone.cells) cells.push_back(hex(cell));
+        for (unsigned bit : {kSlowed, kImmobilized, kDazed, kWeakened, kPoisoned})
+            if (zone.condition & bit) conditions.push_back(conditionName(bit));
+        const auto& owner = (zone.ownerIsPlayer ? engine_->playerArmy() : engine_->enemyArmy()).stacks.at(zone.ownerIndex);
+        const int index = owner.abilityIndex(zone.ability);
+        const AbilityDef* def = index >= 0 ? owner.abilities[index] : resources_->abilities().find(zone.ability);
+        state["zones"].push_back({{"id", zone.id}, {"kind", zone.kind}, {"ability", zone.ability},
+            {"ability_name", def ? def->name : zone.ability}, {"side", side_name(zone.ownerIsPlayer)},
+            {"owner", key(zone.ownerIsPlayer, zone.ownerIndex)}, {"cells", cells}, {"rounds_left", zone.roundsLeft},
+            {"affects_all", zone.affectsAll}, {"stops_walk", zone.stopsWalk}, {"on_enter", zone.onEnter}, {"on_start", zone.onStart}, {"damage", zone.damage}, {"conditions", conditions}});
+    }
+    state["free_steps"] = Json::array();
+    for (const auto& step : engine_->pendingSteps()) {
+        Json targets = Json::array();
+        for (const auto& cell : engine_->freeStepTargets(step.stackIndex)) targets.push_back(hex(cell));
+        state["free_steps"].push_back({{"unit", key(engine_->freeStepSide(), step.stackIndex)}, {"distance", step.distance},
+                                       {"targets", targets}});
+    }
     for (const auto& cell : deployer ? engine_->deployZone() : engine_->enemyZone()) state["deploy_zone"].push_back(hex(cell));
     for (const auto& cell : engine_->fieldworkZone()) state["fieldwork_zone"].push_back(hex(cell));
     for (bool player : {true, false}) {
@@ -485,15 +614,20 @@ Json CombatSession::snapshot() const {
                 {"style", resources_->scClass(unit.scClass) ? resources_->scClass(unit.scClass)->style : std::string{}},
                 {"aura_radius", unit.type->auraRadius}, {"aura_defense", unit.type->auraDefense},
                 {"aura_bonus", unit.auraBonus}, {"aura_attack", unit.auraAttack},
-                {"aura_speed", unit.auraSpeed}, {"aura_damage_pct", unit.auraDamagePct},
+                {"aura_double_strike_pct", unit.auraDoubleStrikePct}, {"aura_speed", unit.auraSpeed}, {"aura_damage_pct", unit.auraDamagePct},
                 {"ability_list", ability_list(unit, false)},
                 {"statuses", [&] {
                     Json list = Json::array();
                     for (const auto& st : unit.statuses) {
                         const AbilityDef* def = resources_->abilities().find(st.id);
+                        std::string condition = st.markerIndex >= 0 ? "marked" : "";
+                        for (unsigned bit : {kSlowed, kImmobilized, kDazed, kWeakened, kPoisoned})
+                            if (st.conditions & bit) condition += std::string(condition.empty() ? "" : ",") + conditionName(bit);
                         list.push_back({{"id", st.id}, {"name", def ? def->name : st.id}, {"turns", st.turns},
                                         {"attack", st.mods.attack}, {"defense", st.mods.defense}, {"speed", st.mods.speed},
-                                        {"move", st.mods.move}, {"damage_pct", st.mods.damagePct}});
+                                        {"move", st.mods.move}, {"damage_pct", st.mods.damagePct},
+                                        {"condition", condition}, {"until_strike", st.untilStrike},
+                                        {"marker", st.markerIndex >= 0 ? key(st.markerIsPlayer, st.markerIndex) : std::string{}}});
                     }
                     return list;
                 }()},
@@ -505,14 +639,22 @@ Json CombatSession::snapshot() const {
                 {"ranged", unit.type->isRanged()},
                 {"engaged", unit.type->isRanged() && !unit.isDead() && engine_->isEngaged(unit)},
                 {"readied_shot", CombatEngine::hasReadiedShot(unit)},
-                {"attack", unit.effectiveAttack()}, {"defense", unit.effectiveDefense()},
+                {"attack", unit.effectiveAttack()}, {"defense", unit.effectiveDefense()}, {"resistance", unit.type->resistance},
                 {"min_damage", unit.type->minDamage + unit.damageBonus},
                 {"max_damage", unit.type->maxDamage + unit.damageBonus},
                 {"weakened_turns", unit.curseTurns()}, {"bound_turns", unit.slowedTurns()}, {"curse_slows", unit.curseSlows()}, {"move", unit.effectiveMove()}, {"abilities", unit.type->abilities},
                 {"retaliated", unit.hasRetaliated},
-                {"speed", unit.effectiveSpeed()}, {"initiative_roll", unit.initiativeRoll},
+                {"specialist_pct", CombatEngine::specialistPct(unit)}, {"speed", unit.effectiveSpeed()}, {"initiative_roll", unit.initiativeRoll},
                 {"initiative_score", unit.initiativeScore()}, {"defending", unit.isDefending},
-                {"bitten", unit.bitten}, {"mad", unit.mad}, {"reckless", unit.type->isReckless()}});
+                {"bitten", unit.bitten}, {"mad", unit.mad}, {"reckless", unit.type->isReckless()},
+                {"conditions", [&] {
+                    Json list = Json::array();
+                    for (unsigned bit : {kSlowed, kImmobilized, kDazed, kWeakened, kPoisoned})
+                        if (unit.hasCondition(bit)) list.push_back(conditionName(bit));
+                    return list;
+                }()},
+                {"marked_by", unit.mark() ? key(unit.mark()->markerIsPlayer, unit.mark()->markerIndex) : std::string{}},
+                {"immobilized_once", unit.immobilizedOnce}});
             if (player && unit.isSpecialCharacter) {
                 if (unit.isDead()) state["fallen"].push_back(unit.scId);
                 else {
@@ -691,13 +833,13 @@ Json CombatSession::previews() const {
     const auto& actor = engine_->activeUnit();
     const auto& enemies = actor.isPlayer ? engine_->enemyArmy() : engine_->playerArmy();
     auto forecast = [](const AttackPreview& p) {
-        return Json{{"ranged", p.ranged}, {"pinned", p.pinned}, {"blocked", p.blocked},
+        return Json{{"ranged", p.ranged}, {"pinned", p.pinned}, {"combo_pct", p.comboPct}, {"blocked", p.blocked},
             {"guarded", p.guarded}, {"guard_min", p.guardDamage.min}, {"guard_max", p.guardDamage.max},
             {"retaliation_guarded", p.retaliationGuarded},
             {"damage_min", p.damage.min}, {"damage_max", p.damage.max},
             {"kills_min", p.killsMin}, {"kills_max", p.killsMax},
             {"retaliation", p.retaliation},
-            {"retaliation_min", p.retaliationDamage.min}, {"retaliation_max", p.retaliationDamage.max},
+            {"double_strike_pct", p.doubleStrikePct}, {"retaliation_min", p.retaliationDamage.min}, {"retaliation_max", p.retaliationDamage.max},
             {"retaliation_kills_min", p.retKillsMin}, {"retaliation_kills_max", p.retKillsMax}};
     };
     for (int i = 0; i < static_cast<int>(enemies.stacks.size()); ++i) {
@@ -794,7 +936,8 @@ bool CombatSession::auto_turn() const {
 Json CombatSession::response() {
     static const char* names[] = {"move", "attack", "damage", "death", "defend", "end", "xp", "level", "ability", "choice",
                                   "bitten", "madness", "obstacle_attack", "obstacle_damage",
-                                  "status", "obstacle_placed", "obstacle_cleared", "shove"};
+                                  "status", "obstacle_placed", "obstacle_cleared", "shove",
+                                  "zone_placed", "zone", "zone_expired", "poison"};
     Json events = Json::array();
     // Each action's events are read right after it (paths and shots follow the
     // field as it stands then); `automatic` marks a turn the session played itself.
@@ -802,35 +945,68 @@ Json CombatSession::response() {
         for (const auto& event : engine_->drainEvents()) {
             Json item = {{"type", names[static_cast<int>(event.type)]}, {"unit", key(event.isPlayer, event.stackIndex)},
                 {"target", key(event.targetIsPlayer, event.targetIndex)}, {"damage", event.damage},
-                {"retaliation", event.isRetaliation}, {"flanked", event.wasFlanked},
+                {"retaliation", event.isRetaliation}, {"flanked", event.wasFlanked}, {"combo_pct", event.comboPct},
                 {"blocked", event.blockedShot}, {"bodyguard", event.bodyguard}, {"reaction", event.isReaction}, {"opportunity", event.isOpportunity},
+                {"punish", event.isPunish}, {"free_step", event.freeStep},
                 {"from", hex(event.from)}, {"to", hex(event.to)},
                 {"roll", event.curseRoll}, {"slows", event.curseSlows}, {"kills", event.kills}, {"remaining", event.remaining},
                 {"auto", automatic}};
             if (event.type == CombatEvent::Type::UnitAttacked) {
-                // Attacks never move anyone, so the current positions tell shots from strikes.
-                const auto& actor = (event.isPlayer ? engine_->playerArmy() : engine_->enemyArmy()).stacks[event.stackIndex];
-                const auto& target = (event.targetIsPlayer ? engine_->playerArmy() : engine_->enemyArmy()).stacks[event.targetIndex];
-                item["ranged"] = event.isReaction
-                    || (!event.isRetaliation && actor.type->isRanged() && actor.pos.distanceTo(target.pos) > 1);
+                // Shot abilities use their own range even on a melee character.
+                item["double_strike"] = event.isDoubleStrike;
+                item["ranged"] = event.isReaction || event.ranged;
             }
             if (event.type == CombatEvent::Type::ObstacleAttacked) item["ranged"] = event.ranged;
             if (!event.abilityId.empty()) {
                 const AbilityDef* def = resources_->abilities().find(event.abilityId);
+                if (!def) {
+                    const auto& stacks = (event.isPlayer ? engine_->playerArmy() : engine_->enemyArmy()).stacks;
+                    if (event.stackIndex >= 0 && event.stackIndex < static_cast<int>(stacks.size())) {
+                        const auto& source = stacks[event.stackIndex];
+                        const int index = source.abilityIndex(event.abilityId);
+                        if (index >= 0) def = source.abilities[index];
+                    }
+                }
                 item["ability"] = event.abilityId;
+                if (event.type == CombatEvent::Type::AbilityUsed && def && def->attack != AbilityDef::Attack::None)
+                    item["attack"] = def->attack == AbilityDef::Attack::Shot ? "shot" : "strike";
                 item["ability_name"] = def ? def->name : event.abilityId;
             }
             switch (event.type) {
+            case CombatEvent::Type::ScXpGained:
+                item["xp"] = event.xpAmount;
+                break;
+            case CombatEvent::Type::ScLevelUp:
+                item["level"] = event.newLevel;
+                break;
             case CombatEvent::Type::AbilityUsed:
                 item["cell"] = hex(event.to);
                 item["success"] = event.success;
+                if (event.impact) {
+                    item["impact"] = hex(*event.impact);
+                    item["cells"] = Json::array();
+                    for (auto h : event.path) item["cells"].push_back(hex(h));
+                }
                 if (event.targetIndex < 0) item["target"] = "";
                 // Binding Thread keeps the event name the client already animates.
                 if (event.abilityId == "binding_thread") item["type"] = "curse";
                 break;
             case CombatEvent::Type::StatusApplied:
                 item["turns"] = event.turns;
+                item["condition"] = event.condition;   // "" = stat changes; "marked": target = its marker
+                item["target"] = event.condition == "marked" ? key(event.targetIsPlayer, event.targetIndex) : std::string{};
+                break;
+            case CombatEvent::Type::ZonePlaced:
+            case CombatEvent::Type::ZoneTriggered:
+            case CombatEvent::Type::ZoneExpired:
+                item["zone"] = event.zoneId;
+                item["kind"] = event.obstacleKind;
+                item["cell"] = hex(event.to);
+                item["condition"] = event.condition;
+                item["turns"] = event.turns;
                 item["target"] = "";
+                item["cells"] = Json::array();
+                for (const auto& cell : event.path) item["cells"].push_back(hex(cell));
                 break;
             case CombatEvent::Type::ObstaclePlaced:
             case CombatEvent::Type::ObstacleCleared:
@@ -840,6 +1016,7 @@ Json CombatSession::response() {
                 item["target"] = "";
                 break;
             case CombatEvent::Type::UnitShoved:
+                item["how"] = event.how;
                 item["pull"] = event.pull;
                 item["stopped_short"] = event.stoppedShort;
                 item["target"] = "";

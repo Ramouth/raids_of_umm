@@ -1,0 +1,20 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/giant_slinger.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+faction = "giantkin"
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(55, 48, 223, 241), Rect2i(366, 55, 201, 234), Rect2i(693, 36, 195, 254), Rect2i(1006, 28, 196, 262), Rect2i(53, 353, 222, 250), Rect2i(369, 366, 203, 237), Rect2i(695, 347, 199, 256), Rect2i(1009, 339, 199, 258), Rect2i(55, 666, 217, 250), Rect2i(340, 645, 232, 272), Rect2i(665, 668, 270, 248), Rect2i(988, 665, 225, 251), Rect2i(60, 978, 211, 252), Rect2i(352, 983, 233, 247), Rect2i(673, 993, 206, 237), Rect2i(992, 977, 202, 253)])
+pose_offsets = {10: Vector2(29, 0), 11: Vector2(10, 0)}
+reference_height = 252.0
+seconds_per_hex = 0.280
+walk_cycle_seconds = 0.740
+windup = 0.28
+recovery = 0.22
+hit_seconds = 0.34
+slash = false
+projectile = "stone"
+release = Vector2(26, -34)

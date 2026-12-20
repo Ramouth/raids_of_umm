@@ -58,6 +58,17 @@ static func reload() -> void:
         push_warning("Art: %s is missing or unreadable; every image will be a placeholder." % REGISTRY)
     _cache.clear()
 
+## A manual override always wins, including a deliberate test of a missing file.
+static func battle_unit(id: String) -> Texture2D:
+    var key := "unit." + id
+    if not _overrides.has(key):
+        var painted := preload("res://scripts/battle_art.gd").sprite(id)
+        if painted: return painted
+    return texture(key)
+
+static func has_override(id: String) -> bool:
+    return _overrides.has(id)
+
 ## Points an id at another file for this session (tests, quick previews).
 static func override(id: String, file: String) -> void:
     _overrides[id] = file

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/reedfolk_pilot.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+faction = "reedfolk"
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(48, 29, 240, 260), Rect2i(370, 26, 230, 262), Rect2i(679, 23, 234, 266), Rect2i(995, 20, 232, 265), Rect2i(55, 341, 231, 262), Rect2i(364, 339, 235, 261), Rect2i(679, 337, 231, 266), Rect2i(995, 338, 231, 258), Rect2i(45, 662, 231, 241), Rect2i(343, 662, 218, 237), Rect2i(629, 664, 311, 237), Rect2i(985, 661, 232, 241), Rect2i(26, 976, 234, 246), Rect2i(329, 980, 241, 242), Rect2i(657, 986, 238, 235), Rect2i(980, 992, 252, 229)])
+pose_offsets = {10: Vector2(33, 0)}
+reference_height = 262.0
+seconds_per_hex = 0.220
+walk_cycle_seconds = 0.560
+windup = 0.21
+recovery = 0.18
+hit_seconds = 0.30

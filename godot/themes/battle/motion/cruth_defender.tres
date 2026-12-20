@@ -1,0 +1,17 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/cruth_defender.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(40, 6, 249, 293), Rect2i(353, 9, 240, 290), Rect2i(673, 8, 216, 290), Rect2i(983, 6, 214, 292), Rect2i(37, 313, 237, 302), Rect2i(349, 317, 242, 297), Rect2i(673, 320, 231, 294), Rect2i(974, 319, 242, 295), Rect2i(26, 642, 251, 278), Rect2i(335, 642, 248, 278), Rect2i(634, 639, 295, 280), Rect2i(968, 638, 234, 280), Rect2i(13, 952, 269, 287), Rect2i(330, 956, 272, 282), Rect2i(646, 988, 268, 252), Rect2i(961, 960, 266, 280)])
+pose_offsets = {10: Vector2(19, 0), 13: Vector2(-15, 0)}
+reference_height = 290.0
+seconds_per_hex = 0.28
+walk_cycle_seconds = 0.70
+windup = 0.23
+recovery = 0.21
+hit_seconds = 0.33
+slash = false

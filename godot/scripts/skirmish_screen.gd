@@ -1,9 +1,6 @@
 extends Control
-## Battle skirmish: one even battle bought with gold, against the AI or a second
-## player on the same screen. Setup (factions, opponent, battlefield, gold) ->
-## each side buys an army -> the combat screen (deployment, battle) -> losses for
-## both sides, and play again.
-##
+## Full crews go straight to deployment. Custom armies use the gold builder.
+## Both modes support the AI or two players on one screen.
 ## Every rule is the engine's (UmmCombat): skirmish_catalog says what may be
 ## bought, skirmish_check prices an army and says why it may not be fielded,
 ## skirmish_start begins the battle. This screen computes no price, no army
@@ -21,8 +18,6 @@ const DIM := Color("a8977a")
 const GOLD := Color("f7d580")
 const BAD := Color("ff9f86")
 const GOOD := Color("9fd4b4")
-## The factions a skirmish offers (the catalogue lists every roster with units).
-const OFFERED_FACTIONS := ["cruths", "symmachy"]
 const DEFAULT_LAYOUT := "skirmish_13x7"
 const DEFAULT_BUDGET := 3500
 ## Each side keeps one colour from the battle to the result screen (the combat screen's).
@@ -48,7 +43,13 @@ var bridge: RefCounted
 var catalog: Dictionary = {}
 ## "setup" | "build" | "handover" | "battle" | "result" | "error"
 var phase := ""
-var factions: Array = ["cruths", "symmachy"]   # [first army's, second army's]
+var factions: Array = []   # [first army's, second army's]
+var _before_arena: Dictionary = {}
+var _arena_data: Dictionary = {}
+var _full_crew := false
+var _crew_factions := ["below", "giantkin"]
+var _crew_layout := "field"
+var _crew_seed := 0  # Zero selects fresh dice for each new matchup.
 var opponent := "ai"                             # "ai" | "human"
 var layout := DEFAULT_LAYOUT
 var budget := DEFAULT_BUDGET
@@ -104,6 +105,13 @@ func _ready() -> void:
     var budgets: Array = catalog.get("budgets", [])
     if not budgets.is_empty() and not budgets.any(func(value): return int(value) == budget): budget = int(budgets[0])
     armies = [_empty_army(), _empty_army()]
+    var path := data_dir.path_join("arena.json")
+    if FileAccess.file_exists(path):
+        var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+        if data is Dictionary:
+            _arena_data = data
+            _full_crew = data.has("alpha_characters")
+            _crew_layout = str(data.get("alpha_default_layout", "field"))
     show_setup()
 
 func _dir() -> String:
@@ -117,11 +125,7 @@ func _resize() -> void:
 # ── Catalogue ─────────────────────────────────────────────────────────────────
 
 func _offered_factions() -> Array:
-    var out: Array = []
-    for id in OFFERED_FACTIONS:
-        for faction in catalog.get("factions", []):
-            if str(faction.id) == id: out.append(faction)
-    return out
+    return catalog.get("factions", [])
 
 ## Only battlefields the engine measured as even for both sides.
 func _layouts() -> Array:
@@ -353,13 +357,22 @@ func _show_error(message: String) -> void:
 # ── Setup ─────────────────────────────────────────────────────────────────────
 
 func show_setup() -> void:
+    if not _before_arena.is_empty():
+        factions = _before_arena.factions
+        armies = _before_arena.armies
+        layout = _before_arena.layout
+        budget = _before_arena.budget
+        battle_seed = _before_arena.seed
+        swap_sides = _before_arena.swap
+        _before_arena.clear()
     phase = "setup"
     _clear()
-    var rule: Dictionary = catalog.get("rule", {})
-    _label("BATTLE SKIRMISH", Vector2(40, 24), Vector2(1200, 44), 30, GOLD)
-    _label("One battle, the same gold for both sides. Each side buys an army of up to %d stacks (at most %d of them special characters), places it on the field, and fights." % [_slots(), int(rule.get("max_specials", 2))],
-        Vector2(40, 72), Vector2(1200, 50), 16, DIM)
-    _panel(Rect2(190, 140, 900, 400))
+    var selected := _crew_factions if _full_crew else factions
+    var title := "ALPHA  ·  FULL CREWS" if _full_crew else "BATTLE SKIRMISH  ·  CUSTOM ARMIES"
+    _label(title, Vector2(190, 24), Vector2(900, 44), 30, GOLD)
+    var intro := "Five troop stacks and two level 4 characters per side. Both characters follow their first skill path. Choose your matchup and deploy." if _full_crew else "Each side buys an army with the same gold, then deploys for battle."
+    _label(intro, Vector2(190, 72), Vector2(900, 60), 16, DIM)
+    _panel(Rect2(190, 140, 900, 405))
     var grid := GridContainer.new()
     grid.name = "Form"
     grid.columns = 2
@@ -374,7 +387,8 @@ func show_setup() -> void:
         for faction in offered:
             pick.add_item(str(faction.name))
             pick.set_item_metadata(pick.item_count - 1, str(faction.id))
-            if str(faction.id) == factions[index]: pick.select(pick.item_count - 1)
+            pick.set_item_tooltip(pick.item_count - 1, str(faction.job))
+            if str(faction.id) == selected[index]: pick.select(pick.item_count - 1)
         pick.item_selected.connect(func(item: int): set_faction(index, str(pick.get_item_metadata(item))))
     var who := _form_option(grid, "Opponent", "Who commands the opposing army")
     for entry in [["The AI", "ai"], ["A second player, on this screen (hotseat)", "human"]]:
@@ -384,22 +398,105 @@ func show_setup() -> void:
     who.item_selected.connect(func(item: int): set_opponent(str(who.get_item_metadata(item))))
     var field := _form_option(grid, "Layout", "Battlefield")
     for entry in _layouts():
+        if _full_crew and entry.id not in _arena_data.layouts and entry.id != _arena_data.get("alpha_default_layout"): continue
         field.add_item(_layout_name(entry))
         field.set_item_metadata(field.item_count - 1, str(entry.id))
-        if str(entry.id) == layout: field.select(field.item_count - 1)
-    field.item_selected.connect(func(item: int): layout = str(field.get_item_metadata(item)))
-    var purse := _form_option(grid, "Budget", "Gold for each side")
-    for value in catalog.get("budgets", []):
-        purse.add_item("%d gold" % int(value))
-        purse.set_item_metadata(purse.item_count - 1, int(value))
-        if int(value) == budget: purse.select(purse.item_count - 1)
-    purse.item_selected.connect(func(item: int): budget = int(purse.get_item_metadata(item)))
-    var next := _label("", Vector2(230, 470), Vector2(820, 50), 15, DIM)
+        if str(entry.id) == (_crew_layout if _full_crew else layout): field.select(field.item_count - 1)
+    if _full_crew:
+        field.item_selected.connect(func(item: int): _crew_layout = str(field.get_item_metadata(item)))
+        var seed_pick := _form_option(grid, "Seed", "Battle seed")
+        seed_pick.add_item("Random · fresh rolls")
+        seed_pick.set_item_metadata(0, 0)
+        for value in range(1, 11):
+            seed_pick.add_item("Seed %d" % value)
+            seed_pick.set_item_metadata(value, value)
+        seed_pick.select(_crew_seed)
+        seed_pick.item_selected.connect(func(item: int): _crew_seed = int(seed_pick.get_item_metadata(item)))
+    else:
+        field.item_selected.connect(func(item: int): layout = str(field.get_item_metadata(item)))
+        var purse := _form_option(grid, "Budget", "Gold for each side")
+        for value in catalog.get("budgets", []):
+            purse.add_item("%d gold" % int(value))
+            purse.set_item_metadata(purse.item_count - 1, int(value))
+            if int(value) == budget: purse.select(purse.item_count - 1)
+        purse.item_selected.connect(func(item: int): budget = int(purse.get_item_metadata(item)))
+    _label("", Vector2(230, 460), Vector2(820, 54), 16).name = "Jobs"
+    var next := _label("", Vector2(230, 505), Vector2(820, 32), 15, DIM)
     next.name = "Next"
     _setup_note()
-    var go := _button("Buy the armies  →", Vector2(650, 570), Vector2(300, 52), show_build.bind(0), "Begin")
+    var go := _button("Deploy full crews  →" if _full_crew else "Buy the armies  →", Vector2(650, 570), Vector2(300, 52),
+        _start_full_crew if _full_crew else show_build.bind(0), "Begin")
     _focus_later(go)
-    _button("Main menu", Vector2(330, 570), Vector2(200, 52), func(): finished.emit({"action": "menu"}), "MainMenu")
+    _button("Main menu", Vector2(230, 570), Vector2(160, 52), func(): finished.emit({"action": "menu"}), "MainMenu")
+    if _arena_data.has("alpha_characters"):
+        _button("Custom armies" if _full_crew else "Full crews", Vector2(410, 570), Vector2(210, 52), _switch_mode, "Mode")
+    if _arena_data.has("scenarios"):
+        _button("Arena trials", Vector2(970, 570), Vector2(160, 52), show_arena, "Arena")
+
+func _switch_mode() -> void:
+    _full_crew = not _full_crew
+    show_setup()
+
+func _save_setup() -> void:
+    _before_arena = {"factions": factions, "armies": armies, "layout": layout, "budget": budget, "seed": battle_seed, "swap": swap_sides}
+
+func _start_full_crew() -> void:
+    _save_setup()
+    factions = _crew_factions.duplicate()
+    layout = _crew_layout
+    battle_seed = _crew_seed if _crew_seed > 0 else int(randi() % 2147483647)
+    swap_sides = false
+    budget = 0  # Fixed rosters use the bridge's unpriced battle mode.
+    armies = []
+    for id in factions:
+        var troops: Array = _arena_data.armies[id].balanced
+        var characters: Array = _arena_data.alpha_characters[id]
+        if troops.size() != 5 or characters.size() != 2:
+            _show_error("The full crew for %s needs five troop stacks and two characters." % id)
+            return
+        armies.append(slots_from(troops + characters))
+    start_battle()
+
+func show_arena() -> void:
+    var data := _arena_data
+    if not data.get("scenarios") is Array:
+        _show_error("Could not read the arena trials.")
+        return
+    phase = "arena"
+    _clear()
+    _label("ARENA TRIALS", Vector2(110, 30), Vector2(1060, 50), 30, GOLD)
+    _label("Fixed armies  ·  %d gold each  ·  seed %d  ·  %s. Choose a fight, then swap sides after the result." % [
+        int(data.budget), int(data.seed), "hotseat" if opponent == "human" else "against the AI"], Vector2(110, 84), Vector2(1060, 40), 17, DIM)
+    for i in data.scenarios.size():
+        var trial: Dictionary = data.scenarios[i]
+        var y: int = 116 + i * 74
+        _panel(Rect2(100, y, 1080, 70))
+        var fight := _button(str(trial.name), Vector2(115, y + 9), Vector2(210, 52), _start_trial.bind(data, trial), "Trial%d" % i)
+        if i == 0: _focus_later(fight)
+        var first := _faction(str(trial.first[0]))
+        var second := _faction(str(trial.second[0]))
+        _label("%s  ·  %s     vs     %s  ·  %s" % [first.name, trial.first[1], second.name, trial.second[1]],
+            Vector2(350, y + 10), Vector2(810, 28), 18, GOLD)
+        _label(str(trial.prompt), Vector2(350, y + 36), Vector2(810, 35), 16)
+    _button("Back to setup", Vector2(110, 710), Vector2(210, 46), show_setup, "Back")
+
+func _start_trial(data: Dictionary, trial: Dictionary) -> void:
+    _save_setup()
+    budget = int(data.budget)
+    battle_seed = int(data.seed)
+    layout = str(trial.layout)
+    swap_sides = false
+    factions = []
+    armies = []
+    for side in [trial.first, trial.second]:
+        var pieces: Array = data.armies[side[0]][side[1]]
+        var verdict := check_army(pieces)
+        if not verdict.ok or int(verdict.cost) != budget:
+            _show_error("The %s army no longer fits the arena budget." % str(trial.name))
+            return
+        factions.append(side[0])
+        armies.append(slots_from(pieces))
+    start_battle()
 
 func _form_option(grid: GridContainer, node_name: String, caption: String) -> OptionButton:
     var label := Label.new()
@@ -417,13 +514,32 @@ func _form_option(grid: GridContainer, node_name: String, caption: String) -> Op
 func _setup_note() -> void:
     var note: Label = page.get_node_or_null("Next")
     if note == null: return
+    if _full_crew:
+        var lines: Array[String] = []
+        for id in _crew_factions:
+            var faction := _faction(id)
+            var names: Array[String] = []
+            for entry in _arena_data.alpha_characters[id]:
+                names.append(str(_class(faction, entry["class"]).name))
+            lines.append("%s   ·   %s" % [faction.name, "  +  ".join(names)])
+        page.get_node("Jobs").text = "\n".join(lines)
+        note.text = "Rematch to repeat the seed, or swap sides after the battle."
+        return
+    var first := _faction(factions[0])
+    var other := _faction(factions[1])
+    page.get_node("Jobs").text = "%s  ·  %s\nAgainst %s  ·  %s" % [first.land, first.job, other.name, other.counter]
     note.text = "Next: Player 1 buys an army, then hands the screen to Player 2, who buys theirs unseen." if opponent == "human" \
         else "Next: you buy your army. The AI then buys its own with the same gold, and the battle begins."
 
 func set_faction(index: int, id: String) -> void:
+    if _full_crew:
+        _crew_factions[index] = id
+        _setup_note()
+        return
     if factions[index] == id: return
     factions[index] = id
     armies[index] = _empty_army()   # another roster: the old army cannot be kept
+    _setup_note()
 
 func set_opponent(kind: String) -> void:
     opponent = kind
@@ -443,7 +559,7 @@ func show_build(index: int) -> void:
     _label("%d gold to spend. Fill up to %d slots: troop stacks (pick a troop, then how many) and at most %d special characters (pick a class, then its level). At least %d troop stack." % [
         budget, _slots(), int(rule.get("max_specials", 2)), int(rule.get("min_stacks", 1))], Vector2(40, 62), Vector2(1200, 44), 15, DIM)
     _panel(Rect2(30, 112, 790, 548))
-    _panel(Rect2(832, 112, 418, 624))   # down to the Ready button: the longest class reads without scrolling
+    _panel(Rect2(832, 112, 432, 630))   # down to the Ready button: the longest class reads without scrolling
     var scroll := ScrollContainer.new()
     scroll.position = Vector2(40, 120)
     scroll.size = Vector2(772, 532)
@@ -457,8 +573,8 @@ func show_build(index: int) -> void:
     detail = RichTextLabel.new()
     detail.name = "Detail"
     detail.bbcode_enabled = true
-    detail.position = Vector2(844, 122)
-    detail.size = Vector2(396, 604)
+    detail.position = Vector2(840, 118)   # to the window's margin and down to the Ready row: a class's tree is long
+    detail.size = Vector2(418, 618)
     detail.add_theme_font_size_override("normal_font_size", 14)
     detail.add_theme_font_size_override("bold_font_size", 14)
     detail.add_theme_color_override("default_color", TEXT)
@@ -589,6 +705,9 @@ func _build_rows() -> void:
         if entry.has("class"):
             for node in _open_choices(entry):
                 row.add_child(_choice_row(slot, entry, node))
+                # Show earlier decisions for editing, then only the next open pair.
+                if not node.choice.any(func(option): return str(option.id) in entry.branches):
+                    break
     _update_costs()
 
 ## The two paths of one choice in a class's tree, as two buttons side by side:
@@ -599,7 +718,7 @@ func _choice_row(slot: int, entry: Dictionary, node: Dictionary) -> Control:
     choice.add_theme_constant_override("separation", 8)
     var taken := false
     for option in node.choice: taken = taken or str(option.id) in entry.branches
-    var lead := _small("Level %d path:" % int(node.level) if taken else "Level %d: pick ONE\nof these two paths →" % int(node.level))
+    var lead := _small("Level %d" % int(node.level) if taken else "Level %d: pick ONE\nof these options →" % int(node.level))
     lead.name = "Lead"
     lead.custom_minimum_size = Vector2(128, 62)
     lead.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -612,7 +731,7 @@ func _choice_row(slot: int, entry: Dictionary, node: Dictionary) -> Control:
         pick.name = "Option_" + str(option.id)
         pick.toggle_mode = true
         pick.button_pressed = chosen
-        var head := "✓ %s  ·  CHOSEN" % str(option.name) if chosen else "%s  ·  click to %s" % [str(option.name), "take this path instead" if taken else "choose this path"]
+        var head := "✓ %s  ·  CHOSEN" % str(option.name) if chosen else "%s  ·  click to %s" % [str(option.name), "switch" if taken else "choose"]
         pick.text = "%s\n%s" % [head, str(option.description)]
         pick.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         pick.custom_minimum_size = Vector2(240, 62)
@@ -815,13 +934,16 @@ func _update_detail() -> void:
         var growth := _gain_text(definition.get("growth", {}))
         if not growth.is_empty(): lines.append("Each level above 1: %s" % growth)
         for node in definition.get("tree", []):
+            if int(node.level) > maxi(2, int(entry.level)): continue
+            if not str(node.get("requires", "")).is_empty() and node.requires not in entry.get("branches", []): continue
             var head := "[color=#%s]Level %d%s[/color]" % [gold, int(node.level), (" (path: %s)" % _option_name(definition, str(node.requires))) if not str(node.get("requires", "")).is_empty() else ""]
             var body: Array[String] = []
+            if not str(node.get("mastery", "")).is_empty(): body.append("Mastery · " + str(node.mastery))
             if not node.get("abilities", []).is_empty(): body.append(_ability_text(node.abilities))
             var gain := _gain_text(node.get("stats", {}))
             if not gain.is_empty(): body.append(gain)
             if not node.get("choice", []).is_empty():
-                body.append("choose one of two paths (the buttons under the slot):")
+                body.append("choose one of the two options under the slot")
                 for option in node.choice:
                     # The path's own description once; after it only what its abilities add, each by name.
                     var path: Array[String] = ["  • [b]%s[/b] — %s" % [str(option.name), str(option.get("description", ""))]]
@@ -833,18 +955,19 @@ func _update_detail() -> void:
             lines.append(head + " — " + "\n".join(body))
     else:
         lines.append("[font_size=19][color=#%s][b]%s[/b][/color][/font_size]" % [gold, str(faction.get("name", ""))])
+        lines.append(str(faction.job))
         lines.append("[color=#%s]Pick what stands in a slot on the left; its details show here.[/color]" % dim)
         lines.append("[b]Troops[/b]")
         for unit in faction.get("units", []):
             lines.append("%s — tier %d, %d gold each" % [str(unit.name), int(unit.tier), int(unit.cost_gold)])
-        lines.append("[b]Special characters[/b] [color=#%s](one figure each; its style says how it plays)[/color]" % dim)
+        if not faction.get("classes", []).is_empty(): lines.append("[b]Special characters[/b] [color=#%s](one figure each; its style says how it plays)[/color]" % dim)
         for definition in faction.get("classes", []):
             var hire: Array = definition.get("cost_gold_by_level", [])
             lines.append("%s — [color=#%s]%s[/color]. From %d gold." % [str(definition.name), gold, _style_text(str(definition.get("style", ""))), int(hire[0]) if not hire.is_empty() else 0])
         lines.append("[color=#%s]%s[/color]" % [dim, SPEED_HELP])
     detail.text = "\n".join(lines)
-    # The largest size at which the whole text fits the panel; it scrolls only when even 12 is too much.
-    for font_size in [14, 13, 12]:
+    # The largest size at which the whole text fits the panel; it scrolls only when even 11 is too much.
+    for font_size in [14, 13, 12, 11]:
         for font in ["normal_font_size", "bold_font_size"]: detail.add_theme_font_size_override(font, font_size)
         if detail.get_content_height() <= detail.size.y: break
 
@@ -988,7 +1111,7 @@ func show_result() -> void:
     _button("Main menu", Vector2(920, 548), Vector2(250, 48), func(): finished.emit({"action": "menu"}), "MainMenu")
     var swap_help := "Swap sides: the same two armies, each player keeping their own, but starting from the other side of the field." if opponent == "human" \
         else "Swap armies: the same two armies, but you command the one the AI had, and the AI commands yours."
-    _label("Rematch: the same two armies fight again from the same sides.\n%s\nNew setup: choose factions, gold and armies afresh." % swap_help, Vector2(110, 608), Vector2(1060, 90), 15, DIM)
+    _label("Rematch: the same two armies fight again from the same sides.\n%s\nNew setup returns to the matchup screen." % swap_help, Vector2(110, 608), Vector2(1060, 90), 15, DIM)
 
 func rematch() -> bool:
     return start_battle()

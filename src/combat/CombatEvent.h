@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include <memory>
+#include <optional>
 
 /*
  * SCProgressUpdate — SC state snapshot written into CombatOutcome and
@@ -128,7 +129,14 @@ struct CombatEvent {
         ObstaclePlaced,   // abilityId raised an obstacle of obstacleKind on `to` with `remaining` hp
         ObstacleCleared,  // abilityId removed the obstacle on `to`
         UnitShoved,       // isPlayer, stackIndex was pushed (or pulled: `pull`) from..to along path by abilityId;
-                          // stoppedShort = something was in the way before the full distance
+                          // stoppedShort = something was in the way before the full distance;
+                          // `how`: push | pull | slide | swap | step_in
+        ZonePlaced,       // abilityId laid zone `zoneId` of obstacleKind (its kind) on `path` (cells) for `turns`
+                          // more rounds; isPlayer, stackIndex: the owner
+        ZoneTriggered,    // zone `zoneId` (abilityId, obstacleKind) set off on isPlayer, stackIndex at `to`:
+                          // `damage` (the UnitDamaged follows), `condition` ("" = none)
+        ZoneExpired,      // zone `zoneId` is gone
+        PoisonTick,       // damage to the acting stack before zones, followed by UnitDamaged
     };
 
     Type         type           = Type::BattleEnded;
@@ -140,12 +148,19 @@ struct CombatEvent {
     // Target (UnitAttacked only)
     bool         targetIsPlayer  = false;
     int          targetIndex     = -1;
+    bool         isDoubleStrike  = false;
     bool         isRetaliation   = false;  // true when this attack is a counter-attack
     bool         wasFlanked      = false;  // true when target was pinned (flanking bonus applied)
+    int          comboPct = 0;            // bonus on a direct attack against a controlled target
     bool         blockedShot     = false;  // a shot through another stack (half damage)
     bool         isReaction      = false;  // a shooter firing at a stack that moved closer
     bool         isOpportunity   = false;  // a guardian striking a stack that stepped out of its reach
-    bool         ranged          = false;  // ObstacleAttacked: a shot, not a strike
+    bool         isPunish        = false;  // a marker striking (or shooting) its marked stack that struck someone else
+    bool         freeStep        = false;  // UnitMoved: a free step another's ability gave (no reactions)
+    std::string  condition;                // StatusApplied: slowed | immobilized | dazed | weakened | marked ("" = stat changes)
+    std::string  how;                      // UnitShoved
+    int          zoneId         = -1;      // Zone*
+    bool         ranged          = false;  // UnitAttacked or ObstacleAttacked: shot
 
     // Damage amount (UnitDamaged only)
     int          curseRoll      = 0;
@@ -160,6 +175,9 @@ struct CombatEvent {
     int          kills          = 0;   // creatures that died from this damage (UnitDamaged)
     int          remaining      = 0;   // creatures left in the stack afterwards (UnitDamaged)
     bool         bodyguard      = false; // UnitDamaged: this stack took the blow meant for a companion
+
+    // A scattered AbilityUsed keeps the aimed hex in to and the affected cells in path.
+    std::optional<HexCoord> impact;
 
     // Movement endpoints (UnitMoved only)
     HexCoord     from;

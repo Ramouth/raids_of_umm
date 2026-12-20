@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/reed_poler.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+faction = "reedfolk"
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(39, 33, 244, 245), Rect2i(381, 28, 213, 246), Rect2i(694, 22, 207, 254), Rect2i(1010, 18, 200, 258), Rect2i(56, 335, 218, 260), Rect2i(380, 338, 206, 256), Rect2i(694, 342, 207, 254), Rect2i(986, 347, 232, 250), Rect2i(45, 664, 224, 239), Rect2i(324, 653, 238, 250), Rect2i(642, 661, 294, 243), Rect2i(998, 662, 214, 242), Rect2i(45, 972, 238, 257), Rect2i(324, 975, 281, 253), Rect2i(659, 987, 240, 236), Rect2i(989, 997, 225, 225)])
+pose_offsets = {10: Vector2(35, 0)}
+reference_height = 254.0
+seconds_per_hex = 0.220
+walk_cycle_seconds = 0.540
+windup = 0.21
+recovery = 0.17
+hit_seconds = 0.30
+slash = false

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/teulu.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(43, 15, 239, 277), Rect2i(357, 19, 213, 273), Rect2i(684, 17, 199, 275), Rect2i(990, 11, 206, 280), Rect2i(45, 328, 246, 277), Rect2i(364, 330, 204, 275), Rect2i(685, 327, 196, 279), Rect2i(996, 326, 198, 277), Rect2i(31, 643, 251, 275), Rect2i(344, 647, 233, 271), Rect2i(637, 645, 329, 272), Rect2i(973, 643, 227, 275), Rect2i(32, 956, 238, 274), Rect2i(354, 968, 215, 262), Rect2i(648, 972, 238, 258), Rect2i(974, 957, 222, 273)])
+pose_offsets = {10: Vector2(45, 0), 13: Vector2(-12, 0)}
+reference_height = 270.0
+seconds_per_hex = 0.27
+walk_cycle_seconds = 0.68
+windup = 0.23
+recovery = 0.17
+hit_seconds = 0.32

@@ -232,30 +232,30 @@ SUITE("Start zones — a mirror match is even: the player zone wins 50% +- 10 po
 
 // ── The price rule ────────────────────────────────────────────────────────────
 
-SUITE("Skirmish price — count x gold for troops, hire price x (1 + half per level above 1) for characters") {
+SUITE("Skirmish price — count x gold for troops, hire price x (1 + 10% per level above 1) for characters") {
     const ResourceManager& rm = registry();
     const UnitType* runner = rm.unit("woad_runner");
     const UnitType* archer = rm.unit("desert_archer");
     const SCClassDef* defender = rm.scClass("fx_defender");
     const SCClassDef* changer = rm.scClass("fx_changer");
     REQUIRE(runner && archer && defender && changer);
-    CHECK_NEAR(Skirmish::kLevelPremium, 0.5, 1e-9);
-    CHECK_EQ(Skirmish::stackCost(*runner, 20), 20 * runner->cost[Resource::Gold]);
+    CHECK_NEAR(Skirmish::kLevelPremium, 0.1, 1e-9);
+    CHECK_EQ(Skirmish::stackCost(*runner, 20), 20 * runner->skirmishGold);
     // Wood, stone and the rest are not charged: a skirmish has only gold.
     CHECK(archer->cost[Resource::Wood] > 0);
-    CHECK_EQ(Skirmish::stackCost(*archer, 10), 10 * archer->cost[Resource::Gold]);
+    CHECK_EQ(Skirmish::stackCost(*archer, 10), 10 * archer->skirmishGold);
     CHECK(changer->unit.cost[Resource::Wood] > 0);
     CHECK_EQ(Skirmish::characterCost(*changer, 1), changer->unit.cost[Resource::Gold]);
     const int hire = defender->unit.cost[Resource::Gold];
     CHECK_EQ(hire, 600);
     CHECK_EQ(Skirmish::characterCost(*defender, 1), 600);
-    CHECK_EQ(Skirmish::characterCost(*defender, 2), 900);
-    CHECK_EQ(Skirmish::characterCost(*defender, 3), 1200);
-    CHECK_EQ(Skirmish::characterCost(*defender, 5), 1800);
+    CHECK_EQ(Skirmish::characterCost(*defender, 2), 660);
+    CHECK_EQ(Skirmish::characterCost(*defender, 3), 720);
+    CHECK_EQ(Skirmish::characterCost(*defender, 5), 840);
     ArmySpec army;
     army.pieces = {ArmyPiece::stack("woad_runner", 20), ArmyPiece::stack("desert_archer", 10),
                    ArmyPiece::character("fx_defender", 2, {"bulwark"})};
-    const int cost = 20 * runner->cost[Resource::Gold] + 10 * archer->cost[Resource::Gold] + 900;
+    const int cost = 20 * runner->skirmishGold + 10 * archer->skirmishGold + 660;
     CHECK_EQ(Skirmish::armyCost(army, rm), cost);
     CHECK_EQ(army.gold(rm), cost);   // one rule: ArmySpec::gold is the same function
     CHECK_EQ(Skirmish::pieceCost(ArmyPiece::stack("no_such_unit", 3), rm), 0);
@@ -335,7 +335,7 @@ SUITE("Skirmish catalogue — rule, factions with their troops and classes, layo
         for (const auto& unit : faction["units"]) {
             const UnitType* type = rm.unit(unit["id"].get<std::string>());
             REQUIRE(type != nullptr);
-            CHECK(type->faction == faction["id"].get<std::string>());
+            CHECK(type->faction == faction["id"].get<std::string>() || (faction["id"] == "symmachy" && (type->faction == "shariw" || type->faction == "tombs")));
         }
     }
     CHECK(!offersOthers);
@@ -346,7 +346,7 @@ SUITE("Skirmish catalogue — rule, factions with their troops and classes, layo
     const auto& runner = (*cruthsFaction)["units"][0];
     const UnitType* type = rm.unit("woad_runner");
     CHECK_EQ(runner["id"].get<std::string>(), std::string("woad_runner"));
-    CHECK_EQ(runner["cost_gold"].get<int>(), type->cost[Resource::Gold]);
+    CHECK_EQ(runner["cost_gold"].get<int>(), type->skirmishGold);
     CHECK_EQ(runner["hitPoints"].get<int>(), type->hitPoints);
     CHECK_EQ(runner["attack"].get<int>(), type->attack);
     CHECK_EQ(runner["defense"].get<int>(), type->defense);
@@ -372,7 +372,7 @@ SUITE("Skirmish catalogue — rule, factions with their troops and classes, layo
     CHECK_EQ(fixtureClasses, size_t(4));
     CHECK_EQ((*defender)["style"].get<std::string>(), std::string("defender"));
     CHECK_EQ((*defender)["max_level"].get<int>(), 5);
-    CHECK((*defender)["cost_gold_by_level"] == nlohmann::json({600, 900, 1200, 1500, 1800}));
+    CHECK((*defender)["cost_gold_by_level"] == nlohmann::json({600, 660, 720, 780, 840}));
     CHECK((*defender)["stats"]["hitPoints"].get<int>() > 0);
     // The tree says what a level and a branch give: ability id, name and description.
     const SCClassDef* def = rm.scClass("fx_defender");
@@ -457,7 +457,8 @@ SUITE("Skirmish catalogue — a layout and a faction are called what the data ca
 
 SUITE("Skirmish suggest — a legal army that spends the gold, by ArmyRule, and not always the same one") {
     const ResourceManager& rm = registry();
-    for (const std::string faction : {"cruths", "symmachy", "shariw"}) {
+    for (const auto& roster : rm.battleFactions()) {
+        const auto& faction = roster.id;
         for (int budget : Skirmish::kBudgets) {
             std::set<std::string> different;
             for (uint32_t seed = 1; seed <= 30; ++seed) {
@@ -478,14 +479,14 @@ SUITE("Skirmish suggest — a legal army that spends the gold, by ArmyRule, and 
                         const SCClassDef* cls = rm.scClass(piece.id);
                         REQUIRE(cls != nullptr);
                         CHECK_EQ(cls->faction, faction);
-                        CHECK_EQ(piece.level, 1);
+                        CHECK(piece.level >= 1 && piece.level <= cls->maxLevel);
                         characters += Skirmish::pieceCost(piece, rm);
                         continue;
                     }
                     specialsLast = specialsLast && !seenSpecial;
                     const UnitType* unit = rm.unit(piece.id);
                     REQUIRE(unit != nullptr);
-                    CHECK_EQ(unit->faction, faction);
+                    CHECK(roster.includes(unit->faction));
                     CHECK(piece.count >= 1);
                     const int price = Skirmish::stackCost(*unit, 1);
                     cheapest = cheapest ? std::min(cheapest, price) : price;
@@ -500,7 +501,8 @@ SUITE("Skirmish suggest — a legal army that spends the gold, by ArmyRule, and 
                 CHECK_EQ(same, key);
                 different.insert(key);
             }
-            CHECK(different.size() >= (faction == "shariw" ? 5u : 10u));   // of 30 seeds (three kinds of troops and no classes vary less)
+            // Even the smallest purse should vary. It buys at most five giants.
+            CHECK(different.size() >= (faction == "giantkin" && budget == 2000 ? 5u : 10u));
         }
     }
     // Both factions with classes do bring characters, and not always the same ones.
@@ -540,25 +542,31 @@ SUITE("Shipped classes — every class builds at every level, down every path, w
     REQUIRE(!rm.load("data"));
     int built = 0;
     for (const auto& [id, cls] : rm.scClasses()) {
-        // The paths: one option per choice node, in every combination.
-        std::vector<const SCClassDef::Node*> choices;
-        for (const auto& node : cls.tree) if (!node.choice.empty()) choices.push_back(&node);
-        size_t paths = 1;
-        for (size_t i = 0; i < choices.size(); ++i) paths *= choices[i]->choice.size();
+        // A later fork is reachable only from its selected parent. Enumerate
+        // legal builds through level 12, then exercise both choices at each
+        // revisit without multiplying mutually exclusive siblings.
+        std::vector<std::vector<std::string>> builds(1);
         for (int level = 1; level <= cls.maxLevel; ++level) {
-            for (size_t path = 0; path < paths; ++path) {
-                std::vector<std::string> branches;
-                std::set<std::string> expected;
-                size_t pick = path;
-                bool repeat = false;   // the same army as an earlier path: its choices are all above this level
-                for (const SCClassDef::Node* node : choices) {
-                    const size_t option = pick % node->choice.size();
-                    pick /= node->choice.size();
-                    if (node->level > level) { repeat = repeat || option != 0; continue; }
-                    branches.push_back(node->choice[option].id);
-                    expected.insert(node->choice[option].grant.abilities.begin(), node->choice[option].grant.abilities.end());
+            for (const auto& node : cls.tree) {
+                if (node.level != level || node.choice.empty()) continue;
+                size_t size = builds.size();
+                for (size_t i = 0; i < size; ++i) {
+                    const auto& path = builds[i];
+                    if (!node.needsBranch.empty() && std::find(path.begin(), path.end(), node.needsBranch) == path.end()) continue;
+                    if (level <= 12) {
+                        auto other = path;
+                        other.push_back(node.choice[1].id);
+                        builds.push_back(std::move(other));
+                    }
+                    builds[i].push_back(node.choice[level <= 12 ? 0 : (i+level)%2].id);
                 }
-                if (repeat) continue;
+            }
+            for (const auto& branches : builds) {
+                std::set<std::string> expected;
+                for (const auto& node : cls.tree)
+                    for (const auto& opt : node.choice)
+                        if (std::find(branches.begin(), branches.end(), opt.id) != branches.end())
+                            expected.insert(opt.grant.abilities.begin(), opt.grant.abilities.end());
                 for (const auto& node : cls.tree) {
                     if (node.level > level) continue;
                     if (!node.needsBranch.empty() && std::find(branches.begin(), branches.end(), node.needsBranch) == branches.end()) continue;
@@ -570,7 +578,17 @@ SUITE("Shipped classes — every class builds at every level, down every path, w
                 REQUIRE(!error);
                 ++built;
                 // Every ability the tree gives on this path, each once, and no other.
-                CHECK_EQ(unit.abilities.size(), expected.size());
+                size_t modes = 0;
+                for (const auto* a : unit.abilities) {
+                    if (expected.count(a->id)) continue;
+                    ++modes;
+                    const auto base = a->id.substr(0, a->id.rfind('_'));
+                    REQUIRE(expected.count(base));
+                    const auto* skill = unit.abilities.at(unit.abilityIndex(base));
+                    CHECK((a->sharedUse == base && skill->has(AbilityEffect::Type::Pull)) ||
+                          (a->id == base + "_basic" && skill->basicCast));
+                }
+                CHECK_EQ(unit.abilities.size(), expected.size() + modes);
                 CHECK_EQ(unit.cooldowns.size(), unit.abilities.size());
                 for (const std::string& ability : expected) {
                     const AbilityDef* def = rm.abilities().find(ability);
@@ -606,8 +624,13 @@ SUITE("Shipped classes — the AI uses every level-1 active ability in skirmish 
                                ArmyPiece::stack("painted_blade", 4), ArmyPiece::stack("gododdin_rider", 1)};
     troops["symmachy"].pieces = {ArmyPiece::stack("levy_spearman", 12), ArmyPiece::stack("desert_archer", 8),
                                  ArmyPiece::stack("armoured_warrior", 4), ArmyPiece::stack("rider_archer", 1)};
+    troops["giantkin"].pieces = {ArmyPiece::stack("hill_giant", 4)};
+    troops["below"].pieces = {ArmyPiece::stack("vein_grub", 16), ArmyPiece::stack("vein_feeder", 4),
+                             ArmyPiece::stack("vein_spitter", 6), ArmyPiece::stack("vein_hunter", 1)};
+    troops["reedfolk"].pieces = {ArmyPiece::stack("reed_poler", 20)};
     int actives = 0;
     for (const auto& [id, cls] : rm.scClasses()) {
+        if (cls.retired) continue;
         REQUIRE(troops.count(cls.faction));   // a new faction's classes need an army here
         // The class beside its faction's troops, against the other faction's.
         ArmySpec own = troops.at(cls.faction);
@@ -629,4 +652,451 @@ SUITE("Shipped classes — the AI uses every level-1 active ability in skirmish 
         }
     }
     CHECK(actives >= 3);   // the level-1 signatures that are not auras
+}
+
+SUITE("Battle factions — the Veined feed only beside a fallen enemy, through their next turn") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    CombatArmy a, b;
+    a.isPlayer = true;
+    b.isPlayer = false;
+    for (int i = 0; i < 2; ++i) {
+        a.stacks.push_back(CombatUnit::make(rm.unit("vein_feeder"), 10, true));
+        b.stacks.push_back(CombatUnit::make(rm.unit("levy_spearman"), 1, false));
+    }
+    CombatEngine engine(a, b, 0, 7);
+    const int first = engine.currentTurn().stackIndex;
+    const auto at = CombatMap::toHex(4, 2);
+    engine.teleportUnit(true, first, at);
+    engine.teleportUnit(false, 0, at.neighbor(0));
+    const auto& feeders = engine.playerArmy().stacks;
+    int base = feeders[first].effectiveAttack();
+    engine.doAttack(0);
+    REQUIRE(engine.enemyArmy().stacks[0].isDead());
+    CHECK_EQ(feeders[first].effectiveAttack(), base + 3);
+    CHECK_EQ(feeders[1-first].effectiveAttack(), base);
+    for (int i = 0; i < 2; ++i) engine.doDefend();
+    CHECK_EQ(feeders[first].effectiveAttack(), base + 3);
+    engine.doDefend();
+    CHECK_EQ(feeders[first].effectiveAttack(), base);
+}
+
+SUITE("Arena — ordinary troop stacks can use each signature once, with no free weapon strike") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    const auto* mummy = rm.unit("tomb_mummy");
+    REQUIRE(mummy != nullptr);
+    for (const std::string id : {"frost_giant", "wind_djinn", "vein_caller"}) {
+        const auto* troop = rm.unit(id);
+        REQUIRE(troop != nullptr);
+        CombatArmy a, b;
+        a.isPlayer = true;
+        b.isPlayer = false;
+        a.stacks.push_back(CombatUnit::make(troop, 2, true));
+        b.stacks.push_back(CombatUnit::make(mummy, 4, false));
+        CombatEngine engine(a, b, 0, 7, CombatLayout::field(), &rm.abilities());
+        REQUIRE(engine.setOpeningOrder({0}, 1));
+        REQUIRE(engine.currentTurn().isPlayer);
+        const HexCoord at = CombatMap::toHex(4, 2), victim = at.neighbor(0);
+        engine.teleportUnit(true, 0, at);
+        engine.teleportUnit(false, 0, victim);
+        const auto& target = engine.enemyArmy().stacks[0];
+        CHECK(CombatEngine::hasOpportunityStrike(target));
+        const int before = target.totalHp();
+        const std::string ability = id == "wind_djinn" ? "desert_wind" : id == "vein_caller" ? "blight" : "repel";
+        const int index = engine.activeUnit().abilityIndex(ability);
+        REQUIRE(index >= 0);
+        if (ability == "desert_wind") {
+            REQUIRE(engine.useAbility(ability, victim, victim.neighbor(1)));
+            CHECK(target.pos == victim.neighbor(1));
+        } else {
+            REQUIRE(engine.useAbility(ability, victim));
+            if (ability == "repel") CHECK_EQ(victim.distanceTo(target.pos), 2);
+            else {
+                REQUIRE(engine.zones().size() == 1);
+                CHECK_EQ(engine.zones().front().cells.size(), size_t(3));
+            }
+        }
+        CHECK_EQ(before - target.totalHp(), ability == "blight" ? 12 : 0);
+        CHECK(engine.playerArmy().stacks[0].spent[index]);
+        CHECK(!engine.currentTurn().isPlayer);
+    }
+}
+
+SUITE("Arena — Giantkin field a few slow heavyweights at equal gold") {
+    const auto& rm = registry();
+    const auto trials = nlohmann::json::parse(readFile("data/arena.json"));
+    for (const auto& preset : trials.at("armies").at("giantkin")) {
+        int count = 0, cost = 0;
+        for (const auto& piece : preset) {
+            const auto* u = rm.unit(piece.at("id"));
+            REQUIRE(u && u->faction == "giantkin");
+            CHECK(u->speed <= 3 && u->moveRange <= 3);
+            CHECK(u->hitPoints >= 40 && u->minDamage >= 5);
+            count += piece.at("count").get<int>();
+            cost += Skirmish::stackCost(*u, piece.at("count"));
+        }
+        CHECK(count <= 7);
+        CHECK(cost == trials.at("budget"));
+    }
+}
+
+SUITE("Arena — Reedfolk screen an open lane and cut it open again") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    CombatArmy a, b;
+    a.isPlayer = true;
+    b.isPlayer = false;
+    for (const auto& id : {"reed_weaver", "reed_pilot"})
+        a.stacks.push_back(CombatUnit::make(rm.unit(id), 1, true));
+    b.stacks.push_back(CombatUnit::make(rm.unit("hill_giant"), 1, false));
+    CombatEngine engine(a, b, 0, 7, CombatLayout::field(), &rm.abilities());
+    const HexCoord c = CombatMap::toHex(4, 2);
+    engine.teleportUnit(true, 0, c.neighbor(3));
+    engine.teleportUnit(true, 1, c.neighbor(4));
+    REQUIRE(engine.useAbility("reed_screen", c));
+    REQUIRE(engine.obstacleAt(c));
+    CHECK(engine.obstacleAt(c)->opaque && engine.obstacleAt(c)->hp == 25);
+    REQUIRE(engine.useAbility("cut_channel", c));
+    CHECK(!engine.obstacleAt(c));
+}
+
+SUITE("Arena — Shatterstone rolls one landing, damages both sides once and previews without rolling") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    const auto* def = rm.abilities().find("shatterstone");
+    REQUIRE(def && def->effects.size() == 1);
+    const auto& effect = def->effects.front();
+    const auto aim = CombatMap::toHex(5, 2);
+    auto battle = [&](uint32_t seed, CombatLayout layout = CombatLayout::field()) {
+        CombatArmy a, b;
+        a.isPlayer = true;
+        b.isPlayer = false;
+        a.stacks.push_back(CombatUnit::make(rm.unit("giant_slinger"), 2, true));
+        a.stacks.push_back(CombatUnit::make(rm.unit("frost_giant"), 1, true));
+        for (int i = 0; i < 2; ++i) b.stacks.push_back(CombatUnit::make(rm.unit("giant_guard"), 1, false));
+        return CombatEngine(a, b, 0, seed, layout, &rm.abilities());
+    };
+    auto engine = battle(1);
+    const auto start = engine.activeUnit().pos;
+    CHECK(!engine.canUseAbility(def->id, start.neighbor(0)));
+    CHECK(!engine.canUseAbility(def->id, CombatMap::toHex(10, 2)));
+    engine.teleportUnit(false, 0, start.neighbor(0));
+    CHECK(engine.abilityTargets(def->id).empty());
+    const auto pattern = engine.scatter(effect, aim);
+    REQUIRE(pattern.landings.size() == 7);
+    CHECK(pattern.direct == 14 && pattern.splash == 8);
+    int total = 0;
+    for (const auto& landing : pattern.landings) {
+        CHECK(landing.weight == (landing.centre == aim ? 6 : 1));
+        total += landing.weight;
+    }
+    CHECK_EQ(total, pattern.faces);
+
+    std::set<std::pair<int,int>> landed;
+    for (uint32_t seed = 1; seed <= 120; ++seed) {
+        auto fight = battle(seed);
+        fight.teleportUnit(false, 0, aim);
+        fight.teleportUnit(false, 1, aim.neighbor(0));
+        fight.teleportUnit(true, 1, aim.neighbor(3));
+        auto same = fight;
+        for (int i = 0; i < 3; ++i) fight.scatter(effect, aim);
+        REQUIRE(!fight.useAbility(def->id, start));
+        REQUIRE(fight.useAbility(def->id, aim));
+        REQUIRE(same.useAbility(def->id, aim));
+        auto events = fight.drainEvents();
+        REQUIRE(!events.empty() && events.front().impact);
+        const auto impact = *events.front().impact;
+        CHECK(same.drainEvents().front().impact == impact);
+        CHECK(impact.distanceTo(aim) <= 1);
+        landed.emplace(impact.q, impact.r);
+        const auto damage = [&](HexCoord h) { return h == impact ? 14 : h.distanceTo(impact) == 1 ? 8 : 0; };
+        for (auto* army : {&fight.playerArmy(), &fight.enemyArmy()})
+            for (const auto& u : army->stacks)
+                CHECK_EQ(u.maxHp() - u.hpLeft, damage(u.pos));
+        CHECK_EQ(fight.stats().playerDamage, damage(aim) + damage(aim.neighbor(0)));
+        CHECK_EQ(fight.stats().enemyDamage, 0);
+        CHECK(fight.playerArmy().stacks[0].spent.front());
+    }
+    CHECK_EQ(landed.size(), size_t(7));
+
+    auto blocked = CombatLayout::field();
+    blocked.obstacles.push_back({aim.neighbor(0), "tree", 60, true});
+    auto edge = battle(3, blocked);
+    const auto wall = edge.scatter(effect, aim);
+    CHECK(wall.landings[1].cells.empty());
+    CHECK(!edge.canUseAbility(def->id, aim.neighbor(0)));
+    const auto border = edge.scatter(effect, CombatMap::toHex(4, 0));
+    CHECK(std::any_of(border.landings.begin(), border.landings.end(), [](const auto& l) { return l.cells.empty(); }));
+}
+
+SUITE("Thorn Lash skips two caster turns and leaves a turn of unrestricted movement at level five") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    const auto* cls = rm.scClass("below_caller");
+    REQUIRE(cls);
+    CombatArmy a, b;
+    a.isPlayer = true;
+    b.isPlayer = false;
+    CombatUnit caller;
+    REQUIRE(!buildScUnit(*cls, 5, {"spores", "train_blight_1", "train_thorn_lash_1"}, true, rm.abilities(), caller));
+    a.stacks.push_back(caller);
+    b.stacks.push_back(CombatUnit::make(rm.unit("giant_guard"), 10, false));
+    CombatEngine fight(a, b, 0, 7, CombatLayout::field(), &rm.abilities());
+    const auto target = CombatMap::toHex(5, 2);
+    fight.teleportUnit(true, 0, CombatMap::toHex(1, 2));
+    fight.teleportUnit(false, 0, target);
+    REQUIRE(fight.useAbility("thorn_lash", target));
+    int slowEvents = 0, shots = 0;
+    for (const auto& event : fight.drainEvents()) {
+        if (event.type == CombatEvent::Type::UnitAttacked && event.abilityId == "thorn_lash") {
+            ++shots;
+            CHECK(event.ranged);
+        }
+        if (event.type != CombatEvent::Type::StatusApplied || event.abilityId != "thorn_lash") continue;
+        ++slowEvents;
+        CHECK_EQ(event.turns, 2);
+    }
+    CHECK_EQ(slowEvents, 1);
+    CHECK_EQ(shots, 1);
+    for (int left : {2, 1, 0}) {
+        REQUIRE(!fight.currentTurn().isPlayer);
+        CHECK(fight.activeUnit().hasCondition(kSlowed) == (left > 0));
+        fight.doDefend();
+        REQUIRE(fight.currentTurn().isPlayer);
+        const auto& caster = fight.activeUnit();
+        CHECK_EQ(caster.cooldowns.at(caster.abilityIndex("thorn_lash")), left);
+        if (left > 0) {
+            CHECK(!fight.useAbility("thorn_lash", target));
+            fight.doDefend();
+        }
+    }
+    CHECK(fight.useAbility("thorn_lash", target));
+}
+
+SUITE("Skill training is local to the caster and Flow preserves the chosen upgrade") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    const auto* cls = rm.scClass("below_caller");
+    REQUIRE(cls);
+    const auto& book = rm.abilities();
+    CombatUnit early, flow, reach;
+    REQUIRE(!buildScUnit(*cls, 3, {"spores", "train_blight_1"}, true, book, early));
+    CHECK(early.abilityIndex("thorn_lash") < 0);
+    CHECK_EQ(early.abilities.at(early.abilityIndex("blight"))->effects.front().damage, 15);
+    std::vector<std::string> choices{"spores", "train_blight_2", "train_thorn_lash_1",
+                                     "train_grasping_roots_1", "train_drag_out_1"};
+    REQUIRE(!buildScUnit(*cls, 10, choices, true, book, flow));
+    choices[2] = "train_thorn_lash_2";
+    REQUIRE(!buildScUnit(*cls, 10, choices, true, book, reach));
+    auto lash = [](const CombatUnit& u) { return u.abilities.at(u.abilityIndex("thorn_lash")); };
+    CHECK_EQ(lash(flow)->cooldown, 0);
+    CHECK_EQ(lash(flow)->effects.front().rounds, 1);
+    CHECK_EQ(lash(flow)->effects.back().mods.speed, -1);
+    CHECK_EQ(lash(reach)->range, 5);
+    CHECK_EQ(lash(reach)->effects.size(), size_t(1));
+    CHECK_EQ(book.find("thorn_lash")->cooldown, 2);
+    CHECK_EQ(flow.abilities.at(flow.abilityIndex("blight"))->effects.front().damage, 12);
+    auto copy = flow;
+    flow = CombatUnit{};
+    CHECK_EQ(lash(copy)->range, 4);
+    choices.push_back("train_paean_1");
+    choices.push_back("train_blood_scent_1");
+    CombatUnit veteran;
+    REQUIRE(!buildScUnit(*cls, 12, choices, true, book, veteran));
+    CHECK_EQ(veteran.abilities.size(), copy.abilities.size());
+    CHECK_EQ(veteran.abilities.at(veteran.abilityIndex("paean"))->effects.front().mods.damagePct, 35);
+}
+
+SUITE("Rescue shares Drag Out's use and never hits or dazes a friendly brawler") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    const auto* cls = rm.scClass("cruth_defender");
+    REQUIRE(cls);
+    CombatArmy a, b;
+    a.isPlayer = true;
+    b.isPlayer = false;
+    CombatUnit caster;
+    REQUIRE(!buildScUnit(*cls, 2, {"bramble_ring"}, true, rm.abilities(), caster));
+    caster.speedBonus = 20;
+    a.stacks.push_back(caster);
+    a.stacks.push_back(CombatUnit::make(rm.unit("giant_mauler"), 2, true));
+    b.stacks.push_back(CombatUnit::make(rm.unit("giant_guard"), 2, false));
+    CombatEngine fight(a, b, 0, 7, CombatLayout::field(), &rm.abilities());
+    fight.teleportUnit(true, 0, CombatMap::toHex(1, 2));
+    fight.teleportUnit(true, 1, CombatMap::toHex(5, 2));
+    fight.teleportUnit(false, 0, CombatMap::toHex(6, 2));
+    const auto& ally = fight.playerArmy().stacks[1];
+    const int hp = ally.totalHp();
+    REQUIRE(fight.useAbility("drag_out_ally", ally.pos));
+    CHECK_EQ(ally.totalHp(), hp);
+    CHECK(!ally.hasCondition(kDazed));
+    CHECK_EQ(ally.pos.distanceTo(fight.playerArmy().stacks[0].pos), 1);
+    const auto& actor = fight.playerArmy().stacks[0];
+    CHECK(actor.spent.at(actor.abilityIndex("drag_out")));
+    CHECK(actor.spent.at(actor.abilityIndex("drag_out_ally")));
+    for (const auto& event : fight.drainEvents()) CHECK(!event.isOpportunity);
+}
+
+SUITE("Mage blasts share their landing odds with previews and need a screen") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    for (const auto& [id, accuracy] : std::map<std::string, int>{
+            {"wind_djinn", 50}, {"vein_caller", 40}, {"storm_caller", 65}, {"kharim", 75}, {"pharaoh_lich", 100}}) {
+        CombatArmy a, b;
+        a.isPlayer = true;
+        b.isPlayer = false;
+        a.stacks.push_back(CombatUnit::make(rm.unit(id), 1, true));
+        b.stacks.push_back(CombatUnit::make(rm.unit("giant_guard"), 5, false));
+        CombatEngine fight(a, b, 0, 7, CombatLayout::field(), &rm.abilities());
+        REQUIRE(fight.currentTurn().isPlayer);
+        const auto& mage = fight.activeUnit();
+        const auto aim = CombatMap::toHex(5, 2);
+        fight.teleportUnit(true, 0, CombatMap::toHex(1, 2));
+        const auto* blast = rm.abilities().find(mage.type->abilities.front());
+        REQUIRE(blast && blast->has(AbilityEffect::Type::Scatter));
+        REQUIRE(fight.canUseAbility(blast->id, aim));
+        const auto pattern = fight.scatter(blast->effects.front(), aim);
+        CHECK_EQ(pattern.landings.front().weight * 100, accuracy * pattern.faces);
+        int sum = 0;
+        for (const auto& landing : pattern.landings) sum += landing.weight;
+        CHECK_EQ(sum, pattern.faces);
+        fight.teleportUnit(false, 0, mage.pos.neighbor(0));
+        CHECK(!fight.canUseAbility(blast->id, aim));
+    }
+}
+
+SUITE("Black Sun damages both sides at turn start, including its caster, and expires") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    CombatArmy a, b;
+    a.isPlayer = true;
+    b.isPlayer = false;
+    a.stacks.push_back(CombatUnit::make(rm.unit("pharaoh_lich"), 1, true));
+    a.stacks.push_back(CombatUnit::make(rm.unit("giant_guard"), 5, true));
+    b.stacks.push_back(CombatUnit::make(rm.unit("giant_guard"), 5, false));
+    CombatEngine fight(a, b, 0, 7, CombatLayout::field(), &rm.abilities());
+    const auto aim = CombatMap::toHex(5, 2);
+    fight.teleportUnit(true, 0, CombatMap::toHex(1, 2));
+    fight.teleportUnit(true, 1, aim.neighbor(0));
+    fight.teleportUnit(false, 0, aim);
+    const int hp = fight.enemyArmy().stacks[0].totalHp();
+    REQUIRE(fight.useAbility("black_sun", aim));
+    REQUIRE(fight.zones().size() == 1);
+    CHECK_EQ(fight.zones()[0].cells.size(), size_t(7));
+    for (bool side : {false, true}) {
+        CHECK_EQ(fight.hazardAt(side, aim).damage, 25);
+        CHECK_EQ(fight.hazardAlong(side, aim.neighbor(0).neighbor(0), {aim.neighbor(0)}).damage, 0);
+    }
+    fight.teleportUnit(true, 0, aim.neighbor(3));
+    const int lich = fight.playerArmy().stacks[0].totalHp();
+    CHECK_EQ(fight.playerArmy().stacks[0].type->resistance, 20);
+    const int resistedCloud = 20;  // 25 base damage against the Lich's 20% Resistance.
+    fight.doDefend();
+    fight.doDefend();
+    CHECK_EQ(fight.playerArmy().stacks[0].totalHp(), lich - resistedCloud);
+    CHECK_EQ(fight.playerArmy().stacks[1].totalHp(), hp - 48 - 25);
+    CHECK_EQ(fight.enemyArmy().stacks[0].totalHp(), hp - 95 - 25);
+    for (int i = 0; i < 3; ++i) fight.doDefend();
+    CHECK(fight.zones().empty());
+    CHECK_EQ(fight.playerArmy().stacks[0].totalHp(), lich - resistedCloud);
+}
+
+SUITE("Tomb Courts — bind holds a stack for two gas ticks and allies breathe the same gas") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    CombatArmy a, b;
+    a.isPlayer = true;
+    b.isPlayer = false;
+    for (const char* id : {"scorpion_rider", "tomb_mummy", "tomb_mummy"})
+        a.stacks.push_back(CombatUnit::make(rm.unit(id), 3, true));
+    b.stacks.push_back(CombatUnit::make(rm.unit("giant_guard"), 3, false));
+    CombatEngine fight(a, b, 0, 7, CombatLayout::field(), &rm.abilities());
+    const auto aim = CombatMap::toHex(5, 2);
+    fight.teleportUnit(true, 0, CombatMap::toHex(1, 2));
+    fight.teleportUnit(true, 1, CombatMap::toHex(2, 2));
+    fight.teleportUnit(true, 2, aim.neighbor(0));
+    fight.teleportUnit(false, 0, aim);
+    const auto& ally = fight.playerArmy().stacks[2];
+    const auto& foe = fight.enemyArmy().stacks[0];
+    const int friendHp = ally.totalHp(), foeHp = foe.totalHp();
+    REQUIRE(fight.setOpeningOrder({0, 1, 2}, 3));
+    REQUIRE(fight.useAbility("venom_gas", aim));
+    CHECK_EQ(foe.totalHp(), foeHp);
+    CHECK_EQ(ally.totalHp(), friendHp);
+    REQUIRE(fight.useAbility("grave_bind", aim));
+    CHECK_EQ(ally.totalHp(), friendHp - 8);
+    CHECK(ally.hasCondition(kWeakened));
+    CHECK(!fight.canUseAbility("grave_bind", aim));
+    fight.doDefend();
+    REQUIRE(!fight.currentTurn().isPlayer);
+    CHECK(foe.hasCondition(kWeakened));
+    CHECK(fight.reachableTiles().empty());
+    CHECK(fight.canAttack(2));
+    CHECK_EQ(foe.totalHp(), foeHp - 8);
+    fight.doDefend();
+    CHECK(!foe.hasCondition(kImmobilized));
+    CHECK(!foe.hasCondition(kWeakened));
+    for (int i = 0; i < 3; ++i) fight.doDefend();
+    CHECK_EQ(foe.totalHp(), foeHp - 16 - 5);
+    CHECK(!fight.reachableTiles().empty());
+    fight.doDefend();
+    CHECK(fight.zones().empty());
+    CHECK(foe.hasCondition(kPoisoned));
+    fight.drainEvents();
+    for (int tick = 1; tick <= 4; ++tick) {
+        for (int i = 0; i < 3; ++i) fight.doDefend();
+        REQUIRE(!fight.currentTurn().isPlayer);
+        CHECK_EQ(foe.totalHp(), foeHp - 21 - 5 * std::min(tick, 3));
+        CHECK(foe.hasCondition(kPoisoned) == (tick < 3));
+        int ticks = 0;
+        for (const auto& event : fight.drainEvents())
+            if (event.type == CombatEvent::Type::PoisonTick && !event.isPlayer) ++ticks;
+        CHECK_EQ(ticks, tick <= 3 ? 1 : 0);
+        fight.doDefend();
+    }
+}
+
+SUITE("Venom — walking out avoids fresh gas but lethal poison ends combat before orders") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    CombatArmy a, b;
+    a.isPlayer = true;
+    b.isPlayer = false;
+    a.stacks.push_back(CombatUnit::make(rm.unit("scorpion_rider"), 2, true));
+    b.stacks.push_back(CombatUnit::make(rm.unit("desert_archer"), 1, false));
+    CombatEngine fight(a, b, 0, 7, CombatLayout::field(), &rm.abilities());
+    fight.teleportUnit(true, 0, CombatMap::toHex(1, 2));
+    fight.teleportUnit(false, 0, CombatMap::toHex(5, 2));
+    REQUIRE(fight.useAbility("venom_gas", CombatMap::toHex(5, 2)));
+    REQUIRE(fight.enemyArmy().stacks[0].totalHp() == 2);
+    const auto safe = CombatMap::toHex(7, 2);
+    fight.doMove(safe);
+    REQUIRE(fight.enemyArmy().stacks[0].pos == safe);
+    REQUIRE(fight.currentTurn().isPlayer);
+    fight.doDefend();
+    CHECK(fight.isOver());
+    CHECK(fight.enemyArmy().stacks[0].isDead());
+}
+
+SUITE("Skirmish — ready armies can invest in advanced paths or keep the gold for troops") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    for (const auto& faction : rm.battleFactions()) {
+        bool veteran = false, regulars = false;
+        for (uint32_t seed = 1; seed <= 60; ++seed) {
+            const auto draft = Skirmish::suggest(rm, faction.id, 5000, seed);
+            REQUIRE(draft.check.ok);
+            regulars |= draft.army.specials() == 0;
+            for (const auto& piece : draft.army.pieces)
+                if (piece.special() && piece.level >= 4 && !piece.branches.empty()) veteran = true;
+        }
+        CHECK(veteran);
+        CHECK(regulars);
+    }
+    const auto* keeper = rm.scClass("giantkin_keeper");
+    REQUIRE(keeper);
+    CHECK_EQ(keeper->unit.cost[Resource::Gold], 1500);
+    CHECK_EQ(Skirmish::characterCost(*keeper, 1), 1000);
+    CHECK_EQ(Skirmish::characterCost(*keeper, 10), 1900);
 }

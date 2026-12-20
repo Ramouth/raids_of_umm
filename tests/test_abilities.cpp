@@ -1080,6 +1080,146 @@ SUITE("AI — a carrier of an aura ends its move beside the friends it helps") {
     CHECK(beside > apart);
 }
 
+// ── The AI: combos (one stack sets up, the others follow) ─────────────────────
+
+// Abilities the fixture classes do not have, granted by hand in the combo tests:
+// a slow (like Hamstring) and a free haste for the friends around (like Fleet Call).
+static const AbilityDef* comboAbility(const std::string& id) {
+    static AbilityBook extra;
+    static bool loaded = false;
+    if (!loaded) {
+        CHECK(!parseAbilities(R"({"abilities": [
+            {"id": "hobble", "name": "Hobble", "kind": "active", "targeting": "enemy", "range": 3, "cooldown": 2,
+             "effects": [{"type": "status", "rounds": 2, "speed": -2, "move": -2}]},
+            {"id": "hasten", "name": "Hasten", "kind": "active", "targeting": "none", "cooldown": 3, "ends_turn": false,
+             "effects": [{"type": "status", "rounds": 1, "radius": 2, "affects": "friends", "speed": 2, "move": 1}]}]})",
+                              "combo.json", nullptr, extra));
+        loaded = true;
+    }
+    return extra.find(id);
+}
+
+SUITE("AI — a friend steps into the line beside a radius-1 aura when it costs nothing") {
+    // A shieldbearer (+2 defence to friends next to him) ahead of the hoplites;
+    // the enemy far off. Every hex three steps east is as good a walk.
+    const UnitType* hoplite = troop("Hoplites", 6, 10, 30, 3);
+    CombatEngine eng = battle({sc("fx_defender", 1, {}, true), CombatUnit::make(hoplite, 5, true)},
+                              {CombatUnit::make(troop("Far Wall", 1, 5, 1000), 1, false)});
+    const HexCoord carrier = at(4, 0);
+    eng.teleportUnit(true, 0, carrier);
+    eng.teleportUnit(true, 1, at(2, 2));
+    eng.teleportUnit(false, 0, at(10, 2));
+    REQUIRE(eng.currentTurn().isPlayer && eng.currentTurn().stackIndex == 1);
+    const auto choice = CombatAI::chooseAction(eng);
+    CHECK(choice.kind == CombatAI::Candidate::Kind::Move);
+    CHECK_EQ(choice.hex.distanceTo(carrier), 1);                // beside him: in the aura
+    CombatAI::takeTurn(eng);
+    CHECK_EQ(eng.playerArmy().stacks[1].pos.distanceTo(carrier), 1);
+    CHECK_EQ(eng.playerArmy().stacks[1].auraBonus, 2);
+}
+
+SUITE("AI — pulls an enemy onto a friend that strikes it next; not when no friend can") {
+    // The hookman pulls the bull from three hexes east to the hex next to him;
+    // the axemen (one hex of walking) stand next to that hex, and act before the bull.
+    const UnitType* axe  = troop("Axemen", 3, 30, 40, 1);
+    const UnitType* bull = troop("Bull", 1, 20, 200, 3);
+    const HexCoord g = at(3, 2), lands = step(g, 0), bull0 = step(g, 0, 3);
+    const HexCoord axemen = step(lands, 2);
+    REQUIRE(axemen.distanceTo(lands) == 1);
+    REQUIRE(axemen.distanceTo(bull0) - 1 > 1);                  // out of their walk where it stands
+    CombatEngine eng = battle({sc("fx_displacer", 2, {"grappler"}, true), CombatUnit::make(axe, 5, true)},
+                              {CombatUnit::make(bull, 1, false)});
+    eng.teleportUnit(true, 0, g);
+    eng.teleportUnit(true, 1, axemen);
+    eng.teleportUnit(false, 0, bull0);
+    REQUIRE(eng.currentTurn().isPlayer && eng.currentTurn().stackIndex == 0);
+    const auto choice = CombatAI::chooseAction(eng);
+    CHECK(choice.kind == CombatAI::Candidate::Kind::Ability);
+    CHECK(choice.ability == "hook");
+    CombatAI::takeTurn(eng);
+    CHECK(eng.enemyArmy().stacks[0].pos == lands);
+    REQUIRE(eng.currentTurn().isPlayer && eng.currentTurn().stackIndex == 1);
+    const auto follow = CombatAI::chooseAction(eng);              // the axemen strike it
+    CHECK(follow.kind == CombatAI::Candidate::Kind::Attack);
+    // The axemen far behind: nobody strikes it where it would land, so it is left where it is.
+    CombatEngine alone = battle({sc("fx_displacer", 2, {"grappler"}, true), CombatUnit::make(axe, 5, true)},
+                                {CombatUnit::make(bull, 1, false)});
+    alone.teleportUnit(true, 0, g);
+    alone.teleportUnit(true, 1, at(0, 4));
+    alone.teleportUnit(false, 0, bull0);
+    for (const auto& c : CombatAI::scoreActions(alone)) CHECK(c.ability != "hook");
+}
+
+SUITE("AI — slows the enemy that would reach our shooters, not the one that would not") {
+    // Two bulls alike, both in reach of the slow; only one can walk to the slingers.
+    const UnitType* sling = troop("Slingmen", 2, 25, 20, 3, 8);
+    const UnitType* bull  = troop("Ox", 1, 20, 200, 4);
+    const HexCoord g = at(5, 2), slingers = at(1, 2), near = at(5, 4), far = at(8, 2);
+    REQUIRE(near.distanceTo(slingers) - 1 <= 4 && near.distanceTo(slingers) - 1 > 2);   // a walk of 4 reaches, of 2 does not
+    REQUIRE(far.distanceTo(slingers) - 1 > 4);
+    REQUIRE(near.distanceTo(g) <= 3 && far.distanceTo(g) <= 3);
+    auto slower = [] {
+        CombatUnit u = sc("fx_displacer", 1, {}, true);
+        u.grant(comboAbility("hobble"));
+        return u;
+    };
+    CombatEngine eng = battle({slower(), CombatUnit::make(sling, 10, true)},
+                              {CombatUnit::make(bull, 1, false), CombatUnit::make(bull, 1, false)});
+    eng.teleportUnit(true, 0, g);
+    eng.teleportUnit(true, 1, slingers);
+    eng.teleportUnit(false, 0, near);
+    eng.teleportUnit(false, 1, far);
+    REQUIRE(eng.currentTurn().isPlayer && eng.currentTurn().stackIndex == 0);
+    double onNear = -1e9, onFar = -1e9;
+    for (const auto& c : CombatAI::scoreActions(eng)) {
+        if (c.ability != "hobble") continue;
+        if (c.hex == near) onNear = c.score;
+        if (c.hex == far) onFar = c.score;
+    }
+    CHECK(onNear > -1e8 && onFar > -1e8);
+    CHECK(onNear > onFar);
+    const auto choice = CombatAI::chooseAction(eng);
+    CHECK(choice.ability == "hobble");
+    CHECK(choice.hex == near);
+}
+
+SUITE("AI — a free haste is worth the charge it enables this turn") {
+    // The singer hastens the friends within 2 (+1 hex of walking, for a turn);
+    // the raiders walk 3, the enemy stands 5 hexes off: only the haste lets them strike now.
+    const UnitType* raider = troop("Fleet Raiders", 4, 30, 40, 3);
+    const UnitType* prey   = troop("Prey", 1, 10, 60, 3);
+    auto singer = [] {
+        CombatUnit u = sc("fx_booster", 1, {}, true);
+        u.grant(comboAbility("hasten"));
+        return u;
+    };
+    auto setup = [&](HexCoord enemy) {
+        CombatEngine eng = battle({singer(), CombatUnit::make(raider, 5, true)}, {CombatUnit::make(prey, 3, false)});
+        eng.teleportUnit(true, 0, at(1, 1));
+        eng.teleportUnit(true, 1, at(2, 2));
+        eng.teleportUnit(false, 0, enemy);
+        return eng;
+    };
+    auto hasteScore = [](const CombatEngine& eng) {
+        for (const auto& c : CombatAI::scoreActions(eng)) if (c.ability == "hasten") return c.score;
+        return 0.0;
+    };
+    const HexCoord inStride = at(7, 2), beyond = at(10, 2);
+    REQUIRE(inStride.distanceTo(at(2, 2)) - 1 == 4);
+    REQUIRE(beyond.distanceTo(at(2, 2)) - 1 > 4);
+    CombatEngine eng = setup(inStride);
+    REQUIRE(eng.currentTurn().isPlayer && eng.currentTurn().stackIndex == 0);
+    const double enabling = hasteScore(eng), idle = hasteScore(setup(beyond));
+    CHECK(enabling > 0);
+    CHECK(enabling > 3 * idle);                                 // the charge, not a speed point
+    CombatAI::takeTurn(eng);
+    CHECK(eng.playerArmy().stacks[1].hasStatus("hasten"));
+    while (!(eng.currentTurn().isPlayer && eng.currentTurn().stackIndex == 1)) eng.doDefend();
+    CHECK(eng.canAttack(0));
+    const auto charge = CombatAI::chooseAction(eng);
+    CHECK(charge.kind == CombatAI::Candidate::Kind::Attack);
+}
+
 SUITE("AI — battles with special characters on both sides end, on the field and on 13 x 7") {
     const ResourceManager& rm = registry();
     ArmySpec a, b;
@@ -1324,12 +1464,12 @@ SUITE("BattleLab — extra gold grows the army's own stacks; worth() prices a ch
     const ResourceManager& rm = registry();
     ArmySpec base;
     base.pieces = {ArmyPiece::stack("woad_runner", 20), ArmyPiece::stack("painted_blade", 5)};
-    const int price = 20 * rm.unit("woad_runner")->cost[Resource::Gold] + 5 * rm.unit("painted_blade")->cost[Resource::Gold];
+    const int price = 20 * rm.unit("woad_runner")->skirmishGold + 5 * rm.unit("painted_blade")->skirmishGold;
     CHECK_EQ(base.gold(rm), price);
     int spent = 0;
     const ArmySpec more = BattleLab::withExtraGold(rm, base, 1000, &spent);
     CHECK(more.pieces[0].count > 20 && more.pieces[1].count > 5);
-    CHECK(spent <= 1000 && spent > 1000 - rm.unit("woad_runner")->cost[Resource::Gold]);   // within one of the cheapest troop
+    CHECK(spent <= 1000 && spent > 1000 - rm.unit("woad_runner")->skirmishGold);   // within one of the cheapest troop
     CHECK_EQ(more.gold(rm), price + spent);
     CHECK_EQ(BattleLab::withExtraGold(rm, base, 0, &spent).pieces[0].count, 20);
     CHECK_EQ(spent, 0);

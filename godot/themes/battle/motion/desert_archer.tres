@@ -1,0 +1,20 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/desert_archer.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+faction = "symmachy"
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(53, 15, 205, 281), Rect2i(363, 10, 199, 282), Rect2i(679, 6, 194, 289), Rect2i(987, 9, 235, 287), Rect2i(49, 324, 213, 285), Rect2i(361, 324, 204, 285), Rect2i(675, 325, 207, 284), Rect2i(980, 329, 250, 280), Rect2i(44, 642, 211, 282), Rect2i(356, 643, 222, 283), Rect2i(653, 639, 240, 286), Rect2i(975, 642, 229, 281), Rect2i(26, 956, 237, 283), Rect2i(335, 955, 232, 284), Rect2i(651, 996, 230, 242), Rect2i(967, 1014, 231, 225)])
+pose_offsets = {10: Vector2(14, 0), 11: Vector2(10, 0)}
+reference_height = 284.0
+seconds_per_hex = 0.230
+walk_cycle_seconds = 0.580
+windup = 0.25
+recovery = 0.19
+hit_seconds = 0.30
+slash = false
+projectile = "arrow"
+release = Vector2(30, -32)

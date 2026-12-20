@@ -6,6 +6,27 @@
 
 using json = nlohmann::json;
 
+// ── Conditions ────────────────────────────────────────────────────────────────
+
+unsigned conditionFromName(const std::string& name) {
+    if (name == "slowed")      return kSlowed;
+    if (name == "immobilized") return kImmobilized;
+    if (name == "dazed")       return kDazed;
+    if (name == "weakened")    return kWeakened;
+    return 0;
+}
+
+const char* conditionName(unsigned condition) {
+    switch (condition) {
+    case kSlowed:      return "slowed";
+    case kImmobilized: return "immobilized";
+    case kDazed:       return "dazed";
+    case kPoisoned:    return "poisoned";
+    case kWeakened:    return "weakened";
+    default:           return "";
+    }
+}
+
 // ── StatPool ──────────────────────────────────────────────────────────────────
 
 void StatPool::add(const StatMods& m) {
@@ -15,11 +36,12 @@ void StatPool::add(const StatMods& m) {
     take(best.speed, worst.speed, m.speed);
     take(best.move, worst.move, m.move);
     take(best.damagePct, worst.damagePct, m.damagePct);
+    best.doubleStrikePct = std::max(best.doubleStrikePct, m.doubleStrikePct);
 }
 
 StatMods StatPool::total() const {
     return {best.attack + worst.attack, best.defense + worst.defense, best.speed + worst.speed,
-            best.move + worst.move, best.damagePct + worst.damagePct};
+            best.move + worst.move, best.damagePct + worst.damagePct, best.doubleStrikePct};
 }
 
 // ── AbilityDef / AbilityBook ──────────────────────────────────────────────────
@@ -39,6 +61,7 @@ const char* AbilityDef::targetName(Target t) {
     case Target::Friend:   return "friend";
     case Target::EmptyHex: return "empty_hex";
     case Target::Obstacle: return "obstacle";
+    case Target::Hex:      return "hex";
     default:               return "none";
     }
 }
@@ -141,6 +164,12 @@ StatMods modsFrom(const json& j, const std::string& at, bool allowMove) {
     m.damagePct = intField(j, "damage_pct", 0, at);
     if (allowMove) m.move = intField(j, "move", 0, at);
     else if (j.contains("move")) throw Bad{at + "move: an aura cannot change movement"};
+    if (j.contains("double_strike_pct")) {
+        if (allowMove) throw Bad{at + "double_strike_pct requires an aura"};
+        m.doubleStrikePct = intField(j, "double_strike_pct", 0, at);
+        if (m.doubleStrikePct < 0 || m.doubleStrikePct > 100)
+            throw Bad{at + "double_strike_pct must be between 0 and 100"};
+    }
     if (!m.any()) throw Bad{at + "needs at least one of attack, defense, speed, damage_pct" + (allowMove ? ", move" : "")};
     if (m.damagePct <= -100) throw Bad{at + "damage_pct: must be above -100"};
     return m;
@@ -181,10 +210,23 @@ AbilityEffect effectFrom(const json& j, const AbilityDef& def, const std::map<st
         if (def.target == T::None) {
             e.foes = affects(true);
             if (e.radius < 1) throw Bad{at + "radius: targeting none needs a radius of 1 or more"};
-        } else if (def.target == T::EmptyHex || def.target == T::Obstacle)
+        } else if (def.target == T::EmptyHex || def.target == T::Obstacle || def.target == T::Hex)
             throw Bad{at + "type: a status needs targeting enemy, friend, self or none"};
-        else if (j.contains("affects"))
-            throw Bad{at + "affects: only with targeting none (the target decides the side)"};
+        else if (j.contains("affects")) {
+            if (def.attack == AbilityDef::Attack::None)
+                throw Bad{at + "affects: only with targeting none or on an attack (the target decides the side)"};
+            if (affects(true)) throw Bad{at + "affects: on an attack a status lands on the target, or on friends"};
+            e.friends = true;
+            if (e.radius < 1) throw Bad{at + "radius: friends around the caster need a radius of 1 or more"};
+        }
+        const std::string pick = textField(j, "pick", at);
+        if (!pick.empty() && pick != "next") throw Bad{at + "pick: must be next"};
+        e.pickNext = pick == "next";
+        if (e.pickNext && !e.friends && !(def.target == T::None && !e.foes))
+            throw Bad{at + "pick: only for a status on friends around the caster"};
+        const std::string until = textField(j, "until", at);
+        if (!until.empty() && until != "strike") throw Bad{at + "until: must be strike"};
+        e.untilStrike = until == "strike";
     } else if (type == "place_obstacle") {
         needKind(AbilityDef::Kind::Active);
         if (def.target != T::EmptyHex) throw Bad{at + "type: place_obstacle needs targeting empty_hex"};
@@ -207,6 +249,18 @@ AbilityEffect effectFrom(const json& j, const AbilityDef& def, const std::map<st
         e.length = intField(j, "length", e.shape == AbilityEffect::Shape::Line ? 0 : 1, at);
         if (e.length < 1) throw Bad{at + "length: must be 1 or more"};
         if (e.shape == AbilityEffect::Shape::Single && e.length != 1) throw Bad{at + "length: only with shape line"};
+    } else if (type == "scatter") {
+        needKind(AbilityDef::Kind::Active);
+        if (def.target != T::Hex || def.range < 3 || !def.endsTurn || !def.encounter || def.rollDie)
+            throw Bad{at + "scatter needs a turn-ending encounter power targeting hex, range >= 3, without a second roll"};
+        e.type = AbilityEffect::Type::Scatter;
+        e.damage = intField(j, "damage", 0, at);
+        e.accuracy = intField(j, "accuracy", 50, at);
+        if (e.accuracy < 1 || e.accuracy > 100)
+            throw Bad{at + "scatter accuracy must be 1 to 100"};
+        e.splash = intField(j, "splash", 0, at);
+        if (e.damage > 10000 || e.splash < 1 || e.splash >= e.damage)
+            throw Bad{at + "scatter needs 0 < splash < damage <= 10000"};
     } else if (type == "clear_obstacle") {
         needKind(AbilityDef::Kind::Active);
         if (def.target != T::Obstacle) throw Bad{at + "type: clear_obstacle needs targeting obstacle"};
@@ -221,6 +275,107 @@ AbilityEffect effectFrom(const json& j, const AbilityDef& def, const std::map<st
     } else if (type == "opportunity_strike") {
         needKind(AbilityDef::Kind::Passive);
         e.type = AbilityEffect::Type::OpportunityStrike;
+    } else if (type == "condition") {
+        needKind(AbilityDef::Kind::Active);
+        e.type = AbilityEffect::Type::Condition;
+        e.condition = conditionFromName(textField(j, "condition", at, true));
+        if (!e.condition) throw Bad{at + "condition: must be slowed, immobilized, dazed or weakened"};
+        e.rounds = intField(j, "rounds", 1, at);
+        if (e.rounds < 1) throw Bad{at + "rounds: must be 1 or more"};
+        e.radius = intField(j, "radius", 0, at);
+        if (e.radius < 0) throw Bad{at + "radius: must be 0 or more"};
+        if (def.target == T::None) {
+            if (e.radius < 1) throw Bad{at + "radius: targeting none needs a radius of 1 or more"};
+        } else if (def.target != T::Enemy)
+            throw Bad{at + "type: a condition needs targeting enemy (or an attack) or none: it lands on enemies"};
+        if (e.condition == kImmobilized) {
+            if (!def.encounter) throw Bad{at + "condition: immobilized only in an encounter power (\"encounter\": true)"};
+            if (e.radius != 0 || def.target != T::Enemy) throw Bad{at + "condition: immobilized holds one stack (targeting enemy, no radius)"};
+        }
+    } else if (type == "mark") {
+        needKind(AbilityDef::Kind::Active);
+        e.type = AbilityEffect::Type::Mark;
+        e.rounds = intField(j, "rounds", 1, at);
+        if (e.rounds < 1) throw Bad{at + "rounds: must be 1 or more"};
+        const std::string around = textField(j, "around", at);
+        if (!around.empty() && around != "caster") throw Bad{at + "around: must be caster"};
+        e.aroundCaster = around == "caster";
+        e.radius = intField(j, "radius", 0, at);
+        if (e.aroundCaster && e.radius < 1) throw Bad{at + "radius: around the caster needs a radius of 1 or more"};
+        if (!e.aroundCaster && (e.radius != 0 || def.target != T::Enemy))
+            throw Bad{at + "type: a mark needs targeting enemy (or an attack), or \"around\": \"caster\""};
+    } else if (type == "zone") {
+        needKind(AbilityDef::Kind::Active);
+        if (def.target != T::Hex && def.target != T::EmptyHex && def.target != T::Self && def.target != T::None)
+            throw Bad{at + "type: a zone needs targeting hex, empty_hex, self or none"};
+        e.type = AbilityEffect::Type::Zone;
+        e.zone = textField(j, "zone", at, true);
+        if (e.zone.empty()) throw Bad{at + "zone: is empty"};
+        // A later effect of the same zone grows it: everything is optional there.
+        const AbilityEffect* first = nullptr;
+        for (const auto& earlier : def.effects)
+            if (earlier.type == AbilityEffect::Type::Zone && earlier.zone == e.zone) { first = &earlier; break; }
+        e.grows = first != nullptr;
+        const std::string shape = j.contains("shape") ? textField(j, "shape", at) : first ? "" : "single";
+        if (shape == "single") e.shape = AbilityEffect::Shape::Single;
+        else if (shape == "line") e.shape = AbilityEffect::Shape::Line;
+        else if (shape == "ring") e.shape = AbilityEffect::Shape::Ring;
+        else if (shape == "area") e.shape = AbilityEffect::Shape::Area;
+        else if (!shape.empty()) throw Bad{at + "shape: must be single, line, ring or area"};
+        if (first && j.contains("shape") && e.shape != first->shape) throw Bad{at + "shape: a zone keeps its first shape"};
+        if (first) e.shape = first->shape;
+        e.length = intField(j, "length", e.shape == AbilityEffect::Shape::Line ? (first ? 0 : -1) : 0, at);
+        if (e.shape == AbilityEffect::Shape::Line && !first && e.length < 1) throw Bad{at + "length: a line needs a length of 1 or more"};
+        if (e.length < 0) throw Bad{at + "length: must be 0 or more"};
+        if ((e.shape == AbilityEffect::Shape::Single || e.shape == AbilityEffect::Shape::Area) && j.contains("length"))
+            throw Bad{at + "length: only with shape line or ring"};
+        e.radius = intField(j, "radius", 0, at);
+        if (e.radius < 0) throw Bad{at + "radius: must be 0 or more"};
+        if ((e.shape == AbilityEffect::Shape::Single || e.shape == AbilityEffect::Shape::Line) && j.contains("radius"))
+            throw Bad{at + "radius: only with shape ring or area"};
+        if (!first && (e.shape == AbilityEffect::Shape::Ring || e.shape == AbilityEffect::Shape::Area) && e.radius == 0) e.radius = 1;
+        e.rounds = intField(j, "rounds", 0, at);
+        if (!first && e.rounds < 1) throw Bad{at + "rounds: must be 1 or more"};
+        if (e.rounds < 0) throw Bad{at + "rounds: must be 0 or more"};
+        e.stopsWalk = boolField(j, "stops_walk", false, at);
+        if (first && e.stopsWalk) throw Bad{at + "stops_walk: set on the initial zone"};
+        e.affectsAll = boolField(j, "affects_all", false, at);
+        if (first && e.affectsAll) throw Bad{at + "affects_all: set on the initial zone"};
+        e.onEnter = boolField(j, "on_enter", false, at);
+        e.onStart = boolField(j, "on_start", false, at);
+        if (!first && !e.onEnter && !e.onStart) throw Bad{at + "on_enter: a zone needs on_enter or on_start (or both)"};
+        e.damage = intField(j, "damage", 0, at);
+        if (e.damage < 0) throw Bad{at + "damage: must be 0 or more"};
+        if (j.contains("condition")) {
+            e.condition = conditionFromName(textField(j, "condition", at));
+            if (!e.condition) throw Bad{at + "condition: must be slowed, dazed or weakened"};
+            if (e.condition == kImmobilized) throw Bad{at + "condition: a zone never immobilizes (that is an encounter power's, on one stack)"};
+        }
+        if (boolField(j, "poison", false, at)) e.condition |= kPoisoned;
+        e.conditionRounds = intField(j, "condition_rounds", 1, at);
+        if (e.conditionRounds < 1) throw Bad{at + "condition_rounds: must be 1 or more"};
+        if (!first && e.damage == 0 && !e.condition) throw Bad{at + "damage: a zone needs damage or a condition"};
+    } else if (type == "slide") {
+        needKind(AbilityDef::Kind::Active);
+        if (def.target != T::Enemy && def.target != T::Friend) throw Bad{at + "type: slide needs targeting enemy or friend"};
+        e.type = AbilityEffect::Type::Slide;
+        e.distance = intField(j, "distance", 0, at);
+        if (e.distance < 1) throw Bad{at + "distance: must be 1 or more"};
+    } else if (type == "swap") {
+        needKind(AbilityDef::Kind::Active);
+        if (def.target != T::Friend) throw Bad{at + "type: swap needs targeting friend"};
+        e.type = AbilityEffect::Type::Swap;
+    } else if (type == "step_in") {
+        needKind(AbilityDef::Kind::Active);
+        if (def.target != T::Enemy && def.target != T::Friend) throw Bad{at + "type: step_in needs targeting enemy or friend"};
+        e.type = AbilityEffect::Type::StepIn;
+    } else if (type == "free_step") {
+        needKind(AbilityDef::Kind::Active);
+        e.type = AbilityEffect::Type::FreeStep;
+        e.radius = intField(j, "radius", 0, at);
+        e.distance = intField(j, "distance", 0, at);
+        if (e.radius < 1) throw Bad{at + "radius: must be 1 or more"};
+        if (e.distance < 1) throw Bad{at + "distance: must be 1 or more"};
     } else throw Bad{at + "type: unknown effect '" + type + "'"};
     return e;
 }
@@ -244,13 +399,29 @@ AbilityDef abilityFrom(const json& j, const std::map<std::string, ObstacleKind>*
         else if (target == "obstacle")  def.target = T::Obstacle;
         else if (target == "self")      def.target = T::Self;
         else if (target == "none")      def.target = T::None;
-        else throw Bad{"targeting: must be enemy, friend, empty_hex, obstacle, self or none"};
+        else if (target == "hex")       def.target = T::Hex;
+        else throw Bad{"targeting: must be enemy, friend, empty_hex, hex, obstacle, self or none"};
         def.range = intField(j, "range", 0, "");
         def.cooldown = intField(j, "cooldown", 0, "");
         if (def.range < 0) throw Bad{"range: must be 0 or more"};
         if (def.cooldown < 0) throw Bad{"cooldown: must be 0 or more"};
+        def.encounter = boolField(j, "encounter", false, "");
+        def.armyItem = boolField(j, "army_item", false, "");
+        if (def.armyItem && !def.encounter) throw Bad{"army_item requires encounter"};
+        if (def.encounter && def.cooldown > 0) throw Bad{"cooldown: an encounter power is used once per battle: no cooldown"};
         def.unengaged = boolField(j, "unengaged", false, "");
         def.endsTurn = boolField(j, "ends_turn", true, "");
+        if (j.contains("attack")) {
+            const std::string attack = textField(j, "attack", "");
+            if (attack == "strike")    def.attack = AbilityDef::Attack::Strike;
+            else if (attack == "shot") def.attack = AbilityDef::Attack::Shot;
+            else throw Bad{"attack: must be strike or shot"};
+            if (def.target != T::Enemy) throw Bad{"attack: an attack needs targeting enemy"};
+            if (!def.endsTurn) throw Bad{"ends_turn: an attack always ends the turn"};
+            if (def.attack == AbilityDef::Attack::Strike && def.range > 0)
+                throw Bad{"range: a strike reaches what the unit can walk next to (no range)"};
+            if (def.attack == AbilityDef::Attack::Shot && def.range < 2) throw Bad{"range: a shot needs a range of 2 or more"};
+        }
         if (j.contains("roll")) {
             if (!j.at("roll").is_object()) throw Bad{"roll: must be {die, success}"};
             def.rollDie = intField(j.at("roll"), "die", 0, "roll.");
@@ -259,7 +430,7 @@ AbilityDef abilityFrom(const json& j, const std::map<std::string, ObstacleKind>*
             if (def.rollSuccess < 1 || def.rollSuccess > def.rollDie) throw Bad{"roll.success: must be between 1 and the die"};
         }
     } else {
-        for (const char* key : {"targeting", "range", "cooldown", "unengaged", "ends_turn", "roll"})
+        for (const char* key : {"targeting", "range", "cooldown", "unengaged", "ends_turn", "roll", "encounter", "attack"})
             if (j.contains(key)) throw Bad{std::string(key) + ": only an active ability has this"};
     }
     if (!j.contains("effects") || !j.at("effects").is_array() || j.at("effects").empty())
@@ -267,6 +438,14 @@ AbilityDef abilityFrom(const json& j, const std::map<std::string, ObstacleKind>*
     int n = 0;
     for (const auto& e : j.at("effects"))
         def.effects.push_back(effectFrom(e, def, kinds, "effects[" + std::to_string(n++) + "]."));
+    if (def.has(AbilityEffect::Type::Scatter)) {
+        const auto& blast = def.effects.front();
+        // A zone targets the chosen hex, so only a guaranteed landing can leave one.
+        const bool lingering = def.effects.size() == 2 && blast.accuracy == 100
+                            && def.effects.back().type == AbilityEffect::Type::Zone;
+        if (blast.type != AbilityEffect::Type::Scatter || blast.minLevel != 1 || (def.effects.size() != 1 && !lingering))
+            throw Bad{"scatter must be first and available from level 1. Only a precise blast may add a zone"};
+    }
     return def;
 }
 
@@ -275,6 +454,61 @@ std::string entryName(const std::string& file, const char* list, int index, cons
     std::string out = file + ": " + list + "[" + std::to_string(index) + "]";
     if (j.is_object() && j.contains("id") && j.at("id").is_string()) out += " '" + j.at("id").get<std::string>() + "'";
     return out + ": ";
+}
+
+// Training resolves once while assembling a character. The engine, previews and
+// AI then consume ordinary AbilityDefs with no class-specific level checks.
+void train(AbilityDef& def, const SCClassDef::Training& edit, const std::string& at) {
+    if (edit.effect < 0 || edit.effect >= static_cast<int>(def.effects.size()))
+        throw Bad{at + "effect index outside skill"};
+    auto& e = def.effects[edit.effect];
+    const bool flow = edit.values.count("cooldown") && edit.values.at("cooldown") == 0;
+    const bool duration = e.type == AbilityEffect::Type::Condition && e.condition == kSlowed && edit.values.count("rounds");
+    const bool convertDuration = duration && ((flow && e.rounds > 1) || (!flow && def.cooldown == 0));
+    for (const auto& [key, value] : edit.values) {
+        if (key == "range") def.range = value;
+        else if (key == "range_bonus") def.range += value;
+        else if (key == "spread") def.spreadChance = value;
+        else if (key == "ice") def.slowChance = value;
+        else if (key == "rescue") def.rescueDistance = value;
+        else if (key == "rescue_guard") def.rescueGuard = value;
+        else if (key == "free") def.endsTurn = false;
+        else if (key == "basic") def.basicCast = true;
+        else if (key == "cooldown") def.cooldown = value;
+        else if (key == "distance") e.distance = value;
+        else if (key == "radius") e.radius = value;
+        else if (key == "damage") e.damage = value;
+        else if (key == "splash") e.splash = value;
+        else if (key == "accuracy") e.accuracy = value;
+        else if (key == "rounds") e.rounds = value;
+        else if (key == "length") e.length = value;
+        else if (key == "hp") e.hp = value;
+        else if (key == "move") e.mods.move = value;
+        else if (key == "speed") e.mods.speed = value;
+        else if (key == "defense") e.mods.defense = value;
+        else if (key == "attack") e.mods.attack = value;
+        else if (key == "damage_pct") e.mods.damagePct = value;
+        else if (key == "double_strike_pct") e.mods.doubleStrikePct = value;
+        else throw Bad{at + "unknown training field " + key};
+    }
+    if (edit.extra) def.effects.push_back(*edit.extra);
+    if (flow) def.description = "Shoot while unengaged every turn. Cap movement at 2 for one turn.";
+    else if (!convertDuration) def.description += " " + edit.description;
+    if (convertDuration) {
+        def.effects[edit.effect].rounds = 1;
+        AbilityEffect penalty;
+        penalty.type = AbilityEffect::Type::Status;
+        penalty.rounds = 1;
+        penalty.mods.speed = -1;
+        def.effects.push_back(penalty);
+        def.description += " Duration training now grants −1 initiative for one turn.";
+    }
+}
+
+void keepBaseEffects(AbilityDef& def) {
+    auto& effects = def.effects;
+    effects.erase(std::remove_if(effects.begin(), effects.end(),
+                                 [](const AbilityEffect& e) { return e.minLevel > 1; }), effects.end());
 }
 
 SCClassDef::Grant grantFrom(const json& j, const AbilityBook& book, const std::string& at) {
@@ -301,14 +535,53 @@ SCClassDef::Grant grantFrom(const json& j, const AbilityBook& book, const std::s
         g.hitPoints = intField(s, "hitPoints", 0, at + "stats.");
         g.speed     = intField(s, "speed", 0, at + "stats.");
     }
+    if (j.contains("improve")) {
+        SCClassDef::Training t;
+        t.skill = textField(j, "improve", at, true);
+        const auto* skill = book.find(t.skill);
+        if (!skill) throw Bad{at + "unknown training skill " + t.skill};
+        t.effect = intField(j, "effect", 0, at);
+        t.description = textField(j, "description", at, true);
+        if (j.contains("set")) {
+            if (!j["set"].is_object()) throw Bad{at + "set must be an object"};
+            for (const auto& [key, value] : j["set"].items()) {
+                int n = intField(j["set"], key.c_str(), 0, at);
+                if (n < ((key == "speed" || key == "move") ? -5 : key == "cooldown" ? 0 : 1) || n > 100)
+                    throw Bad{at + "training value out of bounds"};
+                t.values[key] = n;
+            }
+        }
+        if (j.contains("extra")) t.extra = effectFrom(j["extra"], *skill, nullptr, at + "extra.");
+        if (!t.extra && t.values.empty()) throw Bad{at + "empty improvement"};
+        AbilityDef probe = *skill;
+        keepBaseEffects(probe);
+        train(probe, t, at);
+        g.training = std::move(t);
+    }
     return g;
 }
 
-SCClassDef classFrom(const json& j, const AbilityBook& book) {
+// A resource pool field ({"Gold": 600, "Crystal": 1}), every amount 0 or more.
+ResourcePool poolField(const json& j, const char* key, const std::string& at) {
     static const char* kResourceKeys[] = {"Gold", "Wood", "Stone", "Obsidian", "Crystal"};
+    ResourcePool out;
+    const json& pool = j.at(key);
+    if (!pool.is_object()) throw Bad{at + key + ": must be an object of resource amounts"};
+    for (const auto& [name, value] : pool.items()) {
+        int slot = -1;
+        for (int i = 0; i < RESOURCE_COUNT; ++i) if (name == kResourceKeys[i]) slot = i;
+        if (slot < 0) throw Bad{at + key + "." + name + ": unknown resource"};
+        if (!value.is_number_integer() || value.get<int>() < 0) throw Bad{at + key + "." + name + ": must be 0 or more"};
+        out[static_cast<Resource>(slot)] = value.get<int>();
+    }
+    return out;
+}
+
+SCClassDef classFrom(const json& j, const AbilityBook& book, const json& training) {
     SCClassDef c;
     c.id = textField(j, "id", "", true);
     c.faction = textField(j, "faction", "", true);
+    c.retired = boolField(j, "retired", false, "");
     c.style = textField(j, "style", "", true);
     if (!SCClassDef::knownStyle(c.style)) throw Bad{"style: must be defender, changer, booster or displacer"};
     c.name = textField(j, "name", "", true);
@@ -328,6 +601,8 @@ SCClassDef classFrom(const json& j, const AbilityBook& book) {
         if (key != "attack" && key != "defense" && key != "minDamage" && key != "maxDamage" && key != "hitPoints"
             && key != "speed" && key != "moveRange" && key != "shots" && key != "attackType")
             throw Bad{"stats." + key + ": unknown stat"};
+    u.resistance = intField(j, "resistance", 0, "");
+    if (u.resistance < 0 || u.resistance > 50) throw Bad{"resistance: expected 0 to 50"};
     u.attack    = intField(s, "attack", 1, "stats.");
     u.defense   = intField(s, "defense", 1, "stats.");
     u.minDamage = intField(s, "minDamage", 1, "stats.");
@@ -350,25 +625,19 @@ SCClassDef classFrom(const json& j, const AbilityBook& book) {
         u.levelGrowth = {intField(g, "hitPoints", 0, "growth."), intField(g, "attack", 0, "growth."),
                          intField(g, "defense", 0, "growth."), intField(g, "damage", 0, "growth.")};
     }
-    if (j.contains("cost")) {
-        const json& cost = j.at("cost");
-        if (!cost.is_object()) throw Bad{"cost: must be an object of resource amounts"};
-        for (const auto& [key, value] : cost.items()) {
-            int slot = -1;
-            for (int i = 0; i < RESOURCE_COUNT; ++i) if (key == kResourceKeys[i]) slot = i;
-            if (slot < 0) throw Bad{"cost." + key + ": unknown resource"};
-            if (!value.is_number_integer() || value.get<int>() < 0) throw Bad{"cost." + key + ": must be 0 or more"};
-            u.cost[static_cast<Resource>(slot)] = value.get<int>();
-        }
-    }
+    if (j.contains("cost")) u.cost = poolField(j, "cost", "");
+    u.skirmishGold = intField(j, "skirmishGold", 0, "");
+    if (u.skirmishGold < 0) throw Bad{"skirmishGold: must be non-negative"};
     u.upkeep = intField(j, "upkeep", 100, "");
     if (u.upkeep < 0) throw Bad{"upkeep: must be 0 or more"};
+    if (j.contains("wage"))   c.wage = poolField(j, "wage", "");
+    if (j.contains("revive")) c.revivePerLevel = poolField(j, "revive", "");
 
     int highest = 1;
     if (j.contains("tree")) {
         if (!j.at("tree").is_array()) throw Bad{"tree: must be a list of level nodes"};
         int n = 0;
-        for (const auto& nj : j.at("tree")) {
+        for (auto nj : j.at("tree")) {
             const std::string at = "tree[" + std::to_string(n++) + "].";
             if (!nj.is_object()) throw Bad{at.substr(0, at.size() - 1) + ": must be an object"};
             SCClassDef::Node node;
@@ -376,6 +645,16 @@ SCClassDef classFrom(const json& j, const AbilityBook& book) {
             if (node.level < 1) throw Bad{at + "level: must be 1 or more"};
             node.needsBranch = textField(nj, "requires", at);
             node.grant = grantFrom(nj, book, at);
+            if (nj.contains("train")) {
+                const auto skill = textField(nj, "train", at, true);
+                if (!training.contains(skill) || !training[skill].contains("options") || !training[skill]["options"].is_array()) throw Bad{at + "missing training for " + skill};
+                nj["choice"] = training[skill]["options"];
+                int optionIndex = 0;
+                for (auto& o : nj["choice"]) {
+                    o["id"] = "train_" + skill + "_" + std::to_string(++optionIndex);
+                    o["improve"] = skill;
+                }
+            }
             if (nj.contains("choice")) {
                 const json& options = nj.at("choice");
                 if (!options.is_array() || options.size() != 2) throw Bad{at + "choice: needs exactly two options"};
@@ -394,6 +673,41 @@ SCClassDef classFrom(const json& j, const AbilityBook& book) {
             }
             highest = std::max(highest, node.level);
             c.tree.push_back(std::move(node));
+        }
+    }
+    // After every skill has had a fork, revisit the unchosen upgrade
+    // versus training a stat. Only the matching earlier path opens each pair.
+    if (j.contains("revisit")) {
+        const auto& levels = j["revisit"];
+        if (!levels.is_array()) throw Bad{"revisit must list training levels"};
+        const size_t count = c.tree.size();
+        for (const auto& earlier : levels) {
+            if (!earlier.is_number_integer()) throw Bad{"revisit needs a level"};
+            const int next = ++highest;
+            bool found = false;
+            for (size_t i = 0; i < count; ++i) {
+                if (c.tree[i].level != earlier || c.tree[i].choice.empty()) continue;
+                const auto options = c.tree[i].choice;
+                for (int k = 0; k < 2; ++k) {
+                    auto upgrade = options[1-k];
+                    if (!upgrade.grant.training) throw Bad{"revisit needs a training choice"};
+                    SCClassDef::Node n;
+                    n.level = next;
+                    n.needsBranch = options[k].id;
+                    upgrade.id = "finish_" + upgrade.id;
+                    SCClassDef::Option stat;
+                    stat.id = "stat_" + n.needsBranch;
+                    const bool strength = next % 2 == 0;
+                    stat.name = strength ? "Attack" : "Defence";
+                    stat.description = strength ? "Gain 1 attack." : "Gain 1 defence.";
+                    if (strength) stat.grant.attack = 1;
+                    else stat.grant.defense = 1;
+                    n.choice = {upgrade, stat};
+                    c.tree.push_back(n);
+                    found = true;
+                }
+            }
+            if (!found) throw Bad{"revisit names a missing training level"};
         }
     }
     // Branch ids are unique in a class; a level has one choice at most on any path;
@@ -415,6 +729,18 @@ SCClassDef classFrom(const json& j, const AbilityBook& book) {
             if (c.tree[k].level == node.level && c.tree[k].needsBranch == node.needsBranch)
                 throw Bad{at + "level: level " + std::to_string(node.level) + " already has a node"
                           + (node.needsBranch.empty() ? "" : " for branch '" + node.needsBranch + "'")};
+    }
+    if (boolField(j, "manual_training", false, "")) {
+        auto registerSkills = [&](const SCClassDef::Grant& g) {
+            for (const auto& id : g.abilities) {
+                if (!training.contains(id)) throw Bad{"missing training for " + id};
+                c.baseDescriptions[id] = textField(training[id], "base", id + ".", true);
+            }
+        };
+        for (const auto& node : c.tree) {
+            registerSkills(node.grant);
+            for (const auto& option : node.choice) registerSkills(option.grant);
+        }
     }
     c.maxLevel = intField(j, "max_level", highest, "");
     if (c.maxLevel < highest) throw Bad{"max_level: is below the tree's highest level"};
@@ -454,18 +780,50 @@ std::optional<std::string> parseScClasses(const std::string& text, const std::st
     catch (const json::exception& e) { return file + ": not valid JSON: " + e.what(); }
     if (!root.is_object() || !root.contains("classes") || !root.at("classes").is_array())
         return file + ": classes: must be a list";
+    const json emptyTraining = json::object();
+    const auto& training = root.contains("training") ? root.at("training") : emptyTraining;
     int index = 0;
     for (const auto& j : root.at("classes")) {
         const std::string entry = entryName(file, "classes", index++, j);
         if (!j.is_object()) return entry + "must be an object";
         try {
-            SCClassDef c = classFrom(j, book);
+            SCClassDef c = classFrom(j, book, training);
             if (c.id.empty()) return entry + "id: is empty";
             if (out.count(c.id)) return entry + "id: is defined twice";
             const std::string id = c.id;
             out.emplace(id, std::move(c));
         } catch (const Bad& bad) { return entry + bad.what; }
     }
+    return std::nullopt;
+}
+
+std::optional<std::string> parseScHallRules(const std::string& text, const std::string& file, ScHallRules& out) {
+    json root;
+    try { root = json::parse(text); }
+    catch (const json::exception& e) { return file + ": not valid JSON: " + e.what(); }
+    if (!root.is_object() || !root.contains("hall")) return std::nullopt;   // the defaults
+    const json& j = root.at("hall");
+    if (!j.is_object()) return file + ": hall: must be an object";
+    try {
+        ScHallRules rules;
+        if (j.contains("unpaid_cut")) {
+            const json& cuts = j.at("unpaid_cut");
+            if (!cuts.is_array()) throw Bad{"unpaid_cut: must be a list of percents"};
+            rules.unpaidCutPct.clear();
+            for (const auto& pct : cuts) {
+                if (!pct.is_number_integer() || pct.get<int>() < 0 || pct.get<int>() > 100)
+                    throw Bad{"unpaid_cut: every percent must be 0 to 100"};
+                rules.unpaidCutPct.push_back(pct.get<int>());
+            }
+        }
+        rules.leaveDays    = intField(j, "leave_days", rules.leaveDays, "");
+        rules.reviveDays   = intField(j, "revive_days", rules.reviveDays, "");
+        rules.reviveFeePct = intField(j, "revive_fee_pct", rules.reviveFeePct, "");
+        if (rules.leaveDays < 1)    throw Bad{"leave_days: must be 1 or more"};
+        if (rules.reviveDays < 0)   throw Bad{"revive_days: must be 0 or more"};
+        if (rules.reviveFeePct < 0) throw Bad{"revive_fee_pct: must be 0 or more"};
+        out = rules;
+    } catch (const Bad& bad) { return file + ": hall." + bad.what; }
     return std::nullopt;
 }
 
@@ -501,6 +859,7 @@ std::optional<std::string> buildScUnit(const SCClassDef& cls, int level, const s
     u.scClass = cls.id;
     std::vector<std::string> used;
     auto chosen = [&](const std::string& id) { return std::find(branches.begin(), branches.end(), id) != branches.end(); };
+    auto learned = std::make_shared<std::map<std::string, AbilityDef>>();
     auto apply = [&](const SCClassDef::Grant& g) -> std::optional<std::string> {
         u.attackBonus  += g.attack;
         u.defenseBonus += g.defense;
@@ -510,7 +869,18 @@ std::optional<std::string> buildScUnit(const SCClassDef& cls, int level, const s
         for (const auto& id : g.abilities) {
             const AbilityDef* def = book.find(id);
             if (!def) return problem(who + "unknown ability '" + id + "'", "unknown ability '" + id + "'");
+            if (auto base = cls.baseDescriptions.find(id); base != cls.baseDescriptions.end()) {
+                auto& local = learned->emplace(id, *def).first->second;
+                keepBaseEffects(local);
+                local.description = base->second;
+                def = &local;
+            }
             u.grant(def);
+        }
+        if (g.training) {
+            auto it = learned->find(g.training->skill);
+            if (it == learned->end()) return problem("Learn the skill before improving it.", "missing " + g.training->skill);
+            train(it->second, *g.training, who);
         }
         return std::nullopt;
     };
@@ -541,6 +911,67 @@ std::optional<std::string> buildScUnit(const SCClassDef& cls, int level, const s
             return problem(name + " at level " + std::to_string(level) + " cannot take the path " + path + ".",
                            "branch '" + id + "' is not open at level " + std::to_string(level));
         }
+    // Build alternate actions only after all choices have been resolved. They
+    // reuse ordinary targeting, collision, hazard and AI movement evaluation.
+    auto mode = [&](AbilityDef def) {
+        auto [it, added] = learned->emplace(def.id, def);
+        if (added) u.grant(&it->second);
+    };
+    const auto granted = u.abilities;
+    for (const auto* ability : granted) {
+        if (!learned->count(ability->id)) continue;
+        using E = AbilityEffect::Type;
+        const auto& skill = *ability;
+        if (skill.has(E::Pull)) {
+            AbilityDef ally = skill;
+            ally.id += "_ally";
+            ally.name += " · Rescue";
+            ally.sharedUse = skill.id;
+            ally.target = AbilityDef::Target::Friend;
+            ally.unengaged = !skill.rescueDistance && (skill.unengaged || skill.attack == AbilityDef::Attack::Shot);
+            ally.attack = AbilityDef::Attack::None;
+            ally.effects.clear();
+            for (const auto& effect : skill.effects)
+                if (effect.type == E::Pull) ally.effects.push_back(effect);
+            if (skill.rescueDistance) ally.effects.front().distance = skill.rescueDistance;
+            ally.description = "Pull a friend up to " + std::to_string(ally.effects.front().distance)
+                + " hexes toward you without a hit or daze. Shares use with " + skill.name + ".";
+            if (skill.rescueGuard) {
+                AbilityEffect guard;
+                guard.type = E::Status;
+                guard.mods.defense = skill.rescueGuard;
+                guard.rounds = 1;
+                ally.effects.push_back(guard);
+                ally.description += " Grants +2 defence for one turn.";
+            }
+            mode(std::move(ally));
+        }
+        if (!skill.basicCast) continue;
+        AbilityDef basic = skill;
+        basic.id += "_basic";
+        basic.name += " · Focus";
+        basic.encounter = false;
+        basic.endsTurn = true;
+        basic.spreadChance = 0;
+        basic.effects.resize(1);
+        auto& e = basic.effects.front();
+        if (e.type == E::Slide) {
+            e.distance = 1;
+            basic.description = "Slide one stack by one hex. Uses your action.";
+        } else if (e.type == E::Scatter) {
+            e.accuracy = 100;
+            e.splash = 0;
+            basic.description = "Aimed stone at range 3–6. Deals 7 damage with no splash.";
+        } else if (e.type == E::Zone) {
+            e.shape = AbilityEffect::Shape::Single;
+            e.length = 1;
+            e.rounds = 0;
+            e.damage = 10;
+            basic.description = "Light one hex until round end. Enemies take 10 on entry or turn start.";
+        }
+        mode(std::move(basic));
+    }
+    if (!learned->empty()) u.learned = learned;
     u.hpLeft = u.maxHp();
     out = std::move(u);
     return std::nullopt;

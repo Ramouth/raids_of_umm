@@ -25,6 +25,7 @@ struct ArmyPiece {
     int         level = 1;                // Companion, ClassCharacter
     std::vector<std::string> branches;    // ClassCharacter
     int  morale = 0;                      // Companion, ClassCharacter: -2..2 attack
+    int  moraleCut = 0;                   // Companion, ClassCharacter: unpaid wages cut attack and defence by this percent (cutMorale)
     // Stack: the commander's items and town buildings
     int  attackBonus = 0, defenseBonus = 0, speedBonus = 0;
     bool readiedShot = false, bitten = false;
@@ -46,6 +47,11 @@ struct ArmySpec {
     // Gold to buy it, by the one price rule there is (Skirmish::armyCost).
     int gold(const ResourceManager& resources) const;
 };
+
+// An unpaid character's morale (ScHallRules::unpaidCutPct): its attack and its
+// defence as built (type and bonuses) are each cut by `pct` percent, rounded to
+// the nearest point. 0 changes nothing.
+void cutMorale(CombatUnit& u, int pct);
 
 // The army for a battle, pieces in order. nullopt = success. The error is a
 // player's sentence, in names where the piece is known; `detail` (if given)

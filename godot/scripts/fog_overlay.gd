@@ -4,6 +4,8 @@ extends Node2D
 ## State comes from the native AdventureSession snapshot.
 
 const OWNER_COLORS := {1: Color("e8dcc0"), 2: Color("b8402c")}  # Ivory Compact, Shariw
+## Banner colour by owner faction id; a map skirmish gives each side its own.
+var owner_colors: Dictionary = OWNER_COLORS.duplicate()
 const SHROUD := Color(0.07, 0.05, 0.03, 0.5)
 const VOID := Color(0.075, 0.06, 0.045, 1.0)   # the clear colour, so fog meets the margin without a seam
 
@@ -39,8 +41,8 @@ func _draw() -> void:
     if data == null:
         return
     for cell: Vector2i in owners:
-        if OWNER_COLORS.has(owners[cell]) and explored.has(cell):
-            _draw_banner(UmmMapData.cell_to_world(cell), OWNER_COLORS[owners[cell]])
+        if owner_colors.has(owners[cell]) and explored.has(cell):
+            _draw_banner(UmmMapData.cell_to_world(cell), owner_colors[owners[cell]])
     for cell: Vector2i in data.tiles:
         if visible_cells.has(cell):
             continue

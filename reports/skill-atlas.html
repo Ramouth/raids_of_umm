@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raids of Umm · Skill atlas</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:32px 5%;max-width:1220px;background:#102322;color:#eee9d9;font:16px/1.5 system-ui}
+h1,h2{font:normal 2.4em Georgia;margin:.35em 0}h2{font-size:1.75em}small,output{color:#92cec1}header,section{margin-bottom:28px}
+label,button,b,summary strong{color:#f5c376}label,button{font-weight:600}button,input,select{background:#193631;color:inherit;padding:10px;border:1px solid #487168;border-radius:5px;font:inherit}
+button,select,summary{cursor:pointer}button[aria-pressed=true]{color:#102322;background:#f5c376}
+button{min-width:44px}button:hover,summary:hover{background:#32514b}
+#scales,#timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(228px,1fr));gap:8px;margin:14px 0}
+#timeline{grid-template-columns:repeat(auto-fit,minmax(115px,1fr))}article{background:#193631;padding:14px;border-radius:5px}article b{display:block;font:24px Georgia;margin-top:8px}article small{display:block}
+nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}input{flex:auto;min-width:0;width:220px}
+summary{padding:12px 4px;display:grid;grid-template-columns:1fr 1.4fr 1.2fr;gap:8px;align-items:center}
+summary:before{display:none}summary span:before{content:'＋ ';color:#92cec1}details[open]>summary span:before{content:'− '}
+details{border-top:1px solid #365753}details p,pre{margin:0 12px 14px;overflow-wrap:anywhere}pre{white-space:pre-wrap;font-size:13px;color:#a8d7ce}
+@media(max-width:680px){summary{grid-template-columns:1fr}summary strong,summary small{padding-left:24px}body{padding:18px 4%}}
+#board{position:relative;width:min(100%,390px);aspect-ratio:1.13;margin:auto}
+#board span{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);width:18%;height:24%;background:#213d39;font-size:clamp(11px,3vw,14px)}
+#board .core{background:#ffbf69;color:#30220d}#board .edge{background:#8c4230;color:white}
+#progression>div{padding:7px 0;border-bottom:1px solid #365753}
+#progression small{display:inline-block;min-width:85px}
+#progression .fork{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:8px;margin:6px 0}
+#progression .fork button{text-align:left}
+#progression button[aria-pressed=true]{color:#102322}
+#progression button{padding:5px 10px}
+</style>
+<header><small>RAIDS OF UMM　 /　 SYSTEM DESIGN</small><h1>Skill atlas</h1>
+Choose a rank to compare proposed values. Ranks are presets. Explore damage and duration independently below.</header>
+<section><nav id="ranks"><label>Rank</label></nav><div id="scales"></div>
+<label for="walk">Base walk</label> <select id="walk"></select> <output id="result"></output></section>
+<section>
+<h2>Ice</h2>
+<p>Defence protects against weapons. Resistance reduces elemental damage and the chance of Slow from Ice. Use Base walk above to try a different target.</p>
+<nav><label for="resist">Resistance</label><select id="resist"></select>
+<button id="castIce">Cast Ice</button></nav>
+<article><b id="iceStats"></b><p id="iceWalk"></p><output id="iceRoll" aria-live="polite"></output></article>
+<small>One roll per surviving target stack. Resistance applies across all examples below.</small>
+</section>
+<section>
+<h2>Fire &amp; splash</h2>
+<p>Fire lingers on the ground through the next two rounds. Enemies take damage on entry and at turn start. Wildfire adds an optional spread roll.</p>
+<label id="wild"><input style="width:auto" id="spread" type="checkbox"> Wildfire mastery</label>
+<nav><label for="spell">Ability</label><select id="spell"></select>
+<button id="odds">Show odds</button><button id="roll">Roll once</button></nav>
+<output id="legend" aria-live="polite"></output><div id="board"></div>
+<p id="rule"></p>
+<small>Open terrain · percentages rounded · the rank buttons change fire and poison. Splash uses each ability’s own payload.</small>
+</section>
+<section>
+<h2>Venom Gas &amp; Resistance</h2>
+<p>One exposure deals 8 base damage and weakens the stack. Poison starts on its next turn. Try a short, strong dose or a lingering one. Selecting a rank above resets both poison values.</p>
+<nav>
+<label for="dose">Damage per tick</label><select id="dose"></select>
+<label for="ticks">Ticks</label><select id="ticks"></select>
+<label for="again">Exposure</label><select id="again"><option value="1">Once</option><option value="2">Two consecutive starts</option></select>
+
+</nav>
+<div id="timeline"></div>
+<output id="total" aria-live="polite"></output>
+<p><small>Set Resistance above to compare both hazards. Each damage packet rounds separately. Assumes the stack survives. Live values are 5 × 3 with no mitigation.</small></p>
+</section>
+<section>
+<h2>Friendly Drag</h2>
+<p>Try a Drag II pull along the middle row. Each example starts with an unused reaction and clear terrain.</p>
+<nav><label for="play">Tactic</label><select id="play"><option>Position a Mauler</option><option>Rescue a shooter</option></select>
+<button id="pull">Drag ally</button><button id="leave">Enemy walks away</button><button id="resetPlay">Reset</button></nav>
+<div id="lane" style="width:88%;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;text-align:center;font-size:clamp(12px,3vw,16px)"></div>
+<p><output id="reaction" aria-live="polite"></output></p>
+<small>Opportunity Strike · Mauler, Stone Guard and Frost Giant. One opportunity strike per stack per round. Forced movement still triggers hazards.</small>
+</section>
+<section>
+<h2>Character progression</h2>
+<p>Choose a path, then pick one of two upgrades at each fork. Fixed unlocks happen automatically.</p>
+<nav><label for="branch">Path</label><select style="max-width:100%" id="branch"></select></nav>
+<article id="progression"></article>
+<nav><button id="nextLevel">Add level</button><button id="clearBuild">Reset this path</button></nav>
+<p>Level 10 completes the kit. Later levels revisit earlier skills. Changing a pick clears any later selections that no longer fit. Plans last until you reload.</p>
+</section>
+<h2>Battle abilities</h2>
+<nav><input id="query" type="search" aria-label="Search abilities" placeholder="Skill, effect, faction or owner…">
+<select id="kind" aria-label="Ability type"><option value="">All types</option><option>active</option><option>aura</option><option>passive</option></select>
+<output id="count"></output></nav>
+<small>Expand a row for base effects and grants. Trained characters choose their improvements. Retired classes retain level growth.</small>
+<div id="list"></div>
+<details><summary><span>Other systems</span><strong>Commander, spells &amp; tags</strong><small>Separate data · includes story and unused tags</small></summary><p><small>Marshal</small> <b>First Orders</b> · At battle start, click a troop in the Marshal starter screen, then press Begin. It acts before every enemy, regardless of the initiative roll.<br><code>{&quot;tactics&quot;: 1}</code></p><p><small>Marshal</small> <b>Rally</b> · +1 attack for every troop stack.<br><code>{&quot;attack&quot;: 1}</code></p><p><small>Marshal</small> <b>Vanguard</b> · Order two stacks to open the battle, in the order you set.<br><code>{&quot;tactics&quot;: 1}</code></p><p><small>Marshal</small> <b>Battle Plan</b> · Order three stacks to open the battle.<br><code>{&quot;tactics&quot;: 1}</code></p><p><small>Marshal</small> <b>Battle Standard</b> · +2 defence for every troop stack.<br><code>{&quot;defense&quot;: 2}</code></p><p><small>Marshal</small> <b>Hold the Line</b> · +1 defence for every troop stack.<br><code>{&quot;defense&quot;: 1}</code></p><p><small>Marshal</small> <b>Veteran Command</b> · +2 attack for every troop stack.<br><code>{&quot;attack&quot;: 2}</code></p><p><small>Marshal</small> <b>Oathbound</b> · +2 defence for every troop stack.<br><code>{&quot;defense&quot;: 2}</code></p><p><small>Marshal</small> <b>Marshal of the North</b> · +2 attack and +2 defence for every troop stack.<br><code>{&quot;attack&quot;: 2, &quot;defense&quot;: 2}</code></p><p><small>Siegemaster</small> <b>Field Carpentry</b> · +2 defence. Unlock one reusable barricade: blocks movement and line of sight. Buy it below for 250 gold and 3 wood.<br><code>{&quot;defense&quot;: 2, &quot;fieldworks&quot;: 1}</code></p><p><small>Siegemaster</small> <b>Prepared Volleys</b> · Your archers fire at an enemy that moves closer, once per round. Barricades also block these shots.<br><code>{&quot;readied_shot&quot;: true}</code></p><p><small>Siegemaster</small> <b>Field Engineering</b> · +1 defence. Carry two fieldworks. Unlock stakes: block movement while arrows pass over them.<br><code>{&quot;defense&quot;: 1, &quot;fieldworks&quot;: 1}</code></p><p><small>Siegemaster</small> <b>Supply Wagons</b> · +1 attack. Carry up to three fieldworks into each battle.<br><code>{&quot;attack&quot;: 1, &quot;fieldworks&quot;: 1}</code></p><p><small>Siegemaster</small> <b>Iron Bracing</b> · +1 defence for every troop stack.<br><code>{&quot;defense&quot;: 1}</code></p><p><small>Siegemaster</small> <b>Fortification Drill</b> · +2 defence for every troop stack.<br><code>{&quot;defense&quot;: 2}</code></p><p><small>Siegemaster</small> <b>Siege Ammunition</b> · +2 attack for every troop stack.<br><code>{&quot;attack&quot;: 2}</code></p><p><small>Siegemaster</small> <b>Marching Engineers</b> · +1 movement each day and +1 troop defence.<br><code>{&quot;moves&quot;: 1, &quot;defense&quot;: 1}</code></p><p><small>Siegemaster</small> <b>Master of Sieges</b> · +2 attack and +2 defence for every troop stack.<br><code>{&quot;attack&quot;: 2, &quot;defense&quot;: 2}</code></p><p><small>Quartermaster</small> <b>Forced March</b> · +2 movement every day.<br><code>{&quot;moves&quot;: 2}</code></p><p><small>Quartermaster</small> <b>Pathfinders</b> · +2 sight: outriders see what waits ahead.<br><code>{&quot;sight&quot;: 2}</code></p><p><small>Quartermaster</small> <b>Requisition</b> · +250 gold a day.<br><code>{&quot;gold&quot;: 250}</code></p><p><small>Quartermaster</small> <b>Supply Lines</b> · +25% weekly recruits in your towns.<br><code>{&quot;growth&quot;: 0.25}</code></p><p><small>Quartermaster</small> <b>Caravans</b> · +250 gold each day.<br><code>{&quot;gold&quot;: 250}</code></p><p><small>Quartermaster</small> <b>Remounts</b> · +1 movement each day.<br><code>{&quot;moves&quot;: 1}</code></p><p><small>Quartermaster</small> <b>Far Scouts</b> · +2 sight on the adventure map.<br><code>{&quot;sight&quot;: 2}</code></p><p><small>Quartermaster</small> <b>War Chest</b> · +500 gold each day.<br><code>{&quot;gold&quot;: 500}</code></p><p><small>Quartermaster</small> <b>Quartermaster-General</b> · +1 movement each day and +25% weekly recruits.<br><code>{&quot;moves&quot;: 1, &quot;growth&quot;: 0.25}</code></p><p><small>The Veined</small> <b>Vein Sight</b> · See through the fog along the veins.<br><code></code></p><p><small>The Veined</small> <b>Grave Harvest</b> · Raise the lowest dead of your enemies after battle.<br><code></code></p><p><small>The Veined</small> <b>Listen Below</b> · Hear what is under the map.<br><code></code></p><p><small>The Veined</small> <b>The Door</b> · ...<br><code></code></p><p><small>SpellDef</small> <b>Sandstorm</b> · Summons a blinding sandstorm that reduces enemy attack and defense by 2 for 3 turns.<br><code>[{&quot;type&quot;: &quot;debuff&quot;, &quot;stat&quot;: &quot;attack&quot;, &quot;amount&quot;: -2, &quot;duration&quot;: 3}, {&quot;type&quot;: &quot;debuff&quot;, &quot;stat&quot;: &quot;defense&quot;, &quot;amount&quot;: -2, &quot;duration&quot;: 3}]</code></p><p><small>SpellDef</small> <b>Raise Skeleton</b> · Animates fallen enemy soldiers as Skeleton Warriors under your command.<br><code>[{&quot;type&quot;: &quot;summon&quot;, &quot;unitId&quot;: &quot;skeleton_warrior&quot;, &quot;count_formula&quot;: &quot;spellpower * 2&quot;}]</code></p><p><small>SpellDef</small> <b>Djinn Blessing</b> · Blesses a friendly stack, granting them maximum damage rolls for 2 turns.<br><code>[{&quot;type&quot;: &quot;buff&quot;, &quot;stat&quot;: &quot;damage_roll&quot;, &quot;mode&quot;: &quot;maximize&quot;, &quot;duration&quot;: 2}]</code></p><p><small>SpellDef</small> <b>Curse of Khepri</b> · Calls down the curse of the scarab god, dealing (spellpower × 5) direct damage to the target stack.<br><code>[{&quot;type&quot;: &quot;damage&quot;, &quot;formula&quot;: &quot;spellpower * 5&quot;}]</code></p><p><small>SpellDef</small> <b>Oasis</b> · Restores (spellpower × 3) hit points to the target friendly stack.<br><code>[{&quot;type&quot;: &quot;heal&quot;, &quot;formula&quot;: &quot;spellpower * 3&quot;}]</code></p><p><small>Unit metadata</small> <b>aura_of_decay</b> · Pharaoh Lich<br><code></code></p><p><small>Unit metadata</small> <b>chain_lightning</b> · Storm Caller<br><code></code></p><p><small>Unit metadata</small> <b>charge</b> · Rider Knight<br><code></code></p><p><small>Unit metadata</small> <b>companion</b> · Ushari · Kharim · Maerwen Hale · Aldren · Drest<br><code></code></p><p><small>Unit metadata</small> <b>consume</b> · Feeder<br><code></code></p><p><small>Unit metadata</small> <b>curse_strike</b> · Mummy<br><code></code></p><p><small>Unit metadata</small> <b>flying</b> · Djinn · Pharaoh Lich · Sand Wraith · Storm Caller<br><code></code></p><p><small>Unit metadata</small> <b>incorporeal</b> · Sand Wraith<br><code></code></p><p><small>Unit metadata</small> <b>large_creature</b> · Ancient Guardian · Ancient Treant<br><code></code></p><p><small>Unit metadata</small> <b>lone_wolf</b> · Painted Blades<br><code></code></p><p><small>Unit metadata</small> <b>magic_resistance</b> · Djinn<br><code></code></p><p><small>Unit metadata</small> <b>no_retaliation_cap</b> · Ancient Guardian<br><code></code></p><p><small>Unit metadata</small> <b>parting_shot</b> · Rider Archer · Skiff Bowman<br><code></code></p><p><small>Unit metadata</small> <b>poison_strike</b> · Sand Scorpion · Scorpion Rider<br><code></code></p><p><small>Unit metadata</small> <b>rabid</b> · Rabid Hound<br><code></code></p><p><small>Unit metadata</small> <b>raise_dead</b> · Pharaoh Lich<br><code></code></p><p><small>Unit metadata</small> <b>reckless</b> · Aldren<br><code></code></p><p><small>Unit metadata</small> <b>renown</b> · The Teulu<br><code></code></p><p><small>Unit metadata</small> <b>ride_down</b> · Gododdin Riders<br><code></code></p><p><small>Unit metadata</small> <b>shield_wall</b> · Armoured Warrior · Stone Guard<br><code></code></p><p><small>Unit metadata</small> <b>undead</b> · Skeleton Warrior · Mummy · Pharaoh Lich · Barrow Wight · Royal Mummy<br><code></code></p><p><small>Unit metadata</small> <b>unit_aura · Guard 2 · radius 1</b> · Drest<br><code></code></p><p><small>Unit metadata</small> <b>unit_aura · Guard 3 · radius 1</b> · Ushari<br><code></code></p><p><small>Unit metadata</small> <b>witch_knife</b> · Ushari<br><code></code></p></details>
+<script>
+const [scales, abilities, paths] = [[["Drag / Push / Slide / Step", "hexes", [1, 2, 3, 4, 5]], ["Build / Trap", "cells", [1, 2, 3, 4, 5]], ["Fire / Hazard", "damage per trigger", [5, 10, 15, 20, 25]], ["Slow", "maximum walk", [5, 4, 3, 2, 1]], ["Guard / Attack / March / Initiative", "stat points", [1, 2, 3, 4, 5]], ["Might / Weaken", "% damage change", [10, 15, 25, 35, 50]], ["Echo", "% second strike", [15, 25, 35, 45, 60]], ["Ice", "base damage / chance of Slow III", [[5, 20], [10, 30], [15, 40], [20, 50], [25, 60]]], ["Poison", "damage × future turns", [[2, 2], [3, 3], [5, 3], [5, 4], [7, 4]]], ["Volley", "centre / adjacent per thrower", ["22 / 12", "25 / 13", "32 / 16", "46 / 24", "95 / 48"]]], [{"id": "item_march", "name": "Item · March", "description": "You and allies within 2 hexes gain +2 movement through their next turn. You can still act. Using any item spends the army’s one item use this battle.", "kind": "active", "targeting": "none", "encounter": true, "army_item": true, "ends_turn": false, "effects": [{"type": "status", "affects": "friends", "radius": 2, "rounds": 1, "move": 2}], "recipe": "March II", "note": "Friendly pulse · radius 2", "sources": ["Serpent Band", "Hale Signet", "Wolfpelt Boots", "A Warm Seed"]}, {"id": "item_ward", "name": "Item · Ward", "description": "You and allies within 2 hexes gain +4 defence through their next turn. You can still act. Using any item spends the army’s one item use this battle.", "kind": "active", "targeting": "none", "encounter": true, "army_item": true, "ends_turn": false, "effects": [{"type": "status", "affects": "friends", "radius": 2, "rounds": 1, "defense": 4}], "recipe": "Guard IV", "note": "Friendly pulse · radius 2", "sources": ["Veil of Sands", "Bearhide Cloak", "Greyfang Helm", "Listening Shard", "The King's Shield", "The King's Armour", "The King's Crown"]}, {"id": "item_rally", "name": "Item · Rally", "description": "You and allies within 2 hexes gain +4 attack through their next turn. You can still act. Using any item spends the army’s one item use this battle.", "kind": "active", "targeting": "none", "encounter": true, "army_item": true, "ends_turn": false, "effects": [{"type": "status", "affects": "friends", "radius": 2, "rounds": 1, "attack": 4}], "recipe": "Attack IV", "note": "Friendly pulse · radius 2", "sources": ["Scarab Amulet", "Obsidian Edge", "Cursed Eye of Set", "Oathstone Amulet", "Barrow Blade", "Drowned Crown", "The Warm Stone", "The Red-Hand Sword"]}, {"id": "quick_march", "name": "Quick March", "description": "Once a battle. You and allies within 2 hexes gain +2 movement for 1 turn. You can still act. Your bonus starts now and lasts through your next turn.", "kind": "active", "targeting": "none", "encounter": true, "ends_turn": false, "effects": [{"type": "status", "affects": "friends", "radius": 2, "rounds": 1, "move": 2}], "recipe": "March II", "note": "Choose · movement +2 → +3 or radius 2 → 3", "sources": ["cruths · Carnyx L6 Quick March"], "upgrades": ["movement +2 → +3", "radius 2 → 3"]}, {"id": "tailwind", "name": "Tailwind", "description": "Once a battle. You and allies within 2 hexes gain +1 movement and +2 initiative for 2 turns. Initiative changes at the next round. You can still act. Your bonus starts now and lasts through your next 2 turns.", "kind": "active", "targeting": "none", "encounter": true, "ends_turn": false, "effects": [{"type": "status", "affects": "friends", "radius": 2, "rounds": 2, "move": 1, "speed": 2}], "recipe": "March I + Initiative II", "note": "Choose · movement +1 → +2 or initiative +2 → +3", "sources": ["symmachy · Auletes L6 Tailwind"], "upgrades": ["movement +1 → +2", "initiative +2 → +3"]}, {"id": "scree_fall", "name": "Scree Fall", "description": "Once a battle. Pick a hex within 4. A 5-hex line of loose stone stops enemies on entry and deals 8 damage. Lasts this round and the next. Allies cross freely.", "kind": "active", "targeting": "hex", "range": 4, "encounter": true, "effects": [{"type": "zone", "zone": "scree", "shape": "line", "length": 5, "rounds": 1, "stops_walk": true, "on_enter": true, "damage": 8}], "recipe": "Trap V + Stop", "note": "Choose · damage 8 → 10 or range 4 → 5", "sources": ["giantkin · Pass Keeper L6 Scree Fall"], "upgrades": ["damage 8 → 10", "range 4 → 5"]}, {"id": "barb_snare", "name": "Barb Snare", "description": "Once a battle. Set a visible 3-hex trap line within 4 for this round and the next 2. You can still act. Pull prey in with Barbed Tongue. Entry ends enemy walks and dazes enemies through their next turn. They can walk or strike.", "kind": "active", "targeting": "hex", "range": 4, "encounter": true, "ends_turn": false, "effects": [{"type": "zone", "zone": "barbed spikes", "shape": "line", "length": 3, "rounds": 2, "stops_walk": true, "on_enter": true, "condition": "dazed"}], "recipe": "Trap III + Stop + Daze", "note": "Choose · length 3 → 4 or range 4 → 5", "sources": ["below · Brood Hunter L6 Barb Snare"], "upgrades": ["length 3 → 4", "range 4 → 5"]}, {"id": "deep_mire", "name": "Deep Mire", "description": "Once a battle. Flood a hex within 4 and its neighbours for this round and the next 2. Each flooded hex ends an enemy walk. Enemies starting there can move at most 2 hexes. Enemies entering are slowed through their next turn. Allies cross freely.", "kind": "active", "targeting": "hex", "range": 4, "encounter": true, "effects": [{"type": "zone", "zone": "mire", "shape": "area", "radius": 1, "rounds": 2, "stops_walk": true, "on_enter": true, "on_start": true, "condition": "slowed"}], "recipe": "Slow IV + Stop", "note": "Choose · range 4 → 5 or mire lasts one more round", "sources": ["reedfolk · Marsh Warden L6 Deep Mire"], "upgrades": ["range 4 → 5", "mire lasts one more round"]}, {"id": "sandburst", "name": "Sandburst", "description": "Once per battle while unengaged. Aim 3–6 hexes away. 50% on aim, otherwise one hex away. Obstacles and off-board landings waste the spell. Each caster deals 32 at impact and 16 to adjacent stacks, including allies.", "kind": "active", "targeting": "hex", "range": 6, "encounter": true, "unengaged": true, "effects": [{"type": "scatter", "accuracy": 50, "damage": 32, "splash": 16}], "recipe": "Volley III", "note": "50% aim", "sources": ["Wind Djinn"]}, {"id": "spore_burst", "name": "Spore Burst", "description": "Once per battle while unengaged. Aim 3–5 hexes away. 40% on aim, otherwise one hex away. Obstacles and off-board landings waste the spell. Each caster deals 22 at impact and 12 to adjacent stacks, including allies.", "kind": "active", "targeting": "hex", "range": 5, "encounter": true, "unengaged": true, "effects": [{"type": "scatter", "accuracy": 40, "damage": 22, "splash": 12}], "recipe": "Volley I", "note": "40% aim", "sources": ["Blight Caller"]}, {"id": "skybreak", "name": "Skybreak", "description": "Once per battle while unengaged. Aim 3–6 hexes away. 65% on aim, otherwise one hex away. Obstacles and off-board landings waste the spell. Each caster deals 25 at impact and 13 to adjacent stacks, including allies.", "kind": "active", "targeting": "hex", "range": 6, "encounter": true, "unengaged": true, "effects": [{"type": "scatter", "accuracy": 65, "damage": 25, "splash": 13}], "recipe": "Volley II", "note": "65% aim", "sources": ["Storm Caller"]}, {"id": "word_of_ruin", "name": "Word of Ruin", "description": "Once per battle while unengaged. Aim 3–6 hexes away. 75% on aim, otherwise one hex away. Obstacles and off-board landings waste the spell. Each caster deals 46 at impact and 24 to adjacent stacks, including allies.", "kind": "active", "targeting": "hex", "range": 6, "encounter": true, "unengaged": true, "effects": [{"type": "scatter", "accuracy": 75, "damage": 46, "splash": 24}], "recipe": "Volley IV", "note": "75% aim", "sources": ["Kharim"]}, {"id": "black_sun", "name": "Black Sun", "description": "Once per battle while unengaged. Aim 3–7 hexes away. Always lands on aim. Each caster deals 95 at impact and 48 to adjacent stacks, including allies. Through next round, ALL stacks starting their turn in the cloud take 25 damage.", "kind": "active", "targeting": "hex", "range": 7, "encounter": true, "unengaged": true, "effects": [{"type": "scatter", "accuracy": 100, "damage": 95, "splash": 48}, {"type": "zone", "zone": "death_cloud", "shape": "area", "radius": 1, "rounds": 1, "affects_all": true, "on_start": true, "damage": 25}], "recipe": "Volley V + Hazard V", "note": "Certain aim · cloud hits both sides on start", "sources": ["Pharaoh Lich"]}, {"id": "shatterstone", "name": "Shatterstone", "description": "Once per battle while unengaged. Lob a stone 3–6 hexes. Half land on target, half scatter one hex. Each slinger deals 7 at impact and 4 beside it, including allies. Landing on an obstacle or off the field wastes the throw.", "kind": "active", "targeting": "hex", "range": 6, "encounter": true, "unengaged": true, "effects": [{"type": "scatter", "damage": 7, "splash": 4}], "recipe": "Scatter", "note": "Choose · accuracy 50% → 65% or splash 4 → 5 per thrower", "sources": ["giantkin · Pass Keeper L2 Avalanche Guard", "giantkin · Ridge Breaker L2 Stone Thrower", "Stone Slinger"], "upgrades": ["accuracy 50% → 65%", "splash 4 → 5 per thrower"]}, {"id": "reed_screen", "name": "Reed Screen", "description": "Once a battle. Raise a 25 HP barricade on one open hex within 4. It obstructs shots and blocks movement for both sides.", "kind": "active", "targeting": "empty_hex", "range": 4, "encounter": true, "effects": [{"type": "place_obstacle", "obstacle": "barricade", "hp": 25, "opaque": true}], "recipe": "Build I", "note": "Choose · durability 25 → 35 HP or range 4 → 5", "sources": ["reedfolk · Willow Ferrier L6", "reedfolk · Marsh Warden L1", "Screen Weaver"], "upgrades": ["durability 25 → 35 HP", "range 4 → 5"]}, {"id": "cut_channel", "name": "Cut Channel", "description": "Once a battle. Remove one obstacle within 2 hexes. Both armies can use the opening.", "kind": "active", "targeting": "obstacle", "range": 2, "encounter": true, "effects": [{"type": "clear_obstacle"}], "recipe": "Clear", "note": "Choose · range 2 → 3 or Clear without ending the turn", "sources": ["reedfolk · Willow Ferrier L2 Channel Guide", "reedfolk · Marsh Warden L4 Marsh Archer", "Channel Pilot"], "upgrades": ["range 2 → 3", "Clear without ending the turn"]}, {"id": "grave_bind", "name": "Grave Bind", "description": "Once per battle. Bind an enemy within 3 hexes in burial linen. It cannot walk through the end of its next turn, but can still strike or shoot. Each stack can be rooted only once per battle.", "kind": "active", "targeting": "enemy", "range": 3, "encounter": true, "effects": [{"type": "condition", "condition": "immobilized", "rounds": 1}], "recipe": "Root", "note": "Once per target", "sources": ["Royal Mummy"]}, {"id": "venom_gas", "name": "Venom Gas", "description": "Once per battle. Cover a hex within 4 and its neighbours through next round. ALL stacks starting a turn there take 8 damage and deal half damage that turn. Poison deals 5 more at each of their next 3 turn starts, even outside the gas. Exposure refreshes poison. Crossing is safe.", "kind": "active", "targeting": "hex", "range": 4, "encounter": true, "effects": [{"type": "zone", "zone": "venom_gas", "shape": "area", "radius": 1, "rounds": 1, "affects_all": true, "on_start": true, "damage": 8, "condition": "weakened", "poison": true}], "recipe": "8 damage + Weaken V + Poison III", "note": "Area 1 · both sides on start · 5 × 3 future turns", "sources": ["Scorpion Rider"]}, {"id": "desert_wind", "name": "Desert Wind", "description": "Once a battle. Choose an enemy within 3 hexes and slide it up to 2 hexes onto open ground. No strike.", "kind": "active", "targeting": "enemy", "range": 3, "encounter": true, "effects": [{"type": "slide", "distance": 2}], "recipe": "Slide II", "note": "Choose · slide 2 → 3 or range 3 → 4", "sources": ["symmachy · Auletes L4 Wind Caller", "reedfolk · Willow Ferrier L8", "Wind Djinn"], "upgrades": ["slide 2 → 3", "range 3 → 4"]}, {"id": "repel", "name": "Repel", "description": "Once a battle. Push an adjacent enemy up to 2 hexes away without a strike.", "kind": "active", "targeting": "enemy", "range": 1, "encounter": true, "effects": [{"type": "push", "distance": 2}], "recipe": "Push II", "note": "Choose · push 2 → 3 or Weaken the target by 10% for one turn", "sources": ["symmachy · Hypaspist L8", "giantkin · Pass Keeper L2 Gate Guard", "giantkin · Ridge Breaker L6", "below · Brood Hunter L10", "Frost Giant"], "upgrades": ["push 2 → 3", "Weaken the target by 10% for one turn"]}, {"id": "blight", "name": "Blight", "description": "Once a battle. Pick a hex within 4. For 2 rounds, enemies entering the 3-hex line or starting a turn there take 12 damage. Allies are safe.", "kind": "active", "targeting": "hex", "range": 4, "encounter": true, "effects": [{"type": "zone", "zone": "blight", "shape": "line", "length": 3, "rounds": 2, "on_enter": true, "on_start": true, "damage": 12}], "recipe": "Hazard", "note": "Choose · damage 12 → 15 or range 4 → 5", "sources": ["below · Brood Hunter L4 Trapper", "below · Brood Caller L2 Spore Tender", "Blight Caller"], "upgrades": ["damage 12 → 15", "range 4 → 5"]}, {"id": "binding_thread", "name": "Binding Thread", "description": "Roll 3+ on a d6 to reduce damage by 25% for two turns. Range 4 while unengaged.", "kind": "active", "targeting": "enemy", "range": 4, "unengaged": true, "roll": {"die": 6, "success": 3}, "effects": [{"type": "status", "rounds": 2, "damage_pct": -25}], "recipe": "Weaken III", "note": "Choose · add −2 movement or add −2 initiative", "sources": ["symmachy · Auletes L6 Binding Thread", "Ushari"], "upgrades": ["add −2 movement", "add −2 initiative"]}, {"id": "opportunity_strike", "name": "Opportunity Strike", "description": "Once per round, an enemy that walks away from the hex next to this fighter is struck first, and does not strike back.", "kind": "passive", "effects": [{"type": "opportunity_strike"}], "recipe": "Intercept", "note": "Leaving reach · once per round", "sources": ["Royal Mummy", "Mauler", "Stone Guard", "Frost Giant", "Maerwen Hale"]}, {"id": "kindred_ward", "name": "Kindred Ward", "description": "Allies within 2 hexes gain +1 defence.", "kind": "aura", "effects": [{"type": "aura", "radius": 2, "affects": "friends", "defense": 1}], "recipe": "Guard I → II", "note": "Choose · defence +1 → +2 or radius 2 → 3", "sources": ["cruths · Tarian L1"], "upgrades": ["defence +1 → +2", "radius 2 → 3"]}, {"id": "challenge", "name": "Challenge", "description": "Strike and mark an enemy for one turn. Attacking others risks a counterattack.", "kind": "active", "targeting": "enemy", "attack": "strike", "effects": [{"type": "mark", "rounds": 1}], "recipe": "Mark", "note": "Choose · mark 1 → 2 turns or Weaken the target by 10% for one turn", "sources": ["cruths · Tarian L1", "giantkin · Ridge Breaker L4 Wrestler"], "upgrades": ["mark 1 → 2 turns", "Weaken the target by 10% for one turn"]}, {"id": "bramble_ring", "name": "Bramble Ring", "description": "An arc of three cells within 3. Entry deals 10 and caps enemy movement at 2 for one turn.", "kind": "active", "targeting": "hex", "range": 3, "encounter": true, "effects": [{"type": "zone", "zone": "brambles", "shape": "ring", "radius": 1, "length": 3, "rounds": 2, "on_enter": true, "damage": 10, "condition": "slowed"}], "recipe": "Hazard II → III + Slow IV", "note": "Choose · damage 10 → 15 or range 3 → 4", "sources": ["cruths · Tarian L4 Hook Warden"], "upgrades": ["damage 10 → 15", "range 3 → 4"]}, {"id": "shield_leap", "name": "Shield Leap", "description": "Swap with an ally within 3 and mark adjacent enemies for one turn.", "kind": "active", "targeting": "friend", "range": 3, "encounter": true, "effects": [{"type": "swap"}, {"type": "mark", "around": "caster", "radius": 1, "rounds": 1}], "recipe": "Swap then Mark", "note": "Choose · mark 1 → 2 turns or range 3 → 4", "sources": ["cruths · Tarian L2 Shield Guardian"], "upgrades": ["mark 1 → 2 turns", "range 3 → 4"]}, {"id": "carnyx_call", "name": "Carnyx Call", "description": "Allies within 2 deal 10% more damage.", "kind": "aura", "effects": [{"type": "aura", "radius": 2, "affects": "friends", "damage_pct": 10}], "recipe": "Might I → II", "note": "Choose · damage +10% → +15% or radius 2 → 3", "sources": ["cruths · Carnyx L1"], "upgrades": ["damage +10% → +15%", "radius 2 → 3"]}, {"id": "war_note", "name": "War Note", "description": "Allies within 3 have a 15% chance to strike twice in melee.", "kind": "aura", "effects": [{"type": "aura", "radius": 3, "affects": "friends", "double_strike_pct": 15}], "recipe": "Echo I → V", "note": "Choose · second strike 15% → 25% or radius 3 → 4", "sources": ["cruths · Carnyx L1"], "upgrades": ["second strike 15% → 25%", "radius 3 → 4"]}, {"id": "beacon_fire", "name": "Beacon Fire", "description": "Three fire cells within 4. Enemies take 15 on entry and turn start.", "kind": "active", "targeting": "hex", "range": 4, "encounter": true, "effects": [{"type": "zone", "zone": "fire", "shape": "line", "length": 3, "rounds": 2, "on_enter": true, "on_start": true, "damage": 15}], "recipe": "Fire III → IV", "note": "Choose · damage 15 → 20 or enable Wildfire spread", "sources": ["cruths · Carnyx L2 Grove Keeper"], "upgrades": ["damage 15 → 20", "enable Wildfire spread"]}, {"id": "rally_blast", "name": "Rally Blast", "description": "Friends within 2 may immediately step up to 2 hexes. Free action.", "kind": "active", "targeting": "none", "encounter": true, "ends_turn": false, "effects": [{"type": "free_step", "radius": 2, "distance": 2}], "recipe": "Step II → III", "note": "Choose · step 2 → 3 or radius 2 → 3", "sources": ["cruths · Carnyx L2 Warband Herald", "symmachy · Auletes L8", "below · Brood Caller L2 Brood Shepherd", "reedfolk · Willow Ferrier L2 Ferryman"], "upgrades": ["step 2 → 3", "radius 2 → 3"]}, {"id": "thorn_lash", "name": "Thorn Lash", "description": "Unengaged shot within 4. Cap movement at 2 for one turn. Rest two turns.", "kind": "active", "targeting": "enemy", "attack": "shot", "range": 4, "cooldown": 2, "effects": [{"type": "condition", "condition": "slowed", "rounds": 1}], "recipe": "Slow IV", "note": "Choose · Slow 1 → 2 turns. At mastery this becomes −1 initiative instead. or range 4 → 5", "sources": ["cruths · Carnyx L4 Warband Herald", "cruths · Coedwr (retired) L1", "below · Brood Caller L4 Spore Tender"], "upgrades": ["Slow 1 → 2 turns. At mastery this becomes −1 initiative instead.", "range 4 → 5"]}, {"id": "call_grove", "name": "Call Grove", "description": "Grow a line of three trees within 4. Trees block walking and shooting.", "kind": "active", "targeting": "empty_hex", "range": 4, "encounter": true, "effects": [{"type": "place_obstacle", "obstacle": "tree", "shape": "line", "length": 3}], "recipe": "Build III → IV", "note": "Choose · trees 3 → 4 or range 4 → 5", "sources": ["cruths · Carnyx L6 Call Grove", "cruths · Coedwr (retired) L2 Call Grove", "reedfolk · Marsh Warden L6 Call Grove"], "upgrades": ["trees 3 → 4", "range 4 → 5"]}, {"id": "grasping_roots", "name": "Grasping Roots", "description": "Root one enemy within 4 for one turn. Once per target.", "kind": "active", "targeting": "enemy", "range": 4, "encounter": true, "effects": [{"type": "condition", "condition": "immobilized", "rounds": 1}], "recipe": "Root", "note": "Choose · add adjacent Slow IV or range +1 hex", "sources": ["cruths · Carnyx L4 Grove Keeper", "cruths · Coedwr (retired) L2 Grasping Roots", "below · Brood Hunter L2 Trapper", "below · Brood Caller L6"], "upgrades": ["add adjacent Slow IV", "range +1 hex"]}, {"id": "hook", "name": "Hook", "description": "Shoot within 5 while unengaged and drag the enemy one hex.", "kind": "active", "targeting": "enemy", "attack": "shot", "range": 5, "effects": [{"type": "pull", "distance": 1}], "recipe": "Drag I → II", "note": "Choose · drag 1 → 2 or range +1 hex", "sources": ["cruths · Tarian L6", "cruths · Bachwr (retired) L1", "reedfolk · Willow Ferrier L4 Ferryman", "reedfolk · Marsh Warden L4 Fish Trapper"], "upgrades": ["drag 1 → 2", "range +1 hex"]}, {"id": "drag_out", "name": "Drag Out", "description": "Drag an enemy within 6 toward you by 3 hexes and daze it for one turn.", "kind": "active", "targeting": "enemy", "range": 6, "encounter": true, "effects": [{"type": "pull", "distance": 3}, {"type": "condition", "condition": "dazed", "rounds": 1}], "recipe": "Drag III → IV + Daze", "note": "Choose · drag 3 → 4 or range 6 → 7", "sources": ["cruths · Tarian L2 Hook Warden", "cruths · Bachwr (retired) L2 Drag Out", "giantkin · Ridge Breaker L8", "below · Brood Hunter L2 Stalker", "below · Brood Caller L8"], "upgrades": ["drag 3 → 4", "range 6 → 7"]}, {"id": "hurl", "name": "Hurl", "description": "Throw an adjacent enemy up to 3 hexes onto open ground.", "kind": "active", "targeting": "enemy", "range": 1, "encounter": true, "effects": [{"type": "slide", "distance": 3}], "recipe": "Slide III → IV", "note": "Choose · slide 3 → 4 or landing inflicts Weaken I for one turn", "sources": ["cruths · Tarian L4 Shield Guardian", "cruths · Bachwr (retired) L2 Hurl", "giantkin · Ridge Breaker L2 Wrestler", "below · Brood Hunter L4 Stalker"], "upgrades": ["slide 3 → 4", "landing inflicts Weaken I for one turn"]}, {"id": "locked_shields", "name": "Locked Shields", "description": "Adjacent allies gain +2 defence.", "kind": "aura", "effects": [{"type": "aura", "radius": 1, "affects": "friends", "defense": 2}], "recipe": "Guard II → III", "note": "Choose · defence +2 → +3 or radius 1 → 2", "sources": ["symmachy · Hypaspist L1"], "upgrades": ["defence +2 → +3", "radius 1 → 2"]}, {"id": "shield_bash", "name": "Shield Bash", "description": "Strike, mark for one turn and push one hex.", "kind": "active", "targeting": "enemy", "attack": "strike", "effects": [{"type": "mark", "rounds": 1}, {"type": "push", "distance": 1}], "recipe": "Mark + Push I", "note": "Choose · mark 1 → 2 turns or push 1 → 2", "sources": ["symmachy · Hypaspist L1", "giantkin · Pass Keeper L6 Shield Bash"], "upgrades": ["mark 1 → 2 turns", "push 1 → 2"]}, {"id": "caltrops", "name": "Caltrops", "description": "Three cells within 2. Entry deals 10 and caps movement at 2 for one turn.", "kind": "active", "targeting": "hex", "range": 2, "encounter": true, "effects": [{"type": "zone", "zone": "caltrops", "shape": "line", "length": 3, "rounds": 3, "on_enter": true, "damage": 10, "condition": "slowed"}], "recipe": "Hazard II → III + Slow IV", "note": "Choose · damage 10 → 15 or range 2 → 3", "sources": ["symmachy · Hypaspist L2 Siege Engineer"], "upgrades": ["damage 10 → 15", "range 2 → 3"]}, {"id": "hold_the_line", "name": "Hold the Line", "description": "Mark adjacent enemies and give nearby friends +2 defence for one turn. Free action.", "kind": "active", "targeting": "none", "encounter": true, "ends_turn": false, "effects": [{"type": "mark", "around": "caster", "radius": 1, "rounds": 1}, {"type": "status", "affects": "friends", "radius": 1, "rounds": 1, "defense": 2}], "recipe": "Mark + Guard II → III", "note": "Choose · defence +2 → +3 or mark 1 → 2 turns", "sources": ["cruths · Tarian L8", "symmachy · Hypaspist L2 Royal Guard", "symmachy · Auletes L10", "giantkin · Pass Keeper L4 Gate Guard", "giantkin · Ridge Breaker L10"], "upgrades": ["defence +2 → +3", "mark 1 → 2 turns"]}, {"id": "war_pipes", "name": "War Pipes", "description": "Adjacent allies gain +1 attack.", "kind": "aura", "effects": [{"type": "aura", "radius": 1, "affects": "friends", "attack": 1}], "recipe": "Attack I → II", "note": "Choose · attack +1 → +2 or radius 1 → 2", "sources": ["symmachy · Auletes L1"], "upgrades": ["attack +1 → +2", "radius 1 → 2"]}, {"id": "signal_note", "name": "Signal Note", "description": "Strike and let adjacent allies step one hex.", "kind": "active", "targeting": "enemy", "attack": "strike", "effects": [{"type": "free_step", "radius": 1, "distance": 1}], "recipe": "Step I → II", "note": "Choose · step 1 → 2 or radius 1 → 2", "sources": ["cruths · Carnyx L10", "symmachy · Auletes L1"], "upgrades": ["step 1 → 2", "radius 1 → 2"]}, {"id": "fire_pots", "name": "Fire Pots", "description": "Two fire cells within 3. Enemies take 15 on entry and turn start.", "kind": "active", "targeting": "hex", "range": 3, "encounter": true, "effects": [{"type": "zone", "zone": "fire", "shape": "line", "length": 2, "rounds": 2, "on_enter": true, "on_start": true, "damage": 15}], "recipe": "Fire III → IV", "note": "Choose · damage 15 → 20 or enable Wildfire spread", "sources": ["symmachy · Auletes L2 Wind Caller", "reedfolk · Marsh Warden L8"], "upgrades": ["damage 15 → 20", "enable Wildfire spread"]}, {"id": "paean", "name": "Paean", "description": "Allies within 2 deal 25% more damage for one turn. Free action.", "kind": "active", "targeting": "none", "encounter": true, "ends_turn": false, "effects": [{"type": "status", "rounds": 1, "radius": 2, "affects": "friends", "damage_pct": 25}], "recipe": "Might III → IV", "note": "Choose · damage +25% → +35% or radius 2 → 3", "sources": ["cruths · Carnyx L8", "symmachy · Auletes L2 Procession Leader", "below · Brood Caller L10"], "upgrades": ["damage +25% → +35%", "radius 2 → 3"]}, {"id": "sling_stone", "name": "Sling Stone", "description": "Unengaged shot within 4. The enemy deals half damage for one turn.", "kind": "active", "targeting": "enemy", "attack": "shot", "range": 4, "effects": [{"type": "condition", "condition": "weakened", "rounds": 1}], "recipe": "Weaken V", "note": "Choose · Weaken 1 → 2 turns or range 4 → 5", "sources": ["symmachy · Tekton (retired) L1", "giantkin · Ridge Breaker L4 Stone Thrower", "below · Brood Hunter L6 Sling Stone", "reedfolk · Marsh Warden L2 Marsh Archer"], "upgrades": ["Weaken 1 → 2 turns", "range 4 → 5"]}, {"id": "raise_palisade", "name": "Raise Palisade", "description": "Raise three barricades in a line within 3.", "kind": "active", "targeting": "empty_hex", "range": 3, "encounter": true, "effects": [{"type": "place_obstacle", "obstacle": "barricade", "shape": "line", "length": 3}], "recipe": "Build III → IV", "note": "Choose · length 3 → 4 or range 3 → 4", "sources": ["symmachy · Hypaspist L4 Siege Engineer", "symmachy · Tekton (retired) L2 Raise Palisade", "giantkin · Pass Keeper L8"], "upgrades": ["length 3 → 4", "range 3 → 4"]}, {"id": "pinning_stakes", "name": "Pinning Stakes", "description": "Root one enemy within 3 for one turn. Once per target.", "kind": "active", "targeting": "enemy", "range": 3, "encounter": true, "effects": [{"type": "condition", "condition": "immobilized", "rounds": 1}], "recipe": "Root", "note": "Choose · add adjacent Slow IV or range +1 hex", "sources": ["symmachy · Hypaspist L6", "symmachy · Tekton (retired) L2 Pinning Stakes", "reedfolk · Marsh Warden L2 Fish Trapper"], "upgrades": ["add adjacent Slow IV", "range +1 hex"]}, {"id": "othismos", "name": "Othismos", "description": "Strike, push one hex and follow into the opening.", "kind": "active", "targeting": "enemy", "attack": "strike", "effects": [{"type": "push", "distance": 1}, {"type": "step_in"}], "recipe": "Push I → II + Follow", "note": "Choose · push 1 → 2 or Weaken the target by 10% for one turn", "sources": ["symmachy · Hypaspist L4 Royal Guard", "symmachy · Promachos (retired) L1"], "upgrades": ["push 1 → 2", "Weaken the target by 10% for one turn"]}, {"id": "long_spear", "name": "Long Spear", "description": "Push an enemy within 2 back 3 hexes and daze it for one turn.", "kind": "active", "targeting": "enemy", "range": 2, "encounter": true, "effects": [{"type": "push", "distance": 3}, {"type": "condition", "condition": "dazed", "rounds": 1}], "recipe": "Push III → IV + Daze", "note": "Choose · push 3 → 4 or range 2 → 3", "sources": ["cruths · Tarian L10", "symmachy · Hypaspist L10", "symmachy · Promachos (retired) L2 Long Spear", "giantkin · Pass Keeper L10", "below · Brood Hunter L8", "reedfolk · Willow Ferrier L10"], "upgrades": ["push 3 → 4", "range 2 → 3"]}, {"id": "close_ranks", "name": "Close Ranks", "description": "Move an ally within 4 up to 3 hexes. Give +2 defence for one turn. Free action.", "kind": "active", "targeting": "friend", "range": 4, "encounter": true, "ends_turn": false, "effects": [{"type": "slide", "distance": 3}, {"type": "status", "rounds": 1, "defense": 2}], "recipe": "Slide III + Guard II → III", "note": "Choose · defence +2 → +3 or slide 3 → 4", "sources": ["symmachy · Auletes L4 Procession Leader", "symmachy · Promachos (retired) L2 Close Ranks", "below · Brood Caller L4 Brood Shepherd", "reedfolk · Willow Ferrier L4 Channel Guide", "reedfolk · Marsh Warden L10"], "upgrades": ["defence +2 → +3", "slide 3 → 4"]}, {"id": "blood_scent", "name": "Blood Scent", "description": "Adjacent allies gain +1 attack.", "kind": "aura", "effects": [{"type": "aura", "radius": 1, "affects": "friends", "attack": 1}], "recipe": "Attack I → II", "note": "Choose · attack +1 → +2 or radius 1 → 2", "sources": ["below · Brood Caller L1"], "upgrades": ["attack +1 → +2", "radius 1 → 2"]}, {"id": "crushing_step", "name": "Crushing Step", "description": "Strike, push one hex and follow into the opening.", "kind": "active", "targeting": "enemy", "attack": "strike", "effects": [{"type": "push", "distance": 1}, {"type": "step_in"}], "recipe": "Push I → II + Follow", "note": "Choose · push 1 → 2 or Weaken the target by 10% for one turn", "sources": ["giantkin · Pass Keeper L4 Avalanche Guard", "giantkin · Ridge Breaker L1"], "upgrades": ["push 1 → 2", "Weaken the target by 10% for one turn"]}, {"id": "barbed_tongue", "name": "Barbed Tongue", "description": "Shoot within 5 while unengaged and drag the enemy one hex.", "kind": "active", "targeting": "enemy", "attack": "shot", "range": 5, "effects": [{"type": "pull", "distance": 1}], "recipe": "Drag I → II", "note": "Choose · drag 1 → 2 or range +1 hex", "sources": ["below · Brood Hunter L1"], "upgrades": ["drag 1 → 2", "range +1 hex"]}, {"id": "ferry_signal", "name": "Ferry Signal", "description": "Strike and let adjacent allies step one hex.", "kind": "active", "targeting": "enemy", "attack": "strike", "effects": [{"type": "free_step", "radius": 1, "distance": 1}], "recipe": "Step I → II", "note": "Choose · step 1 → 2 or radius 1 → 2", "sources": ["reedfolk · Willow Ferrier L1"], "upgrades": ["step 1 → 2", "radius 1 → 2"]}, {"id": "granite_wall", "name": "Granite Wall", "description": "Adjacent allies gain +2 defence.", "kind": "aura", "effects": [{"type": "aura", "radius": 1, "affects": "friends", "defense": 2}], "recipe": "Guard II → III", "note": "Choose · defence +2 → +3 or radius 1 → 2", "sources": ["giantkin · Pass Keeper L1"], "upgrades": ["defence +2 → +3", "radius 1 → 2"]}], {"Tarian · Hook Warden": {"mastery": "Hook also dazes for one turn.", "revisit": [3, 5, 7, 9, 11], "max": 18, "1": ["kindred_ward", "challenge"], "2": ["drag_out"], "4": ["bramble_ring"], "6": ["hook"], "8": ["hold_the_line"], "10": ["long_spear"]}, "Tarian · Shield Guardian": {"mastery": "The rescued ally gains +3 defence for one turn.", "revisit": [3, 5, 7, 9, 11], "max": 18, "1": ["kindred_ward", "challenge"], "2": ["shield_leap"], "4": ["hurl"], "6": ["hook"], "8": ["hold_the_line"], "10": ["long_spear"]}, "Carnyx · Grove Keeper": {"mastery": "Also cast a single Fire II cell each turn.", "revisit": [3, 5, 7, 9, 11], "max": 18, "1": ["carnyx_call", "war_note"], "2": ["beacon_fire"], "4": ["grasping_roots"], "6": ["quick_march", "call_grove"], "8": ["paean"], "10": ["signal_note"]}, "Carnyx · Warband Herald": {"mastery": "Flow. Shoot every turn. Slow lasts one turn.", "revisit": [3, 5, 7, 9, 11], "max": 18, "1": ["carnyx_call", "war_note"], "2": ["rally_blast"], "4": ["thorn_lash"], "6": ["quick_march", "call_grove"], "8": ["paean"], "10": ["signal_note"]}, "Hypaspist · Siege Engineer": {"mastery": "Palisade strength increases to 90 HP.", "revisit": [3, 5, 7, 9, 11], "max": 18, "1": ["locked_shields", "shield_bash"], "2": ["caltrops"], "4": ["raise_palisade"], "6": ["pinning_stakes"], "8": ["repel"], "10": ["long_spear"]}, "Hypaspist · Royal Guard": {"mastery": "Adjacent allies gain +1 defence for one turn after the strike.", "revisit": [3, 5, 7, 9, 11], "max": 18, "1": ["locked_shields", "shield_bash"], "2": ["hold_the_line"], "4": ["othismos"], "6": ["pinning_stakes"], "8": ["repel"], "10": ["long_spear"]}, "Auletes · Wind Caller": {"mastery": "Also slide an enemy one hex every turn.", "revisit": [3, 5, 7, 9, 11], "max": 18, "1": ["war_pipes", "signal_note"], "2": ["fire_pots"], "4": ["desert_wind"], "6": ["tailwind", "binding_thread"], "8": ["rally_blast"], "10": ["hold_the_line"]}, "Auletes · Procession Leader": {"mastery": "The moved ally gains +2 attack for one turn.", "revisit": [3, 5, 7, 9, 11], "max": 18, "1": ["war_pipes", "signal_note"], "2": ["paean"], "4": ["close_ranks"], "6": ["tailwind", "binding_thread"], "8": ["rally_blast"], "10": ["hold_the_line"]}, "Pass Keeper · Gate Guard": {"mastery": "40% chance to slow after the push.", "revisit": [12, 3, 5, 7, 9, 11], "max": 18, "1": ["granite_wall"], "2": ["repel"], "4": ["hold_the_line"], "6": ["scree_fall", "shield_bash"], "8": ["raise_palisade"], "10": ["long_spear"]}, "Pass Keeper · Avalanche Guard": {"mastery": "Also throw one aimed stone each turn for 7 damage.", "revisit": [12, 3, 5, 7, 9, 11], "max": 18, "1": ["granite_wall"], "2": ["shatterstone"], "4": ["crushing_step"], "6": ["scree_fall", "shield_bash"], "8": ["raise_palisade"], "10": ["long_spear"]}, "Ridge Breaker · Wrestler": {"mastery": "Also slide an adjacent enemy one hex each turn.", "revisit": [12, 3, 5, 7, 9, 11], "max": 18, "1": ["crushing_step"], "2": ["hurl"], "4": ["challenge"], "6": ["repel"], "8": ["drag_out"], "10": ["hold_the_line"]}, "Ridge Breaker · Stone Thrower": {"mastery": "Increase centre damage from 7 to 12.", "revisit": [12, 3, 5, 7, 9, 11], "max": 18, "1": ["crushing_step"], "2": ["shatterstone"], "4": ["sling_stone"], "6": ["repel"], "8": ["drag_out"], "10": ["hold_the_line"]}, "Brood Hunter · Trapper": {"mastery": "Extend Blight to four cells.", "revisit": [12, 3, 5, 7, 9, 11], "max": 18, "1": ["barbed_tongue"], "2": ["grasping_roots"], "4": ["blight"], "6": ["barb_snare", "sling_stone"], "8": ["long_spear"], "10": ["repel"]}, "Brood Hunter · Stalker": {"mastery": "Friendly pulls reach three hexes even while engaged.", "revisit": [12, 3, 5, 7, 9, 11], "max": 18, "1": ["barbed_tongue"], "2": ["drag_out"], "4": ["hurl"], "6": ["barb_snare", "sling_stone"], "8": ["long_spear"], "10": ["repel"]}, "Brood Caller · Spore Tender": {"mastery": "Flow. Shoot every turn. Slow lasts one turn.", "revisit": [12, 3, 5, 7, 9, 11], "max": 18, "1": ["blood_scent"], "2": ["blight"], "4": ["thorn_lash"], "6": ["grasping_roots"], "8": ["drag_out"], "10": ["paean"]}, "Brood Caller · Brood Shepherd": {"mastery": "Also move one friend a single hex each turn without the defence bonus.", "revisit": [12, 3, 5, 7, 9, 11], "max": 18, "1": ["blood_scent"], "2": ["rally_blast"], "4": ["close_ranks"], "6": ["grasping_roots"], "8": ["drag_out"], "10": ["paean"]}, "Willow Ferrier · Channel Guide": {"mastery": "Allies within 2 may immediately step one hex.", "revisit": [12, 3, 5, 7, 9, 11], "max": 18, "1": ["ferry_signal"], "2": ["cut_channel"], "4": ["close_ranks"], "6": ["reed_screen"], "8": ["desert_wind"], "10": ["long_spear"]}, "Willow Ferrier · Ferryman": {"mastery": "A friendly pull also grants +2 defence for one turn.", "revisit": [12, 3, 5, 7, 9, 11], "max": 18, "1": ["ferry_signal"], "2": ["rally_blast"], "4": ["hook"], "6": ["reed_screen"], "8": ["desert_wind"], "10": ["long_spear"]}, "Marsh Warden · Fish Trapper": {"mastery": "Extend cast range by two hexes.", "revisit": [12, 3, 5, 7, 9, 11], "max": 18, "1": ["reed_screen"], "2": ["pinning_stakes"], "4": ["hook"], "6": ["deep_mire", "call_grove"], "8": ["fire_pots"], "10": ["close_ranks"]}, "Marsh Warden · Marsh Archer": {"mastery": "Reed Screen becomes a 60 HP wall.", "revisit": [12, 3, 5, 7, 9, 11], "max": 18, "1": ["reed_screen"], "2": ["sling_stone"], "4": ["cut_channel"], "6": ["deep_mire", "call_grove"], "8": ["fire_pots"], "10": ["close_ranks"]}}];
+const el = id => document.getElementById(id);
+function add(parent,tag,text){
+  const child=document.createElement(tag);
+  child.textContent=text;
+  parent.append(child);
+  return child;
+}
+for(const n of [0,10,20,30,40,50]) add(el('resist'),'option',n+'%').value=n;
+function mitigate(damage){
+  return Math.round(damage*(100-Number(el('resist').value))/100);
+}
+function previewIce(cast=false){
+  const [baseDamage,baseChance]=scales.find(s=>s[0]==='Ice')[2][rank-1];
+  const chance=mitigate(baseChance);
+  const walk=Number(el('walk').value);
+  const cap=scales.find(s=>s[0]==='Slow')[2][2];
+  const useful=walk>cap;
+  el('iceStats').textContent='Ice '+rank+' · '+mitigate(baseDamage)+' damage · '+chance+'% chance of Slow III';
+  el('iceWalk').textContent=useful?
+    'Next turn · '+chance+'% to walk '+cap+' hexes or '+(100-chance)+'% to walk '+walk+'.':
+    'Already at or below the cap. Walk stays at '+walk+' hexes.';
+  let result='';
+  if(cast){
+    const roll=1+Math.floor(Math.random()*100);
+    result='Rolled '+roll+' / 100 · '+(roll>chance?'No Slow':useful?'Slowed for one turn':'Slow applied without reducing movement');
+  }
+  el('iceRoll').textContent=result;
+}
+el('castIce').onclick=()=>previewIce(true);
+el('resist').onchange=()=>{simulate();paint();previewIce()};
+const spells=abilities.filter(a=>a.effects[0].type==='scatter'||a.effects[0].zone==='fire');
+for(const a of spells) add(el('spell'),'option',a.name).value=a.id;
+el('spell').value='beacon_fire';
+const hexes=[];
+for(let q=-2;q<=2;q++) for(let r=-2;r<=2;r++)
+  if(Math.abs(q+r)<=2) hexes.push({q,r});
+function distance(a,b){
+  const q=a.q-b.q,r=a.r-b.r;
+  return Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r));
+}
+function possibilities(a){
+  const e=a.effects[0];
+  if(e.type==='scatter'){
+    const aim=e.accuracy??50;
+    return hexes.filter(h=>distance(h,{q:0,r:0})<=1).map(h=>{
+      const direct=!h.q&&!h.r;
+      return {p:direct?aim:(100-aim)/6,label:direct?'On aim':'Drifted one hex',
+        damage(cell){
+          const d=distance(h,cell);
+          return d===0?e.damage:d===1?e.splash:0;
+        }};
+    }).filter(o=>o.p);
+  }
+  const fire=scales.find(s=>s[0]==='Fire / Hazard')[2][rank-1];
+  const end=e.length-2;
+  const spread=el("spread").checked;
+  return (spread?[0,-1,1]:[0]).map(side=>({
+    p:spread?(side?12.5:75):100,label:side===0?'Original wall':side<0?'Left end ignites':'Right end ignites',
+    damage(cell){
+      if(cell.r!==0) return 0;
+      const core=cell.q>=-1&&cell.q<=end;
+      const extra=(side<0&&cell.q===-2)||(side>0&&cell.q===end+1);
+      return core||extra?mitigate(fire):0;
+    }
+  }));
+}
+function paint(roll=false){
+  const a=spells.find(s=>s.id===el('spell').value);
+  const scatter=a.effects[0].type==='scatter';
+  el("wild").hidden=scatter;
+  const options=possibilities(a);
+  let selected;
+  if(roll){
+    let face=Math.random()*100;
+    selected=options.find(o=>(face-=o.p)<0)??options.at(-1);
+  }
+  el('board').replaceChildren();
+  for(const h of hexes){
+    const odds=options.reduce((p,o)=>p+(o.damage(h)?o.p:0),0);
+    const value=selected?selected.damage(h):odds;
+    const cell=add(el('board'),'span',value?(roll?value:Math.round(value*10)/10+'%'):'·');
+    cell.style.left=(50+19*(h.q+h.r/2))+'%';
+    cell.style.top=(50+19*h.r)+'%';
+    if(value) cell.className=roll||odds>99.99?'core':'edge';
+    if(scatter&&!h.q&&!h.r) cell.textContent+=' ◎';
+  }
+  el('legend').textContent=roll?selected.label+' · damage per affected stack':'Chance each hex is affected';
+  el('rule').textContent=scatter?
+    (a.effects[0].accuracy??50)+'% on aim (◎). One thrower on open ground. Raw impact includes friendly fire and excludes later clouds.':
+    'Fire '+rank+' · '+mitigate(5*rank)+' damage per trigger after Resistance. '+(el('spread').checked?'Next round, 75% unchanged or 12.5% at either end. Only one extra hex can ignite.':'The wall holds its shape.');
+}
+el('spread').onchange=el('spell').onchange=()=>paint();
+el('roll').onclick=()=>paint(true);
+el('odds').onclick=()=>paint();
+function simulate(){
+  const dose=Number(el('dose').value);
+  const ticks=Number(el('ticks').value);
+  const exposures=Number(el('again').value);
+  let lost=0, resisted=0;
+  el('timeline').replaceChildren();
+  for(let turn=1;turn<=exposures+ticks;turn++){
+    const poison=turn>1?dose:0;
+    const gas=turn<=exposures?8:0;
+    const blocked=poison+gas-mitigate(poison)-mitigate(gas);
+    const hit=poison+gas-blocked;
+    resisted+=blocked;
+    lost+=hit;
+    const card=add(el('timeline'),'article','Start '+turn);
+    add(card,'b',hit+' HP lost');
+    if(poison) add(card,'small',poison+' poison');
+    if(gas) add(card,'small','8 gas · '+(turn===1?'apply':'refresh'));
+    if(blocked) add(card,'small',blocked+' resisted');
+  }
+  el('total').textContent=lost+' HP lost · '+resisted+' resisted · '+(lost+resisted)+' incoming';
+}
+for(const id of ['dose','ticks','again']){
+  if(id==='dose'||id==='ticks'){
+    for(let n=1;n<=(id==='dose'?10:6);n++) add(el(id),'option',n);
+  }
+  el(id).onchange=simulate;
+}
+let rank=3;
+function compare(){
+  el('scales').replaceChildren();
+  for(const [name,unit,values] of scales){
+    const card=add(el('scales'),'article',name);
+    const value=values[rank-1];
+    add(card,'b',name==='Ice'?value.join(' / ')+'%':Array.isArray(value)?value.join(' × '):value);
+    add(card,'small',unit);
+  }
+  for(const btn of el('ranks').querySelectorAll('button'))
+    btn.setAttribute('aria-pressed', Number(btn.value)===rank);
+  const [dose,ticks]=scales.find(s=>s[0]==='Poison')[2][rank-1];
+  el('dose').value=dose;
+  el('ticks').value=ticks;
+  simulate();
+  paint();
+  previewWalk();
+}
+function previewWalk(){
+  previewIce();
+  const base=Number(el('walk').value);
+  const cap=scales.find(s=>s[0]==='Slow')[2][rank-1];
+  el('result').textContent='Slow leaves '+Math.min(base,cap)+' hexes'+(base<=cap?' · no effect':' · loses '+(base-cap));
+}
+for(let n=1;n<=5;n++){
+  const btn=add(el('ranks'),'button',n);
+  btn.value=n;
+  btn.onclick=()=>{rank=n; compare()};
+}
+for(let n=2;n<=7;n++) add(el('walk'),'option',n);
+el('walk').value=4;
+el('walk').onchange=previewWalk;
+compare();
+function showPlay(step=0){
+  const rescue=el('play').selectedIndex===1;
+  const lane=el('lane');
+  lane.replaceChildren();
+  const foe=rescue?3:1;
+  const ally=step?1:3;
+  for(let i=0;i<8;i++){
+    const friendly=i===ally+4||i===4;
+    const enemy=i===foe+(step===2?1:0);
+    const cell=add(lane,'div',i===4?'Caster':friendly?(rescue?'Shooter':'Mauler'):enemy?(rescue?'Giant':'Enemy'):'·');
+    cell.style.padding='14px 0';
+    if(i<4) cell.style.transform='translateX(50%)';
+    cell.style.background=friendly?'#206258':enemy?'#8c4230':'#193631';
+    cell.style.clipPath='polygon(50% 0,100% 20%,100% 80%,50% 100%,0 80%,0 20%)';
+  }
+  el('pull').disabled=step!==0;
+  el('leave').hidden=rescue;
+  el('leave').disabled=step!==1;
+  const setup=['Pull the Mauler two hexes left to cover the enemy.','Mauler in reach. No hit on arrival. Reaction ready.','The enemy leaves reach. Mauler strikes once before the enemy escapes, assuming it survives. Reaction spent.'];
+  el('reaction').textContent=rescue?(step?'Shooter safe. Forced movement does not spend the giant’s reaction.':'The shooter is in the enemy giant’s reach.'):setup[step];
+}
+el('play').onchange=el('resetPlay').onclick=()=>showPlay();
+el('pull').onclick=()=>showPlay(1);
+el('leave').onclick=()=>showPlay(2);
+showPlay();
+for(const path of Object.keys(paths)) add(el('branch'),'option',path);
+const byId=new Map(abilities.map(a=>[a.id,a]));
+const builds=new Map();
+function showPath(){
+  const branch=el('branch').value;
+  const path=paths[branch];
+  if(!builds.has(branch)) builds.set(branch,{last:12,picks:{}});
+  const {last,picks}=builds.get(branch);
+  el('nextLevel').disabled=last>=path.max;
+  const known=[],spent=new Set();
+  el('progression').replaceChildren();
+  for(let level=1;level<=last;level++){
+    const row=add(el('progression'),'div','');
+    add(row,'small','Level '+level);
+    const grant=path[level];
+    if(grant && (level===1 || grant.length===1)){
+      known.push(...grant);
+      row.append(grant.map(id=>byId.get(id).name).join(' + '));
+      if(level===10) row.append(' · '+path.mastery);
+      continue;
+    }
+    const options=[];
+    if(grant){
+      for(const id of grant) options.push([id,byId.get(id).name]);
+    }else{
+      const revisit=path.revisit[level-(path.max-path.revisit.length+1)];
+      const targetLevel=revisit??level;
+      const focus=targetLevel<=11?targetLevel-1:1;
+      const id=focus===1?path[1][targetLevel-12]:path[focus].find(key=>known.includes(key));
+      if(!id || (revisit && !picks[revisit])){
+        row.append('Choose the level '+(id?revisit:focus)+' option first.');
+        delete picks[level];
+        continue;
+      }
+      const skill=byId.get(id);
+      skill.upgrades.forEach((effect,index)=>{
+        const key=id+'/'+index;
+        if(!spent.has(key)) options.push([key,skill.name+' · '+effect]);
+      });
+      if(revisit){
+        const stat=level%2?'Defence':'Attack';
+        options.push([stat,stat+' +1']);
+      }
+    }
+    const pair=options.slice(0,2);
+    if(!pair.some(([key])=>key===picks[level])) delete picks[level];
+    if(picks[level]){
+      if(grant) known.push(picks[level]);
+      else spent.add(picks[level]);
+    }
+    const fork=add(row,'div','');
+    fork.className='fork';
+    fork.id='pick'+level;
+    fork.setAttribute('role','group');
+    fork.setAttribute('aria-label','Level '+level);
+    for(const [key,label] of pair){
+      const button=add(fork,'button',label);
+      button.setAttribute('aria-pressed',picks[level]===key);
+      button.onclick=()=>{
+        picks[level]=key;
+        showPath();
+        el(fork.id).querySelector('[aria-pressed=true]').focus({preventScroll:true});
+      };
+    }
+  }
+}
+el('branch').onchange=showPath;
+el('nextLevel').onclick=()=>{builds.get(el('branch').value).last++;showPath()};
+el('clearBuild').onclick=()=>{builds.delete(el('branch').value);showPath()};
+showPath();
+const cards=abilities.sort((a,b)=>a.name.localeCompare(b.name)).map(a=>{
+  const row=add(el('list'),'details','');
+  const head=add(row,'summary','');
+  add(head,'span',a.name);
+  add(head,'strong',a.recipe);
+  add(head,'small',a.note);
+  const cost=a.kind!=='active'?a.kind:[a.army_item?'shared item':a.encounter?'once per battle':a.cooldown?'cooldown '+a.cooldown:'repeatable',a.ends_turn===false?'free action':'uses action',a.attack||a.targeting].join(' · ');
+  add(row,'p',cost+'  /  '+a.id);
+  add(row,'p',a.description);
+  add(row,'p',a.sources.join('  /  '));
+  const raw=add(row,'details','');
+  add(add(raw,'summary',''),'span','Live effects');
+  add(raw,'pre',JSON.stringify(a.effects,null,2));
+  return {row,kind:a.kind,search:[a.name,a.id,a.recipe,a.note,a.sources.join(' '),cost].join(' ').toLowerCase()};
+});
+function filter(){
+  let count=0;
+  for(const c of cards){
+    c.row.hidden=!!((el('kind').value && el('kind').value!==c.kind)||!c.search.includes(el('query').value.trim().toLowerCase()));
+    if(!c.row.hidden) count++;
+  }
+  el('count').textContent=count+' / '+cards.length;
+}
+el('query').oninput=el('kind').onchange=filter;
+filter();
+</script></html>

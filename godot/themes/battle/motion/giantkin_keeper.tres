@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/giantkin_keeper.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+faction = "giantkin"
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(33, 42, 250, 247), Rect2i(350, 41, 248, 249), Rect2i(672, 41, 231, 250), Rect2i(982, 39, 239, 250), Rect2i(32, 355, 249, 248), Rect2i(355, 357, 243, 248), Rect2i(675, 352, 227, 252), Rect2i(984, 350, 239, 252), Rect2i(29, 677, 265, 239), Rect2i(325, 662, 238, 253), Rect2i(633, 675, 302, 239), Rect2i(971, 674, 245, 243), Rect2i(33, 989, 247, 242), Rect2i(338, 954, 269, 277), Rect2i(651, 986, 266, 244), Rect2i(972, 988, 247, 244)])
+pose_offsets = {10: Vector2(26, 0)}
+reference_height = 250.0
+seconds_per_hex = 0.280
+walk_cycle_seconds = 0.740
+windup = 0.25
+recovery = 0.21
+hit_seconds = 0.34
+slash = false

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/cruth_booster.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(51, 21, 246, 281), Rect2i(362, 32, 238, 268), Rect2i(687, 31, 207, 270), Rect2i(991, 21, 203, 280), Rect2i(57, 335, 241, 277), Rect2i(376, 334, 217, 278), Rect2i(694, 335, 213, 277), Rect2i(1006, 332, 214, 282), Rect2i(33, 652, 255, 266), Rect2i(344, 651, 236, 267), Rect2i(643, 654, 288, 264), Rect2i(953, 669, 284, 249), Rect2i(49, 963, 233, 270), Rect2i(346, 959, 255, 273), Rect2i(653, 994, 235, 238), Rect2i(971, 963, 229, 269)])
+pose_offsets = {10: Vector2(19, 0), 11: Vector2(14, 0)}
+reference_height = 277.0
+seconds_per_hex = 0.26
+walk_cycle_seconds = 0.66
+windup = 0.26
+recovery = 0.2
+hit_seconds = 0.35
+slash = false
+ability_poses = {"carnyx_call": "horn_call", "war_note": "horn_call", "rally_blast": "horn_call"}

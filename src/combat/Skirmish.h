@@ -15,11 +15,11 @@ struct UnitType;
  * class characters) and fights once, against the AI or hotseat.
  *
  * The price rule lives here and nowhere else (ArmySpec::gold reads it too):
- *   a troop stack        count x the unit's gold cost. The other resources a
+ *   a troop stack        count x skirmishGold (defaults to recruitment gold). Other resources a
  *                        unit costs on the adventure map (wood, stone, ...) are
  *                        ignored: a skirmish has only gold.
- *   a class character    its class's gold cost x (1 + kLevelPremium x (level - 1)):
- *                        every level above the first adds half the hire price.
+ *   a class character    its base skirmish price x (1 + kLevelPremium x (level - 1)):
+ *                        every level above the first adds 10% of the hire price.
  *   a named companion    not for sale (campaign characters): check() refuses it.
  *
  * catalog() is everything a setup screen shows, check() everything it may
@@ -29,14 +29,9 @@ struct UnitType;
 namespace Skirmish {
 
 // Each level above the first costs this share of the class's hire price.
-constexpr double kLevelPremium = 0.5;
+constexpr double kLevelPremium = 0.10;
 // Budgets the setup screen offers (gold per side).
-constexpr int kBudgets[] = {2000, 3500, 5000, 8000};
-// Rosters with these unit factions are not offered ("" = neutral).
-inline bool playableFaction(const std::string& faction) {
-    return !faction.empty() && faction != "companion" && faction != "neutral";
-}
-
+constexpr int kBudgets[] = {2000, 3500, 5000, 8000, 20000};
 int stackCost(const UnitType& unit, int count);
 int characterCost(const SCClassDef& cls, int level);
 // One piece's price (0 for a piece that has none: an unknown id, a named companion).
@@ -57,15 +52,11 @@ Check check(const ArmySpec& army, const ResourceManager& resources, int budget);
 
 // A ready-made army of `faction` for `budget`: what the computer fields, and a
 // start for a player who does not want to build one. The whole rule:
-//   1. Characters. The faction's classes in a seeded order; each one that keeps
-//      the characters' cost within kSuggestCharacterShare of the budget is hired
-//      at level 1, up to ArmyRule::MAX_SPECIALS.
-//   2. Troops. Three to five of the faction's units (seeded: how many, and
-//      which), never more than ArmyRule leaves room for; a kind is dropped
-//      (dearest first) while one of each does not fit. Each kind gets a seeded
-//      weight of 1 to 3, and the gold left is spent on them in that proportion.
-//   3. Change. What is still left buys more of the chosen troops, dearest
-//      first: less than the cheapest chosen troop's price stays unspent.
+//   1. Vary the character budget from zero to kSuggestCharacterShare.
+//      Hire the highest affordable level and choose a path through the tree.
+//   2. Usually start with a front line and a shooter, then fill up to four
+//      troop types. Give specialists a little more of the remaining budget.
+//   3. Spend change dearest first. Large stacks can split into free slots.
 // Stacks come first (by tier, then name), then the characters. The same call
 // gives the same army; another seed, another one. check.ok is false (the error
 // says why) when the faction has no troops or the budget buys none of them.
@@ -82,7 +73,7 @@ Suggestion suggest(const ResourceManager& resources, const std::string& faction,
 nlohmann::json auraJson(const AbilityDef& def, int level);
 
 // {rule: {slots, max_specials, min_stacks, level_premium},
-//  factions: [{id, name, units: [{id, name, tier, cost_gold, hitPoints, attack, defense, minDamage,
+//  factions: [{id, name, land, job, counter, units: [{id, name, tier, cost_gold, hitPoints, attack, defense, minDamage,
 //                                 maxDamage, speed, moveRange, shots, abilities: [tag], description}],
 //              classes: [{id, name, title, style, description, max_level, cost_gold_by_level: [level 1, 2, ...],
 //                         stats: {hitPoints, attack, defense, minDamage, maxDamage, speed, moveRange, shots},
@@ -93,11 +84,8 @@ nlohmann::json auraJson(const AbilityDef& def, int level);
 //                                 choice: [] or two of {id, name, description, abilities, stats}}]}]}],
 //  layouts: [{id, name, width, height, symmetric}],
 //  budgets: [gold, ...]}
-// A faction's name is the data's (units.json "factions": [{"id", "name"}]), else its id
-// capitalised; a layout's is its "name" in combat_layouts.json, else its id.
-// A layout's "symmetric" is measured (symmetryProblem), whether or not the file claims it.
-// Factions: those with at least one unit of a playableFaction, in id order;
-// units by tier, then name; a faction's classes by id.
+// Battle factions follow units.json declaration order, including allied rosters.
+// Troops by tier, then name, classes by id. Layout symmetry is measured.
 nlohmann::json catalog(const ResourceManager& resources);
 
 }

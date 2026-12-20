@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/hill_giant.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+faction = "giantkin"
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(42, 52, 226, 237), Rect2i(362, 51, 219, 242), Rect2i(679, 47, 225, 246), Rect2i(988, 38, 228, 251), Rect2i(47, 364, 220, 236), Rect2i(349, 364, 224, 241), Rect2i(660, 355, 229, 250), Rect2i(970, 355, 228, 249), Rect2i(13, 682, 253, 233), Rect2i(345, 633, 228, 283), Rect2i(649, 676, 291, 240), Rect2i(940, 680, 259, 235), Rect2i(44, 977, 236, 252), Rect2i(353, 976, 220, 253), Rect2i(655, 1004, 234, 224), Rect2i(970, 993, 231, 235)])
+pose_offsets = {10: Vector2(28, 0), 11: Vector2(14, 0)}
+reference_height = 244.0
+seconds_per_hex = 0.270
+walk_cycle_seconds = 0.720
+windup = 0.26
+recovery = 0.22
+hit_seconds = 0.36
+slash = false

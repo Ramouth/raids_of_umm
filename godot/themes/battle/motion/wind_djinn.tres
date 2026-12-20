@@ -1,0 +1,20 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/wind_djinn.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+faction = "symmachy"
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(46, 37, 213, 245), Rect2i(362, 32, 215, 251), Rect2i(676, 17, 222, 261), Rect2i(969, 28, 283, 248), Rect2i(41, 351, 237, 243), Rect2i(360, 348, 199, 247), Rect2i(682, 330, 231, 258), Rect2i(964, 339, 281, 251), Rect2i(51, 660, 219, 250), Rect2i(356, 658, 236, 252), Rect2i(647, 653, 281, 256), Rect2i(993, 653, 214, 257), Rect2i(41, 966, 223, 256), Rect2i(341, 965, 253, 259), Rect2i(659, 973, 249, 248), Rect2i(979, 988, 231, 233)])
+pose_offsets = {0: Vector2(0, -3), 1: Vector2(0, -9), 2: Vector2(0, -15), 3: Vector2(0, -9), 4: Vector2(0, -3), 5: Vector2(0, -9), 6: Vector2(0, -15), 7: Vector2(0, -9), 10: Vector2(23, 0)}
+reference_height = 250.0
+seconds_per_hex = 0.200
+walk_cycle_seconds = 0.540
+windup = 0.21
+recovery = 0.18
+hit_seconds = 0.30
+slash = false
+projectile = "orb"
+release = Vector2(28, -28)

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/reedfolk_weaver.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+faction = "reedfolk"
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(30, 19, 257, 276), Rect2i(355, 17, 240, 277), Rect2i(666, 14, 240, 277), Rect2i(978, 18, 243, 272), Rect2i(40, 330, 241, 274), Rect2i(355, 330, 236, 276), Rect2i(668, 327, 237, 279), Rect2i(974, 327, 248, 278), Rect2i(30, 660, 258, 252), Rect2i(343, 641, 234, 271), Rect2i(635, 658, 304, 254), Rect2i(973, 646, 243, 267), Rect2i(27, 975, 248, 253), Rect2i(324, 968, 273, 258), Rect2i(652, 976, 242, 252), Rect2i(967, 985, 260, 245)])
+pose_offsets = {10: Vector2(27, 0)}
+reference_height = 276.0
+seconds_per_hex = 0.240
+walk_cycle_seconds = 0.600
+windup = 0.24
+recovery = 0.19
+hit_seconds = 0.31
+slash = false
+projectile = "orb"
+release = Vector2(26, -34)

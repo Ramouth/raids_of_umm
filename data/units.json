@@ -1,7 +1,28 @@
 {
   "factions": [
-    {"id": "cruths", "name": "Cruths"},
-    {"id": "symmachy", "name": "Symmachy"}
+    {"id": "cruths", "name": "Cruths", "battle": {
+      "land": "Lush", "job": "Isolate a target and send riders through the gap.",
+      "counter": "Screen your shooters and punish lone attackers."
+    }},
+    {"id": "symmachy", "name": "Symmachy", "battle": {
+      "land": "Desert", "name": "Tomb Courts", "allies": ["shariw", "tombs"],
+      "job": "Bind enemies in gas with mummies. Sweep stragglers back in with djinn.",
+      "counter": "Spread out. Shoot while bound or pull allies out of the gas."
+    }},
+    {"id": "shariw", "name": "Shariw"},
+    {"id": "tombs", "name": "Tomb Guardians"},
+    {"id": "giantkin", "name": "Giantkin", "battle": {
+      "land": "Ice", "job": "Few, slow and heavy. Hold a pass and make every blow count.",
+      "counter": "Split their line. Outrun the giants to reach their slingers."
+    }},
+    {"id": "below", "name": "The Veined", "battle": {
+      "land": "Below", "job": "Drive enemies apart with blight. Feed on fallen stacks.",
+      "counter": "Spread out and bring down the Blight Caller early."
+    }},
+    {"id": "reedfolk", "name": "Reedfolk", "battle": {
+      "land": "Marsh", "job": "Screen one lane, fire down the other and slip away.",
+      "counter": "Break the screen or engage the bowmen before they can withdraw."
+    }}
   ],
   "units": [
     {
@@ -63,6 +84,7 @@
     },
     {
       "id": "djinn",
+      "resistance": 20,
       "name": "Djinn",
       "description": "Bound elemental spirits of the desert wind. They flit across the battlefield at impossible speed.",
       "tier": 5,
@@ -132,8 +154,9 @@
       "moveRange": 3,
       "shots": 24,
       "weeklyGrowth": 8,
+      "skirmishGold": 170,
       "cost": {
-        "Gold": 120,
+        "Gold": 150,
         "Wood": 1,
         "Stone": 0,
         "Obsidian": 0,
@@ -176,18 +199,21 @@
     },
     {
       "id": "pharaoh_lich",
+      "resistance": 20,
+      "faction": "tombs",
       "name": "Pharaoh Lich",
-      "description": "The supreme undead of Umm'Natur. A long-dead pharaoh whose necrotic mastery can raise slain enemies.",
+      "description": "A frail undead king. Black Sun strikes exactly where aimed and leaves a death cloud that harms both armies at turn start.",
       "tier": 7,
       "attack": 24,
-      "defense": 24,
+      "defense": 8,
       "minDamage": 15,
       "maxDamage": 35,
-      "hitPoints": 300,
+      "hitPoints": 105,
       "speed": 8,
       "moveRange": 5,
       "shots": 16,
       "weeklyGrowth": 1,
+      "skirmishGold": 2400,
       "cost": {
         "Gold": 4000,
         "Wood": 0,
@@ -197,6 +223,7 @@
       },
       "attackType": "magical",
       "abilities": [
+        "black_sun",
         "undead",
         "flying",
         "raise_dead",
@@ -236,18 +263,20 @@
     },
     {
       "id": "storm_caller",
+      "faction": "tombs",
       "name": "Storm Caller",
-      "description": "Djinn war-casters who have learned to focus the desert tempest into bolts of raw lightning. Their ranged strikes bypass all earthly armour.",
+      "description": "Djinn war-casters who pierce armour with lightning. Screen them from melee so they can unleash Skybreak.",
       "tier": 4,
       "attack": 11,
-      "defense": 7,
+      "defense": 3,
       "minDamage": 5,
       "maxDamage": 10,
-      "hitPoints": 35,
+      "hitPoints": 21,
       "speed": 7,
       "moveRange": 4,
       "shots": 12,
       "weeklyGrowth": 4,
+      "skirmishGold": 475,
       "cost": {
         "Gold": 450,
         "Wood": 1,
@@ -257,6 +286,7 @@
       },
       "attackType": "magical",
       "abilities": [
+        "skybreak",
         "flying",
         "chain_lightning"
       ],
@@ -266,7 +296,7 @@
     {
       "id": "woad_runner",
       "name": "Woad Runners",
-      "description": "Painted hill-folk who fight alone and never stand still. They dart in, strike, and are gone before the blow comes back.",
+      "description": "Painted hill-folk who run ahead of the warband: many, quick, and lightly armed.",
       "tier": 1,
       "faction": "cruths",
       "attack": 6,
@@ -278,6 +308,7 @@
       "moveRange": 5,
       "shots": 0,
       "weeklyGrowth": 14,
+      "skirmishGold": 80,
       "cost": {
         "Gold": 45,
         "Wood": 0,
@@ -286,10 +317,7 @@
         "Crystal": 0
       },
       "attackType": "physical",
-      "abilities": [
-        "lone_wolf",
-        "strike_and_return"
-      ],
+      "abilities": [],
       "meshId": "woad_runner",
       "textureId": "woad_runner"
     },
@@ -308,6 +336,7 @@
       "moveRange": 4,
       "shots": 16,
       "weeklyGrowth": 8,
+      "skirmishGold": 145,
       "cost": {
         "Gold": 110,
         "Wood": 1,
@@ -323,7 +352,7 @@
     {
       "id": "painted_blade",
       "name": "Painted Blades",
-      "description": "Each stripe of woad is a deed. They fight two-bladed and alone, and every enemy they break paints them fiercer.",
+      "description": "Each stripe of woad is a deed. They fight two-bladed and alone, and hit hardest with no friend beside them.",
       "tier": 3,
       "faction": "cruths",
       "attack": 11,
@@ -335,6 +364,7 @@
       "moveRange": 5,
       "shots": 0,
       "weeklyGrowth": 6,
+      "skirmishGold": 235,
       "cost": {
         "Gold": 260,
         "Wood": 0,
@@ -344,8 +374,7 @@
       },
       "attackType": "physical",
       "abilities": [
-        "lone_wolf",
-        "renown"
+        "lone_wolf"
       ],
       "meshId": "painted_blade",
       "textureId": "painted_blade"
@@ -353,7 +382,7 @@
     {
       "id": "gododdin_rider",
       "name": "Gododdin Riders",
-      "description": "British noble horsemen who drank their lord's mead and swore to repay it. They strike a flank and wheel away.",
+      "description": "British noble horsemen who drank their lord's mead and swore to repay it. They fall hardest on an enemy already slowed, held, dazed, weakened or marked.",
       "tier": 4,
       "faction": "cruths",
       "attack": 12,
@@ -365,6 +394,7 @@
       "moveRange": 7,
       "shots": 0,
       "weeklyGrowth": 4,
+      "skirmishGold": 305,
       "cost": {
         "Gold": 520,
         "Wood": 1,
@@ -374,8 +404,7 @@
       },
       "attackType": "physical",
       "abilities": [
-        "renown",
-        "strike_and_return"
+        "ride_down"
       ],
       "meshId": "gododdin_rider",
       "textureId": "gododdin_rider"
@@ -383,7 +412,7 @@
     {
       "id": "teulu",
       "name": "The Teulu",
-      "description": "A British lord's household: sworn champions who have drunk a year of mead at his table. Their glory grows twice as fast.",
+      "description": "A British lord's household: sworn champions who have drunk a year of mead at his table. Every enemy they break makes them fiercer.",
       "tier": 5,
       "faction": "cruths",
       "attack": 16,
@@ -395,6 +424,7 @@
       "moveRange": 6,
       "shots": 0,
       "weeklyGrowth": 2,
+      "skirmishGold": 575,
       "cost": {
         "Gold": 950,
         "Wood": 0,
@@ -404,7 +434,7 @@
       },
       "attackType": "physical",
       "abilities": [
-        "great_renown"
+        "renown"
       ],
       "meshId": "teulu",
       "textureId": "teulu"
@@ -424,6 +454,7 @@
       "moveRange": 4,
       "shots": 0,
       "weeklyGrowth": 14,
+      "skirmishGold": 95,
       "cost": {
         "Gold": 50,
         "Wood": 0,
@@ -439,7 +470,7 @@
     {
       "id": "armoured_warrior",
       "name": "Armoured Warrior",
-      "description": "Professional heavy infantry in layered steel. The Compact's front line does not break; it is replaced.",
+      "description": "Professional heavy infantry in layered steel. The Compact's front line does not break; it is replaced. They hold harder with a friend beside them.",
       "tier": 3,
       "faction": "symmachy",
       "attack": 8,
@@ -451,6 +482,7 @@
       "moveRange": 3,
       "shots": 0,
       "weeklyGrowth": 6,
+      "skirmishGold": 230,
       "cost": {
         "Gold": 280,
         "Wood": 0,
@@ -459,7 +491,9 @@
         "Crystal": 0
       },
       "attackType": "physical",
-      "abilities": [],
+      "abilities": [
+        "shield_wall"
+      ],
       "meshId": "armoured_warrior",
       "textureId": "armoured_warrior"
     },
@@ -478,6 +512,7 @@
       "moveRange": 6,
       "shots": 12,
       "weeklyGrowth": 4,
+      "skirmishGold": 375,
       "cost": {
         "Gold": 500,
         "Wood": 1,
@@ -486,14 +521,16 @@
         "Crystal": 0
       },
       "attackType": "piercing",
-      "abilities": [],
+      "abilities": [
+        "parting_shot"
+      ],
       "meshId": "rider_archer",
       "textureId": "rider_archer"
     },
     {
       "id": "rider_knight",
       "name": "Rider Knight",
-      "description": "Heavy cavalry. A charge that ends arguments.",
+      "description": "Heavy cavalry. A charge that ends arguments: the longer the run, the harder the blow.",
       "tier": 5,
       "faction": "symmachy",
       "attack": 14,
@@ -505,6 +542,7 @@
       "moveRange": 6,
       "shots": 0,
       "weeklyGrowth": 2,
+      "skirmishGold": 620,
       "cost": {
         "Gold": 900,
         "Wood": 0,
@@ -513,7 +551,9 @@
         "Crystal": 0
       },
       "attackType": "physical",
-      "abilities": [],
+      "abilities": [
+        "charge"
+      ],
       "meshId": "rider_knight",
       "textureId": "rider_knight"
     },
@@ -532,6 +572,7 @@
       "moveRange": 5,
       "shots": 10,
       "weeklyGrowth": 12,
+      "skirmishGold": 140,
       "cost": {
         "Gold": 60,
         "Wood": 0,
@@ -546,8 +587,9 @@
     },
     {
       "id": "scorpion_rider",
+      "resistance": 20,
       "name": "Scorpion Rider",
-      "description": "A Shariw'a warrior astride a giant desert scorpion. The tail strikes first.",
+      "description": "Break a venom flask to choke a cluster of enemies. Keep friends clear of the gas.",
       "tier": 2,
       "faction": "shariw",
       "attack": 7,
@@ -559,8 +601,9 @@
       "moveRange": 5,
       "shots": 0,
       "weeklyGrowth": 7,
+      "skirmishGold": 185,
       "cost": {
-        "Gold": 160,
+        "Gold": 225,
         "Wood": 1,
         "Stone": 0,
         "Obsidian": 0,
@@ -568,7 +611,8 @@
       },
       "attackType": "physical",
       "abilities": [
-        "poison_strike"
+        "poison_strike",
+        "venom_gas"
       ],
       "meshId": "scorpion_rider",
       "textureId": "scorpion_rider"
@@ -588,6 +632,7 @@
       "moveRange": 4,
       "shots": 8,
       "weeklyGrowth": 5,
+      "skirmishGold": 310,
       "cost": {
         "Gold": 300,
         "Wood": 0,
@@ -840,6 +885,260 @@
       "textureId": "northern_warrior"
     },
     {
+      "id": "tomb_mummy",
+      "name": "Royal Mummy",
+      "description": "Bind one enemy in burial linen to keep it in gas. Once per round, strike a foe trying to walk away.",
+      "faction": "tombs",
+      "tier": 3,
+      "attack": 8, "defense": 9, "minDamage": 3, "maxDamage": 5,
+      "hitPoints": 27, "speed": 4, "moveRange": 3,
+      "skirmishGold": 245,
+      "cost": {"Gold": 250},
+      "abilities": ["undead", "opportunity_strike", "grave_bind"]
+    },
+    {
+      "id": "wind_djinn",
+      "resistance": 20,
+      "name": "Wind Djinn",
+      "description": "Once per battle, spend a turn to slide an enemy within 3 hexes up to 2 hexes. Sweep it over caltrops or away from its guard. Screen the djinn to unleash Sandburst from a distance.",
+      "faction": "tombs",
+      "tier": 5,
+      "attack": 13, "defense": 4, "minDamage": 8, "maxDamage": 12,
+      "hitPoints": 29, "speed": 9, "moveRange": 6,
+      "skirmishGold": 440,
+      "cost": {"Gold": 850},
+      "abilities": ["sandburst", "desert_wind"]
+    },
+    {
+      "id": "hill_giant",
+      "name": "Hill Giant",
+      "description": "A youth by the standards of the high passes. Even the youngest carry a pine trunk as a club.",
+      "faction": "giantkin",
+      "tier": 1,
+      "attack": 9, "defense": 8, "minDamage": 5, "maxDamage": 9,
+      "hitPoints": 43, "speed": 3, "moveRange": 3,
+      "skirmishGold": 475,
+      "cost": {"Gold": 375}
+    },
+    {
+      "id": "giant_slinger",
+      "name": "Stone Slinger",
+      "description": "The pass keepers pile boulders above a trail before winter. They carry six ordinary stones and one brittle stone that shatters on impact. The fragments can hit friends.",
+      "faction": "giantkin",
+      "tier": 2,
+      "attack": 10, "defense": 7, "minDamage": 7, "maxDamage": 10,
+      "hitPoints": 45, "speed": 3, "moveRange": 2, "shots": 6,
+      "skirmishGold": 525,
+      "cost": {"Gold": 625},
+      "abilities": ["shatterstone"]
+    },
+    {
+      "id": "giant_mauler",
+      "name": "Mauler",
+      "description": "A two-handed hammer splits the ice over a mountain road. It serves just as well against a shield.",
+      "faction": "giantkin",
+      "tier": 3,
+      "attack": 14, "defense": 9, "minDamage": 12, "maxDamage": 18,
+      "hitPoints": 64, "speed": 3, "moveRange": 3,
+      "skirmishGold": 725,
+      "cost": {"Gold": 775},
+      "abilities": ["opportunity_strike"]
+    },
+    {
+      "id": "giant_guard",
+      "name": "Stone Guard",
+      "description": "These giants brace their granite shields against one another. Gains 2 defence beside a friendly stack.",
+      "faction": "giantkin",
+      "tier": 4,
+      "attack": 12, "defense": 13, "minDamage": 10, "maxDamage": 15,
+      "hitPoints": 94, "speed": 2, "moveRange": 2,
+      "skirmishGold": 775,
+      "cost": {"Gold": 950},
+      "abilities": ["opportunity_strike", "shield_wall"]
+    },
+    {
+      "id": "frost_giant",
+      "resistance": 20,
+      "name": "Frost Giant",
+      "description": "Elders once held the passes alone. Once per battle, spend a turn to push an adjacent enemy back up to 2 hexes.",
+      "faction": "giantkin",
+      "tier": 5,
+      "attack": 16, "defense": 14, "minDamage": 16, "maxDamage": 24,
+      "hitPoints": 120, "speed": 2, "moveRange": 2,
+      "skirmishGold": 1200,
+      "cost": {"Gold": 1525},
+      "abilities": ["opportunity_strike", "repel"]
+    },
+    {
+      "id": "vein_grub",
+      "name": "Vein Grub",
+      "description": "Pale grubs mass in the cracks under the road. They tie down a flank in numbers.",
+      "tier": 1,
+      "faction": "below",
+      "attack": 5,
+      "defense": 3,
+      "minDamage": 1,
+      "maxDamage": 3,
+      "hitPoints": 8,
+      "speed": 5,
+      "moveRange": 4,
+      "shots": 0,
+      "weeklyGrowth": 0,
+      "skirmishGold": 80,
+      "cost": {
+        "Gold": 50
+      },
+      "abilities": []
+    },
+    {
+      "id": "vein_spitter",
+      "name": "Spitter",
+      "description": "A brittle shell hides a throat full of bone shards. Keep it behind the grubs.",
+      "tier": 2,
+      "faction": "below",
+      "attack": 6,
+      "defense": 3,
+      "minDamage": 2,
+      "maxDamage": 4,
+      "hitPoints": 10,
+      "speed": 5,
+      "moveRange": 3,
+      "shots": 12,
+      "weeklyGrowth": 0,
+      "skirmishGold": 140,
+      "cost": {
+        "Gold": 120
+      },
+      "abilities": []
+    },
+    {
+      "id": "vein_feeder",
+      "name": "Feeder",
+      "description": "When an adjacent enemy stack falls, gain 3 attack through the end of your next turn. Feeding again refreshes the bonus.",
+      "tier": 3,
+      "faction": "below",
+      "attack": 9,
+      "defense": 7,
+      "minDamage": 3,
+      "maxDamage": 6,
+      "hitPoints": 27,
+      "speed": 6,
+      "moveRange": 4,
+      "shots": 0,
+      "weeklyGrowth": 0,
+      "skirmishGold": 230,
+      "cost": {
+        "Gold": 260
+      },
+      "abilities": [
+        "consume"
+      ]
+    },
+    {
+      "id": "vein_caller",
+      "name": "Blight Caller",
+      "description": "Each stack can use Spore Burst once and Blight once per battle. Spore Burst hits a cluster while unengaged. Blight covers a 3-hex line within 4 for 2 rounds. Enemies take 12 damage on entry or when starting a turn there.",
+      "tier": 4,
+      "faction": "below",
+      "attack": 9,
+      "defense": 2,
+      "minDamage": 4,
+      "maxDamage": 7,
+      "hitPoints": 18,
+      "speed": 7,
+      "moveRange": 4,
+      "shots": 0,
+      "weeklyGrowth": 0,
+      "skirmishGold": 215,
+      "cost": {
+        "Gold": 400
+      },
+      "abilities": [
+        "spore_burst",
+        "blight"
+      ]
+    },
+    {
+      "id": "vein_hunter",
+      "resistance": 20,
+      "name": "Vein Hunter",
+      "description": "Rush through a gap to finish off wounded prey. Its long limbs reach across six hexes in a turn.",
+      "tier": 5,
+      "faction": "below",
+      "attack": 15,
+      "defense": 9,
+      "minDamage": 9,
+      "maxDamage": 14,
+      "hitPoints": 55,
+      "speed": 8,
+      "moveRange": 6,
+      "shots": 0,
+      "weeklyGrowth": 0,
+      "skirmishGold": 525,
+      "cost": {
+        "Gold": 850
+      },
+      "abilities": []
+    },
+    {
+      "id": "reed_poler",
+      "name": "Poler",
+      "description": "In the delta the same pole can sound a channel, steer a ferry or keep a boarder at bay.",
+      "faction": "reedfolk",
+      "tier": 1,
+      "attack": 4, "defense": 4, "minDamage": 1, "maxDamage": 3,
+      "hitPoints": 9, "speed": 5, "moveRange": 4,
+      "skirmishGold": 90,
+      "cost": {"Gold": 50}
+    },
+    {
+      "id": "reed_hunter",
+      "name": "Marsh Hunter",
+      "description": "Duck hunters watch the gaps between reed beds. A clear shot matters more than a long chase.",
+      "faction": "reedfolk",
+      "tier": 2,
+      "attack": 7, "defense": 3, "minDamage": 2, "maxDamage": 4,
+      "hitPoints": 10, "speed": 6, "moveRange": 4, "shots": 12,
+      "skirmishGold": 145,
+      "cost": {"Gold": 125}
+    },
+    {
+      "id": "reed_weaver",
+      "name": "Screen Weaver",
+      "description": "Once per battle, spend a turn to raise a woven barricade within 4 hexes. It blocks movement and obstructs shots until destroyed.",
+      "faction": "reedfolk",
+      "tier": 3,
+      "attack": 8, "defense": 6, "minDamage": 3, "maxDamage": 5,
+      "hitPoints": 24, "speed": 7, "moveRange": 4,
+      "skirmishGold": 210,
+      "cost": {"Gold": 250},
+      "abilities": ["reed_screen"]
+    },
+    {
+      "id": "reed_bow",
+      "name": "Skiff Bowman",
+      "description": "Accustomed to shooting from a moving boat, these bowmen can step up to 2 hexes after firing.",
+      "faction": "reedfolk",
+      "tier": 4,
+      "attack": 10, "defense": 5, "minDamage": 4, "maxDamage": 7,
+      "hitPoints": 28, "speed": 7, "moveRange": 5, "shots": 10,
+      "skirmishGold": 300,
+      "cost": {"Gold": 450},
+      "abilities": ["parting_shot"]
+    },
+    {
+      "id": "reed_pilot",
+      "name": "Channel Pilot",
+      "description": "Pilots cut passages for the ferries. Once per battle, spend a turn to remove one obstacle within 2 hexes, opening a way for both sides.",
+      "faction": "reedfolk",
+      "tier": 5,
+      "attack": 13, "defense": 10, "minDamage": 7, "maxDamage": 12,
+      "hitPoints": 52, "speed": 6, "moveRange": 5,
+      "skirmishGold": 485,
+      "cost": {"Gold": 800},
+      "abilities": ["cut_channel"]
+    },
+    {
       "id": "ancient_treant",
       "name": "Ancient Treant",
       "description": "An oak older than the families' oldest oath. It remembers who cut its kin.",
@@ -929,12 +1228,12 @@
         "leaves": "I cannot eat old words, my lord. I go where someone pays for them.",
         "wounded": "I will mend. Keep me out of the front of things for a few days, and let me read."
       },
-      "description": "Scholar of Pha'raxh. He throws words the old kings used, and armour does not stop them. Keep something between him and the enemy.",
+      "description": "Scholar of Pha'raxh. He throws words the old kings used, and armour does not stop them. Keep something between him and the enemy. His Word of Ruin can also hit friends.",
       "attack": 7,
-      "defense": 4,
+      "defense": 2,
       "minDamage": 10,
       "maxDamage": 16,
-      "hitPoints": 45,
+      "hitPoints": 32,
       "speed": 6,
       "moveRange": 3,
       "shots": 8,
@@ -958,6 +1257,7 @@
         "Crystal": 0
       },
       "abilities": [
+        "word_of_ruin",
         "companion"
       ]
     },

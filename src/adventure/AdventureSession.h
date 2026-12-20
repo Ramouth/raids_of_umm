@@ -42,8 +42,12 @@
  */
 // Bonuses every troop stack of the hero's army fights with (commander's
 // items, town buildings such as the Drill Yard).
-struct ArmyBonus { int attack = 0, defense = 0, speed = 0; bool readiedShot = false; };
+struct ArmyBonus { int attack = 0, defense = 0, speed = 0; bool readiedShot = false; std::vector<std::string> itemPowers; };
 class CombatEngine;
+// AdventureSession::PoolCap and ::SkirmishOptions (outside the class: a default
+// member initializer in a nested struct cannot serve the class's own default arguments).
+enum class SkirmishPoolCap { None, Week, WeekT3, Off };
+struct SkirmishStartOptions { std::vector<std::string> control; SkirmishPoolCap poolCap = SkirmishPoolCap::None; };
 
 class AdventureSession {
 public:
@@ -65,10 +69,13 @@ public:
     // carried is not listed). Empty after a defeat, a retreat or a war-band.
     // xp: the experience the commander actually gained for the victory, after
     // the level cap (a war-band's too); 0 after a defeat. Not part of empty().
+    // defenderXp: versus, what the defending side's commander gained for holding
+    // (see "Versus"); 0 unless its hero stood there and won.
     struct Spoils {
         ResourcePool resources;
         std::vector<std::string> items;
         int xp = 0;
+        int defenderXp = 0;
         bool empty() const {
             return items.empty() && std::all_of(resources.amounts.begin(), resources.amounts.end(),
                                                 [](int n) { return n == 0; });
@@ -126,10 +133,26 @@ public:
     // or 2 + i: the map's factionId gives it towns and mines. No story, no
     // war-bands, no companion, no level cap below MAX_HERO_LEVEL. The sides take
     // turns (endTurn()) and fight each other; see "Versus" below.
+    // options.control: who plays each side, by index: "human" or "ai". A side it
+    // does not name ("" or too short a list) takes the map's ("skirmish" side
+    // "control"), else the default: the first side a human, the others the computer.
+    // options.poolCap: how much of a town's unhired recruit pool defends it
+    // (hostilePool()). None: all of it; Week: at most one week's growth per
+    // dwelling; WeekT3: the same, tiers 1-3 only; Off: none (the old rule).
+    // What does not defend stays on offer. A measuring knob: the game plays None.
+    using PoolCap = SkirmishPoolCap;
+    using SkirmishOptions = SkirmishStartOptions;
+    static constexpr const char* POOL_CAP_NAMES[] = {"none", "week", "week_t3", "off"};   // by PoolCap, in saves
+    static std::optional<PoolCap> poolCapNamed(const std::string& name) {
+        for (int i = 0; i < 4; ++i) if (name == POOL_CAP_NAMES[i]) return static_cast<PoolCap>(i);
+        return std::nullopt;
+    }
     std::optional<std::string> startSkirmish(const std::string& mapPath, const std::string& dataDir,
-                                             const std::string& encountersPath = "", uint32_t seed = 0);
+                                             const std::string& encountersPath = "", uint32_t seed = 0,
+                                             const SkirmishOptions& options = {});
     std::optional<std::string> startSkirmish(WorldMap map, const std::string& dataDir,
-                                             const std::string& encountersPath = "", uint32_t seed = 0);
+                                             const std::string& encountersPath = "", uint32_t seed = 0,
+                                             const SkirmishOptions& options = {});
     // What this map hands to the next: carried parts, flags, and this map's
     // stats in lastMap. The campaign position is the Campaign's to fill.
     CampaignState carryOut() const;
@@ -142,6 +165,9 @@ public:
 
     // ── Movement ─────────────────────────────────────────────────────────────
     // Route from the hero to 'to', excluding the hero's own cell. Empty = no route.
+    // It steps around encounters and guard zones; in a skirmish only those the
+    // active side knows of (knownEncounter(), knownGuardZoneAt()): a hero in the
+    // fog is no obstacle, and travel() runs into it (HoMM3).
     std::vector<HexCoord> route(const HexCoord& to) const;
     float stepCost(const HexCoord& cell) const;
     float routeCost(const std::vector<HexCoord>& path) const;
@@ -156,6 +182,12 @@ public:
     // HoMM3 zone of control: the neutral guard camp next to 'c' that attacks a
     // hero stepping there (old mines and war-bands do not). nullopt = none.
     std::optional<HexCoord> guardZoneAt(const HexCoord& c) const;
+    // The same as the active side knows them (a story map: the truth). In sight,
+    // the truth; out of sight, a camp or old mine as remembered (campSeen()) and a
+    // site of another side last seen defended (siteSeen()); never another side's
+    // hero, nor anything on ground it has not seen.
+    bool knownEncounter(const HexCoord& c) const;
+    std::optional<HexCoord> knownGuardZoneAt(const HexCoord& c) const;
     const Encounter* encounterAt(const HexCoord& c) const;
     std::optional<HexCoord> pendingEncounter() const { return m_pending; }
     // The fight about to start is not fought; the hero stays where travel stopped.
@@ -239,6 +271,8 @@ public:
     // Items the commander wears help every troop stack: +attack, +defence,
     // +speed. Unworn items sit in the backpack. A cursed item cannot be taken
     // off once worn. Slots: helm, amulet, armor, weapon, boots, trinket1, trinket2.
+    bool itemUsedToday() const { return cur().itemDay == day(); }
+    std::optional<std::string> useItem(const std::string& id);
     static const std::vector<std::string>& equipSlots();
     std::optional<std::string> equip(const std::string& itemId);
     std::optional<std::string> unequip(const std::string& slot);
@@ -393,14 +427,69 @@ public:
     bool isWounded(const Special& sc) const { return day() < sc.woundedUntil; }
     // Companions who ride into the hero's next battle: travelling, unwounded, paid;
     // at most MAX_RIDING of them (the earliest to join).
-    struct Companion { std::string id; int level = 1; };
+    // A class character also brings the branches it chose and its unpaid morale cut (percent).
+    struct Companion { std::string id; int level = 1; std::vector<std::string> branches; int moraleCut = 0; };
     std::vector<Companion> battleCompanions() const;
     // After a battle: each fallen companion is wounded for WOUND_DAYS, or lost
     // for good if the battle was lost as well.
     void companionsFell(const std::vector<std::string>& fallen, bool battleLost);
-    // stay=false recalls (refused while MAX_RIDING already ride).
+    // stay=false recalls (refused while MAX_RIDING already ride). A class character
+    // hired at a hall rides with the hero and governs nowhere.
     std::optional<std::string> station(const std::string& id, bool stay);
     int upkeepPerDay() const;
+
+    // ── The hall: class characters for hire (sc_classes.json; Specials.cpp) ──
+    // A town building with "hiresSpecials" (buildings.json) offers the classes of
+    // the town's roster (townRoster()) to whoever holds the town. The hero stands
+    // in the town to hire or revive; the character rides in a flexible slot
+    // (ArmyRule: at most MAX_RIDING, troop stacks and characters at most SLOTS
+    // together; in a skirmish the hero carries stackRoom() troop stacks). A side
+    // has one character of each class at most; two sides may each have their own.
+    // Every price is a resource pool. Hire: the class's "cost". Wage, a day:
+    // wageOf(); paid at the turn of the day after the income (a skirmish; on a
+    // story map at endDay() with the companions), in hire order, each in full or
+    // not at all. Unpaid days in a row (sc_classes.json "hall", ScHallRules,
+    // defaults by the user 2026-11-16): 1 → attack and defence -10% in battle,
+    // 2 → -25%, 3 → it leaves for its hall and may be hired again at the full
+    // price, with its level and choices. A paid day clears the count. A character
+    // that falls in battle (or rides with a hero who is beaten) goes back to its
+    // hall: it can be revived after reviveDays (3) for reviveFee() (by level),
+    // keeping its level and choices. (Characters carry no gear on the map yet;
+    // when they do, falling or leaving loses it.)
+    struct HallOffer {
+        enum class State { Available, Riding, Waiting, Ready };
+        std::string  id, name, title, style;
+        State        state = State::Available;
+        int          level = 1;        // a character already hired before keeps its level
+        ResourcePool price;            // Available: the hire price; Waiting, Ready: the revive fee
+        ResourcePool wage;             // the day's wage at its level
+        int          daysLeft = 0;     // Waiting: days until it may be revived
+        int          unpaidDays = 0;   // Riding
+        std::string  blocker;          // why the active side cannot take it now ("" = it can)
+    };
+    static const char* hallStateName(HallOffer::State state);
+    bool hasHall(const HexCoord& town) const;       // a hall stands there and the active side holds it
+    std::vector<HallOffer> hallOffer(const HexCoord& town) const;   // empty = no such hall
+    std::optional<std::string> hireSpecial(const HexCoord& town, const std::string& classId);
+    std::optional<std::string> reviveSpecial(const HexCoord& town, const std::string& classId);
+    const std::vector<Special>& atHall() const { return cur().hall; }   // the active side's, fallen or left
+    const Side::HallLedger& hallLedger(int side) const { return m_sides.at(side).hallLedger; }
+    bool isClassCharacter(const std::string& id) const;
+    ResourcePool wageOf(const Special& sc) const;   // a class character's day's wage (a companion's: upkeepOf() in gold)
+    ResourcePool wagesPerDay() const;               // every riding character of the active side, by wageOf()
+    ResourcePool reviveFee(const std::string& classId, int level) const;
+    int moraleCut(const Special& sc) const;         // percent off attack and defence for unpaid days (0 = paid)
+    // A class character's open choice: the two options of the first choice node at
+    // or below its level that it has not answered (empty = none). Until it chooses,
+    // it fights at the level below that node (fieldLevel(); 0 = cannot fight).
+    std::vector<std::string> openChoice(const Special& sc) const;
+    int fieldLevel(const Special& sc) const;
+    std::optional<std::string> chooseBranch(const std::string& specialId, const std::string& branchId);
+    // A class character's strength on the scale of power() (one figure, its level's growth).
+    double specialPower(const std::string& classId, int level) const;
+    // Troop stacks the active side's hero may carry: Hero::STORY_STACKS on a story
+    // map; in a skirmish ArmyRule::stackRoom(characters riding).
+    int stackRoom() const;
 
     // ── Combat tips (data/combat_tips.json, see combat/CombatTips.h) ────────
     // Tips already shown, once per campaign: saved, and carried map to map.
@@ -437,6 +526,7 @@ public:
         bool attackerWon = false;
         std::vector<Stack> attacker, defender;
         std::vector<std::string> fallen;   // attacker companions who fell
+        std::vector<std::string> defenderFallen;   // the defender's (autoResolve() only: autoBattle() gives it none)
     };
     // Resolves a battle with no player involvement (AI vs guards) using the real
     // engine; `companions` fight on the attacking side (at most MAX_RIDING, and
@@ -451,6 +541,7 @@ public:
                           const std::string& layout = "field");
     // Runs the Shariw turn now (endDay calls this; exposed for tests).
     void runRivals();
+    uint32_t seed() const { return m_seed; }   // the session's dice (start())
 
     // ── Save / load (SessionSave.cpp) ────────────────────────────────────────
     // Only sessions started from files can be saved (the save names them).
@@ -515,9 +606,82 @@ public:
     // losses come through setArmy() as ever. Won: the garrison is gone, a hero
     // there is beaten, the attacker moves in and takes the site. Lost (or broken
     // off): the defenders keep what was left and the attacker's hero is beaten.
-    // An ungarrisoned site of another side is taken by walking in; a hero with no
-    // troops is beaten by walking onto it, and cannot attack.
+    // A town's unhired troops defend it: the recruits waiting in a town or map
+    // dwelling another side holds (its recruit pool, each unit at the count on
+    // offer) fight beside the hero and garrison there, or alone; a site with
+    // recruits is never walked into. Their survivors go back on offer; if the
+    // defender falls they have died with it and the captor finds the pool empty
+    // until the next weekly growth. Neutral sites keep no such guard.
+    // A site of another side with no garrison and no recruits is taken by
+    // walking in; a hero with no troops is beaten by walking onto it, and cannot attack.
     //
+    // Both armies of a pending battle (pendingBattle()). The attacker is the
+    // active side: its army, its battleCompanions() and its armyBonus(). A
+    // defending side gets the same: where its hero stands in the fight, its
+    // companions and its whole army bonus (buildings, skills, items); a garrison
+    // alone has no commander, so only what its side's buildings give. Neutral
+    // guards and war-bands (side -1) have neither.
+    // Recruits alone fight as a garrison does: their side's buildings, no
+    // commander. A battle fields ArmyRule::stackRoom(companions) troop stacks a
+    // side. A hero, a garrison and the recruits together may hold more kinds of
+    // soldier than that: the hero's and garrison's stacks first, then the
+    // recruits'; within each the strongest (power(), then id) fight, the rest
+    // are heldBack. If the defender wins they stand untouched; if it loses they
+    // are lost with the garrison, the recruits and the hero. encounterAt() and
+    // encounterXp() count only the stacks that fight.
+    struct BattleSide {
+        int                    side = -1;      // -1 = neutral guards or a war-band
+        bool                   hero = false;   // its hero is in the fight
+        std::vector<Stack>     army;           // the stacks that fight
+        std::vector<Stack>     heldBack;       // a defending side's stacks beyond the battle's room
+        std::vector<Companion> companions;
+        ArmyBonus              bonus;
+    };
+    struct PendingBattle {
+        HexCoord    cell;
+        std::string layout = "field";
+        BattleSide  attacker, defender;
+    };
+    std::optional<PendingBattle> pendingBattle() const;   // nullopt = no battle pending
+    // The whole result of the pending battle in one call, whoever played it:
+    // the attacker's survivors (as setArmy()), companions fallen on either side
+    // (as companionsFell(): the loser's are lost), then resolveEncounter() with
+    // the defenders left. A defending side whose hero stood there and won gains
+    // the experience an attacker would have for beating that army (the attacker's
+    // strength as the battle was joined; lastSpoils().defenderXp).
+    struct BattleOutcome {
+        bool attackerWon = false;
+        std::vector<Stack> attacker, defender;                     // survivors of the stacks that fought
+        std::vector<std::string> attackerFallen, defenderFallen;   // companions who fell
+    };
+    MineFind resolveBattle(const BattleOutcome& outcome);
+    // Fights the pending battle here with autoBattle()'s engine and dice, both
+    // sides with their companions and bonus, and settles it with resolveBattle().
+    // nullopt = nothing pending, or its story choice is still open.
+    std::optional<BattleOutcome> autoResolve();
+    // A rehearsal: the same engine fights the two armies with dice drawn from the
+    // session seed and `trial`, and nothing changes (no losses, and the count of
+    // auto-battles, so the war's own dice, stands). How SideAI judges a fight:
+    // power() misjudges many small soldiers against a few large beasts.
+    AutoResult trialBattle(const BattleSide& attacker, const BattleSide& defender, uint32_t trial,
+                           const std::string& layout = "field") const;
+    // Who plays a side (set at startSkirmish(), saved). The session never moves
+    // a side itself: SideAI (SideAI.h) plays the computer's turn through the
+    // same calls a human makes, and a battle it raises against a human's side
+    // stays pending until the human has played the defence (resolveBattle()).
+    bool sideIsAI(int i) const { return m_sides.at(i).ai; }
+    // Whose eyes a client should show the map through: the active side if a
+    // human plays it; else the human defending the pending battle; else the last
+    // human to have moved before the active side; the active side if no human plays.
+    int  viewSide() const;
+    // Calls fn() with `side` as the active side, then puts the turn back: a look
+    // through another side's eyes (its fog, treasury, army). Read-only use.
+    template <typename Fn> auto viewedBy(int side, Fn&& fn) const {
+        struct Restore { int& slot; int was; ~Restore() { slot = was; } } restore{m_active, m_active};
+        m_active = side;
+        return fn();
+    }
+
     // A beaten hero is off the map with no troops. At the start of its side's
     // next turn it stands in the first town (map order) the side holds; a side
     // with a beaten hero and no town is defeated and skipped from then on. The
@@ -540,6 +704,30 @@ public:
     std::vector<Stack> startingArmy(const std::string& roster) const;
 
     // ── Fog of war ───────────────────────────────────────────────────────────
+    // A neutral guard camp or old mine as the active side last saw it: its guards
+    // (the encounter file's JSON). Null = never seen, or seen to be gone. What a
+    // player remembers of the fog; the truth is encounterAt().
+    const std::string* campSeen(const HexCoord& c) const {
+        auto it = cur().campsSeen.find(c);
+        return it == cur().campsSeen.end() ? nullptr : &it->second;
+    }
+    // Another side's hero as the active side last saw it (null = never): Side::Sighting.
+    const Side::Sighting* heroSeen(int side) const {
+        auto it = cur().heroesSeen.find(side);
+        return it == cur().heroesSeen.end() ? nullptr : &it->second;
+    }
+    // A site (town, mine, dwelling) another side held as the active side last saw it: its
+    // defenders (defenceAt()) then. Null = never seen so, or seen since to be no
+    // other side's. Kept while out of sight, renewed while in it.
+    const Side::SiteSighting* siteSeen(const HexCoord& c) const {
+        auto it = cur().sitesSeen.find(c);
+        return it == cur().sitesSeen.end() ? nullptr : &it->second;
+    }
+    // Versus: who the active side would fight at 'c', with their companions and
+    // bonus, as a battle there would field them (pendingBattle()'s defender; army
+    // empty = nobody). The truth, as encounterAt() is: a fair caller asks only of a cell in sight.
+    BattleSide defenceAt(const HexCoord& c) const { return defendersAt(c); }
+    PoolCap poolCap() const { return m_poolCap; }   // the skirmish's SkirmishOptions::poolCap
     bool isVisible (const HexCoord& c) const { return cur().visible.count(c)  > 0; }
     bool isExplored(const HexCoord& c) const { return cur().explored.count(c) > 0; }
     const std::unordered_set<HexCoord>& visible()  const { return cur().visible; }
@@ -556,13 +744,23 @@ private:
     void settleRosters();                                   // several sides: a side's town keeps its roster from now on
     std::optional<std::string> startMap(WorldMap map, const std::string& dataDir, const std::string& encountersPath,
                                         uint32_t seed, const std::string& triggersPath, const CampaignState* carry,
-                                        bool versus = false);
+                                        bool versus = false, const SkirmishOptions& options = {});
     // Versus (the active side's view): another side's hero standing at 'c' (-1 = none),
     // and the garrison of a site another side holds there (null = none; a war-band castle's too).
     int  enemyHeroAt(const HexCoord& c) const;
     const std::vector<Stack>* hostileGarrison(const HexCoord& c) const;
+    // Versus: the recruits on offer in a town or dwelling another side holds that
+    // defend it (m_poolCap), by id (empty = none, or no skirmish).
+    std::vector<Stack> hostilePool(const HexCoord& c) const;
+    // Versus: a site another side holds with a garrison or recruits to defend it.
+    bool sideHeld(const HexCoord& c) const { return m_versus && (hostileGarrison(c) || !hostilePool(c).empty()); }
+    BattleSide defendersAt(const HexCoord& c) const;       // who the active side would fight at 'c' (army empty = nobody)
+    ArmyBonus  sideBonus(bool commander) const;            // the active side's buildings; with its commander, skills and items too
+    AutoResult autoFight(const BattleSide& attacker, const BattleSide& defender, uint32_t dice,
+                         const std::function<void(const CombatEngine&)>& watch, const std::string& layout) const;
+    uint32_t nextBattleDice() { return (m_seed ^ 0xA511E9B3u) + 0x9E3779B9u * ++m_autoBattles; }
     void resolveSideBattle(const HexCoord& cell, bool victory, const std::optional<std::vector<Stack>>& enemySurvivors);
-    void beatHero(int side);
+    void beatHero(int side, int witness);       // witness: the side that beat it, told so (Side::Sighting::beaten); -1 = none
     void settleDefeats();                        // a beaten hero and no town: defeated
     void passTurn(TurnEnd& out);                 // to the next living side; turns the day after the last
     std::string turnDay();                       // versus: the day's reckoning for every living side
@@ -595,6 +793,10 @@ private:
     Special* addSpecial(const std::string& id);
     void askWhoStaysBehind(const std::string& newcomer);
     void payUpkeep();
+    const SCClassDef* classOf(const std::string& id) const;
+    // A class character leaves the company for its hall: fallen (wait, then revive) or left unpaid.
+    void sendToHall(Side& side, std::vector<Special>::iterator it, bool fell);
+    std::string hallBlocker(const HexCoord& town, const SCClassDef& cls, bool revive) const;
     float movesBonus() const;
     int   sightBonus() const;
     void recomputeVisibility();
@@ -606,13 +808,15 @@ private:
     bool                             m_started = false;   // see started()
     TurnManager                      m_turns;
     std::vector<Side>                m_sides = std::vector<Side>(1);   // never empty
-    int                              m_active = 0;       // index into m_sides
+    mutable int                      m_active = 0;       // index into m_sides (mutable: viewedBy() looks through another side and puts it back)
     bool                             m_versus = false;   // a skirmish: see startSkirmish()
+    PoolCap                          m_poolCap = PoolCap::None;   // SkirmishOptions::poolCap
     ObjectControlMap                 m_control;
     TownStateMap                     m_towns;
     std::unordered_map<HexCoord, Encounter> m_encounters;  // uncleared only
     std::unordered_map<HexCoord, MineFind>  m_mineFinds;   // old mine contents
     std::optional<HexCoord>          m_pending;
+    double                           m_pendingPower = 0;   // the attacker's power() as the pending battle was joined (saved in a skirmish)
     std::optional<HexCoord>          m_passage;
     bool                             m_won = false;
     Scenario                         m_scenario;

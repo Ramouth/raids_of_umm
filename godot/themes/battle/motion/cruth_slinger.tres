@@ -1,0 +1,19 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/cruth_slinger.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(34, 40, 257, 261), Rect2i(352, 39, 243, 261), Rect2i(672, 39, 221, 261), Rect2i(986, 39, 218, 261), Rect2i(32, 353, 243, 258), Rect2i(366, 355, 221, 259), Rect2i(681, 355, 204, 259), Rect2i(991, 353, 211, 263), Rect2i(38, 677, 269, 248), Rect2i(353, 630, 261, 294), Rect2i(648, 671, 259, 255), Rect2i(975, 671, 225, 255), Rect2i(31, 969, 259, 265), Rect2i(353, 989, 239, 245), Rect2i(670, 1011, 233, 223), Rect2i(972, 978, 245, 256)])
+pose_offsets = {10: Vector2(15, 0)}
+reference_height = 260.0
+seconds_per_hex = 0.23
+walk_cycle_seconds = 0.58
+windup = 0.26
+recovery = 0.21
+hit_seconds = 0.3
+slash = false
+projectile = "stone"
+release = Vector2(31, -36)

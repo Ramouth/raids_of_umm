@@ -1,0 +1,20 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/vein_caller.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+faction = "below"
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(58, 35, 221, 235), Rect2i(386, 32, 203, 237), Rect2i(693, 29, 208, 241), Rect2i(992, 28, 220, 243), Rect2i(62, 341, 210, 239), Rect2i(385, 339, 199, 242), Rect2i(682, 338, 216, 247), Rect2i(981, 338, 231, 243), Rect2i(61, 661, 212, 225), Rect2i(353, 644, 200, 241), Rect2i(636, 685, 310, 200), Rect2i(990, 665, 223, 220), Rect2i(64, 960, 189, 243), Rect2i(350, 957, 201, 246), Rect2i(661, 970, 244, 230), Rect2i(997, 985, 217, 218)])
+pose_offsets = {10: Vector2(41, 0)}
+reference_height = 242.0
+seconds_per_hex = 0.250
+walk_cycle_seconds = 0.640
+windup = 0.24
+recovery = 0.20
+hit_seconds = 0.32
+slash = false
+projectile = "orb"
+release = Vector2(26, -34)

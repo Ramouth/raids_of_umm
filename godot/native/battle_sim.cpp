@@ -35,6 +35,7 @@
 // Default runs: 200 (each way with --swap or worth).
 #include "combat_session.h"
 #include "combat/BattleLab.h"
+#include "combat/Skirmish.h"
 #include "combat/CombatAI.h"
 #include <cmath>
 #include <cstdlib>
@@ -51,6 +52,7 @@ int usage() {
     std::cerr << "usage: battle_sim <data_dir> '<army>' '<guards>' [runs] [--swap] [--seed N] [--layout id]\n"
                  "                  [--abilities file] [--classes file]\n"
                  "                  [--layouts file]\n"
+                 "       battle_sim <data_dir> arena [runs per side, default 20] [--seed N]\n"
                  "       battle_sim <data_dir> mirror '<army>' [runs] [...]\n"
                  "       battle_sim <data_dir> abilities '<army>' '<guards>' [runs] [...]\n"
                  "       battle_sim <data_dir> worth '<base army>' '<class entry>' [runs] [--repeats N] [...]\n";
@@ -100,6 +102,54 @@ int holdRun(const ResourceManager& resources, const ArmySpec& a, const ArmySpec&
     return 0;
 }
 
+// Read exactly the same presets as the playable arena. Fail before measuring
+// if a price change or a moved unit has made a preset unfair.
+int arena(const ResourceManager& resources, const std::string& dir, int runs, std::optional<uint32_t> seed) {
+    const auto data = Json::parse(std::ifstream(dir + "/arena.json"));
+    const int budget = data.at("budget");
+    const uint32_t first = seed.value_or(data.at("seed").get<uint32_t>());
+    if (runs <= 0 || budget <= 0) throw std::runtime_error("Arena needs a positive budget and run count");
+    std::map<std::pair<std::string, std::string>, ArmySpec> teams;
+    const auto& factions = resources.battleFactions();
+    for (const auto& f : factions) {
+        for (const auto& [shape, entries] : data.at("armies").at(f.id).items()) {
+            auto army = CombatSession::army_spec(entries);
+            const auto check = Skirmish::check(army, resources, budget);
+            if (!check.ok || check.left != 0)
+                throw std::runtime_error(f.id + " " + shape + " costs " + std::to_string(check.cost) + ". " + check.detail);
+            for (const auto& p : army.pieces) {
+                const auto& owner = p.special() ? resources.scClass(p.id)->faction : resources.unit(p.id)->faction;
+                if (!f.includes(owner)) throw std::runtime_error(p.id + " does not belong to " + f.id);
+            }
+            teams[{f.id, shape}] = std::move(army);
+        }
+    }
+    std::cout << "layout,shape,army_a,army_b,seed,budget,side_a,runs,wins,losses,unfinished,rounds_total\n";
+    for (const std::string id : data.at("layouts")) {
+        const auto* layout = resources.combatLayouts().find(id);
+        if (!layout || symmetryProblem(*layout)) throw std::runtime_error("Missing or uneven arena field " + id);
+        for (const auto& shape : {"balanced", "focused", "combo"}) {
+            for (size_t i = 0; i < factions.size(); ++i) for (size_t j = i + 1; j < factions.size(); ++j) {
+                const auto& a = factions[i].id;
+                const auto& b = factions[j].id;
+                std::string error;
+                const auto match = BattleLab::playBothSides(resources, teams.at({a, shape}), teams.at({b, shape}),
+                                                            *layout, runs, first, &error);
+                if (!error.empty()) throw std::runtime_error(error);
+                auto row = [&](const char* side, const MatchTally& t) {
+                    std::cout << id << ',' << shape << ',' << a << ',' << b << ',' << first << ',' << budget << ','
+                              << side << ',' << t.runs << ',' << t.wins << ',' << t.losses << ',' << t.unfinished
+                              << ',' << t.rounds << '\n';
+                };
+                row("player", match.asPlayer);
+                row("enemy", match.asEnemy);
+                std::cout.flush();
+            }
+        }
+    }
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -107,19 +157,25 @@ int main(int argc, char** argv) {
     std::string layoutId = "field", abilitiesFile, classesFile, layoutsFile;
     uint32_t seed = 1;
     int repeats = 5;
-    bool swap = false;
+    bool swap = false, explicitSeed = false;
     try {
         for (int i = 1; i < argc; ++i) {
             const std::string a = argv[i];
             auto value = [&] { if (i + 1 >= argc) throw std::runtime_error(a + " needs a value"); return std::string(argv[++i]); };
             if (a == "--swap") swap = true;
-            else if (a == "--seed") seed = static_cast<uint32_t>(std::stoul(value()));
+            else if (a == "--seed") { seed = static_cast<uint32_t>(std::stoul(value())); explicitSeed = true; }
             else if (a == "--layout") layoutId = value();
             else if (a == "--abilities") abilitiesFile = value();
             else if (a == "--classes") classesFile = value();
             else if (a == "--layouts") layoutsFile = value();
             else if (a == "--repeats") repeats = std::max(1, std::stoi(value()));
             else args.push_back(a);
+        }
+        if (args.size() >= 2 && args[1] == "arena") {
+            ResourceManager resources;
+            if (auto e = resources.load(args[0])) throw std::runtime_error(*e);
+            return arena(resources, args[0], args.size() > 2 ? std::stoi(args[2]) : 20,
+                         explicitSeed ? std::optional<uint32_t>(seed) : std::nullopt);
         }
         if (args.size() < 3) return usage();
         const bool worthMode = args[1] == "worth";
@@ -170,7 +226,7 @@ int main(int argc, char** argv) {
             const double sd = found.size() > 1 ? std::sqrt(var / (found.size() - 1)) : 0;
             std::cout << "worth " << std::lround(mean) << " gold  (spread over " << found.size() << " searches: " << std::lround(lo)
                       << ".." << std::lround(hi) << ", sd " << std::lround(sd) << ");  hire price in data: "
-                      << cls->unit.cost[Resource::Gold] << " gold\n";
+                      << Skirmish::characterCost(*cls, 1) << " gold\n";
             return 0;
         }
 

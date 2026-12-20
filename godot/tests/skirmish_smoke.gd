@@ -147,12 +147,18 @@ var ability_data: Dictionary = {}
 ## What ability `id` does at `level`, from the data: hexes pulled / pushed, the
 ## status it leaves on its one target (mods and rounds), obstacles placed, whether it clears one.
 func _expected(id: String, level: int) -> Dictionary:
-    var out := {"pull": 0, "push": 0, "status": {}, "rounds": 0, "place": 0, "clear": false}
+    var out := {"pull": 0, "push": 0, "slide": 0, "status": {}, "rounds": 0, "place": 0, "clear": false,
+        "conditions": [], "mark": false, "step_in": false, "attack": str(ability_data.get(id, {}).get("attack", ""))}
     for effect in ability_data.get(id, {}).get("effects", []):
         if int(effect.get("min_level", 1)) > level: continue
         match str(effect.type):
             "pull": out.pull += int(effect.distance)
             "push": out.push += int(effect.distance)
+            "slide": out.slide += int(effect.distance)
+            "step_in": out.step_in = true
+            "mark": out.mark = true
+            "condition":
+                if not effect.has("radius") and not str(effect.condition) in out.conditions: out.conditions.append(str(effect.condition))
             "place_obstacle": out.place += int(effect.get("length", 1))
             "clear_obstacle": out.clear = true
             "status":
@@ -198,6 +204,7 @@ func _check_path_text(slot: int) -> void:
             if line.strip_edges().begins_with("•"): check(_said_twice(line.replace(" → ", "\n")).is_empty(), "%s: a path says nothing twice: '%s' in '%s'" % [str(definition.name), _said_twice(line.replace(" → ", "\n")), line])
         check(screen.detail.get_content_height() <= screen.detail.size.y, "%s's details fit their panel without scrolling (%d of %d px)" % [str(definition.name), screen.detail.get_content_height(), int(screen.detail.size.y)])
         for node in definition.tree:
+            if int(node.level) > 2: continue
             for option in node.get("choice", []):
                 paths += 1
                 check(shown.count(str(option.description)) == 1, "%s's path %s is described once in the details" % [str(definition.name), str(option.name)])
@@ -287,13 +294,126 @@ func _run() -> void:
     if staged is Dictionary:
         for ability in staged.get("abilities", []): ability_data[str(ability.id)] = ability
     screen.suggest_seed = 40
+    await _full_crews()
+    await _arena()
     await _versus_ai()
     await _hotseat()
+    await _initiative_openers()
     await _effects()
+    await _scatter()
+    await _scatter(true)
+    await _caller_powers()
+    await _venom()
     check(_character_blows > 0, "The battles put blows on special characters through the log (%d)" % _character_blows)
     print("Skirmish smoke: %d blows on special characters were read in the logs." % _character_blows)
     print("Skirmish smoke: ", "PASS" if failures == 0 else "%d failures" % failures)
     quit(failures)
+
+func _full_crews() -> void:
+    screen.animation_speed = 0.02
+    var setups := [["below", "giantkin", "open_flanks", 10], ["below", "giantkin", "field", 10], ["symmachy", "cruths", "narrow_ford", 1],
+        ["reedfolk", "below", "broken_ground", 3]]
+    for setup in setups:
+        var form: Node = screen.page.get_node("Form")
+        check(not form.has_node("Budget") and form.get_node("Seed").item_count == 11, "Alpha skips purchasing and offers all seeds")
+        check(form.get_node("Layout").item_count == 4, "Open Flanks and the three evaluation boards are available")
+        if setup == setups[0]:
+            check(form.get_node("Seed").selected == 0, "New full crews default to fresh initiative rolls")
+            check(_pick(form.get_node("Seed"), 10), "A fixed seed still reproduces an opening")
+        else:
+            for i in 4:
+                check(_pick(form.get_node(["Faction1", "Faction2", "Layout", "Seed"][i]), setup[i]), "Alpha offers %s" % setup[i])
+        screen.page.get_node("Begin").pressed.emit()
+        await process_frame
+        check(screen.phase == "battle", "Full crews go straight to deployment")
+        if screen.phase != "battle": return
+        check(screen.factions == setup.slice(0, 2) and screen.layout == setup[2] and screen.battle_seed == setup[3], "Alpha preserves the matchup, board and seed")
+        var original: Array = screen.armies.duplicate(true)
+        for action in (["Rematch", "Swap", "NewSetup"] if setup == setups[0] else ["NewSetup"]):
+            var battle: Control = screen.battle
+            await _settled(battle)
+            check(int(battle.state.skirmish.budget) == 0 and screen.armies == original, "Alpha keeps the same unpriced armies")
+            for side in ["player", "enemy"]:
+                var units: Array = battle.state.units.filter(func(u): return u.side == side)
+                var heroes: Array = units.filter(func(u): return not str(u.sc_class).is_empty())
+                check(units.size() == 7 and heroes.size() == 2, "Five stacks and two characters deploy on each side")
+                if screen.layout == "open_flanks":
+                    check(battle.board.grid_width() == 15 and battle.board.grid_height() == 7, "Open Flanks gives the armies more space")
+                    check(battle._hex_distance(heroes[0].cell, heroes[1].cell) == 4, "Each character starts on a separate flank")
+                    for hero in heroes:
+                        check(units.any(func(u): return u.sc_class == "" and battle._hex_distance(u.cell, hero.cell) == 1), "Each flank has an adjacent troop")
+                var army: Array = screen.armies[screen.army_on(side)]
+                for hero in heroes:
+                    check(army.any(func(piece): return piece.get("class") == hero.sc_class and piece.level == 4 and piece.branches.size() == 2), "Each deployed character has its level 4 build")
+            if setup == setups[0] and action == "Rematch":
+                await _arena_actions(battle)
+            await _concede(battle)
+            battle.return_button.pressed.emit()
+            await process_frame
+            await process_frame
+            screen.page.get_node(action).pressed.emit()
+            await process_frame
+    screen.page.get_node("Mode").pressed.emit()
+    await process_frame
+    check(screen.page.has_node("Form/Budget") and screen.battle_seed == -1, "Custom armies keep their own setup")
+
+func _arena_actions(battle: Control) -> void:
+    battle.give_orders()
+    await _human(battle)
+    for turn in 20:
+        if battle.units[battle.state.active].sc_class == "below_hunter": break
+        battle.issue("defend")
+        await _human(battle)
+    var blight: Dictionary = battle._active_ability("blight")
+    check(not blight.is_empty(), "Brood Hunter reached its first turn")
+    if blight.is_empty(): return
+    await process_frame
+    var cards: Array = battle.ability_buttons()
+    check(cards.size() == 4 and battle._ability_box.position.y > battle.status.position.y, "Four powers appear in the bottom bar")
+    for card in cards:
+        var font: Font = card.get_theme_font("font")
+        check(font.get_string_size(card.text, HORIZONTAL_ALIGNMENT_LEFT, -1, card.get_theme_font_size("font_size")).x < card.size.x, "Action name fits the button")
+    var button: Button = battle._ability_box.get_node("Ability_blight")
+    button.mouse_entered.emit()
+    check("Blight" in battle.inspection.get_parsed_text(), "Hover explains the power")
+    button.mouse_exited.emit()
+    button.pressed.emit()
+    battle._cell_hovered(Vector2i(3, 0), true)
+    var cells: Array = battle.board.footprint
+    check(cells.size() == 3 and [3, 0] in cells, "Blight previews its full line")
+    battle._basic.pressed.emit()
+    check(not battle.board.ability_mode and battle.board.footprint.is_empty(), "Basic mode cancels without spending the power")
+    battle.press_ability("blight")
+    battle._aim_click([3, 0])
+    await _settled(battle)
+    check(battle.state.zones.any(func(zone): return zone.cells == cells), "The placed zone matches its preview")
+    var hunter: Dictionary = battle.units.values().filter(func(u): return u.sc_class == "below_hunter")[0]
+    check(hunter.ability_list.any(func(a): return a.id == "blight" and a.spent), "Blight is spent after the Hunter casts it")
+    check(battle.units[battle.state.active].sc_class != "below_hunter", "Casting Blight ends the Hunter's turn")
+
+func _arena() -> void:
+    var saved_budget: int = screen.budget
+    var saved_factions: Array = screen.factions.duplicate()
+    screen.animation_speed = 0.02
+    for i in 8:
+        screen.page.get_node("Arena").pressed.emit()
+        await process_frame
+        check(screen.phase == "arena", "Arena trials open from setup")
+        screen.page.get_node("Trial%d" % i).pressed.emit()
+        await process_frame
+        check(screen.phase == "battle", "Arena trial %d starts" % i)
+        if screen.phase != "battle": return
+        var battle: Control = screen.battle
+        await _settled(battle)
+        var costs: Dictionary = battle.state.skirmish.cost
+        check(int(costs.first) == screen.budget and int(costs.second) == screen.budget, "Arena armies spend the same gold")
+        await _concede(battle)
+        battle.return_button.pressed.emit()
+        await process_frame
+        await process_frame
+        screen.page.get_node("NewSetup").pressed.emit()
+        await process_frame
+        check(screen.budget == saved_budget and screen.factions == saved_factions and screen.battle_seed == -1, "Arena leaves custom setup intact")
 
 func _versus_ai() -> void:
     screen.battle_seed = 7
@@ -301,8 +421,10 @@ func _versus_ai() -> void:
     var form: Node = screen.page.get_node("Form")
     var offered: Array = []
     for item in form.get_node("Faction1").item_count: offered.append(form.get_node("Faction1").get_item_metadata(item))
-    check(offered == ["cruths", "symmachy"], "Only the Cruths and the Symmachy are offered (got %s)" % str(offered))
+    check(offered == ["cruths", "symmachy", "giantkin", "below", "reedfolk"], "All five battle rosters are offered (got %s)" % str(offered))
     for item in form.get_node("Faction1").item_count:
+        var roster: Dictionary = screen._faction(str(offered[item]))
+        check(roster.classes.size() == 2 and roster.classes.all(func(c): return int(c.max_level) == 18), "Each faction offers two characters with training through level 18")
         var called := str(screen._faction(str(offered[item])).name)
         check(form.get_node("Faction1").get_item_text(item) == called and form.get_node("Faction2").get_item_text(item) == called and called != str(offered[item]), "A faction is offered by the data's name: '%s'" % form.get_node("Faction1").get_item_text(item))
     var fields: Array = []
@@ -323,8 +445,8 @@ func _versus_ai() -> void:
     check(_pick(form.get_node("Opponent"), "ai"), "The AI can be chosen as the opponent")
     # The purse: the smallest the catalogue offers that pays for the two characters with a small
     # body of troops, and for the three-character army the engine must refuse on the rule alone.
-    var defender := {"class": "cruth_defender", "level": 2, "branches": [_branch_for("cruth_defender", "far_shield")]}
-    var changer_one := {"class": "cruth_changer", "level": 1, "branches": []}
+    var defender := {"class": "cruth_defender", "level": 2, "branches": [_branch_for("cruth_defender", "drag_out")]}
+    var changer_one := {"class": "cruth_booster", "level": 1, "branches": []}
     var purse := _budget_for([
         [{"id": "woad_runner", "count": 8}, {"id": "cruth_slinger", "count": 4}, defender, changer_one],
         [{"id": "woad_runner", "count": 1}, defender, changer_one, {"class": "cruth_booster", "level": 1, "branches": []}]])
@@ -339,9 +461,37 @@ func _versus_ai() -> void:
     var empty := _engine_check([])
     check(screen.ready_button.disabled and not empty.ok, "An empty army cannot be readied")
     check(not str(empty.error).is_empty() and screen.error_label.text == str(empty.error), "The builder shows the engine's reason for an empty army: '%s'" % screen.error_label.text)
+    # Build a veteran in the same slot controls used by the player. Mix moves and stats.
+    await _fill(3, {"class": "cruth_booster"}, 10)
+    var veteran: Dictionary = screen._class(screen._faction("cruths"), "cruth_booster")
+    var picked := 0
+    for node in veteran.tree:
+        if node.choice.is_empty() or int(node.level) > 10: continue
+        if not str(node.requires).is_empty() and node.requires not in screen.armies[0][2].branches: continue
+        var option: Dictionary = node.choice[1 if int(node.level) in [7, 10] else 0]
+        var pick: Button = _row(3).find_child("Option_" + str(option.id), true, false)
+        check(pick != null, "A level-ten character can take %s" % str(option.name))
+        if pick == null: continue
+        pick.pressed.emit()
+        await process_frame
+        picked += 1
+    check(picked == 6 and screen.armies[0][2].branches.size() == picked, "The builder retains the path and five later training choices")
+    _row(3).get_node("Line/Level").value = 18
+    await process_frame
+    for level in range(11, 19):
+        var open_buttons: Array = _row(3).find_children("Option_*", "Button", true, false)
+        check(open_buttons.size() == (picked + 1) * 2, "Only the next pair opens at level %d" % level)
+        var training: Button = open_buttons.back()
+        training.pressed.emit()
+        await process_frame
+        picked += 1
+    check(screen.armies[0][2].branches.size() == 14, "Level 18 retains the full build")
+    _row(3).get_node("Line/Level").value = 10
+    await process_frame
+    check(screen.armies[0][2].branches.size() == 6, "Lowering the level removes late training")
     # Two class characters and troops, through the rows; the troops are sized from the gold the engine says is left.
     await _fill(3, {"class": "cruth_defender"}, 2)
-    await _fill(4, {"class": "cruth_changer"}, 1)
+    await _fill(4, {"class": "cruth_booster"}, 1)
     var runners: int = await _afford(1, "woad_runner", 0.6)
     var slingers: int = await _afford(2, "cruth_slinger", 1.0)
     print("Skirmish smoke: Player 1 buys %d woad runners and %d slingers beside the two characters, for %d of %d gold." % [runners, slingers, int(screen.last_check.get("cost", 0)), purse])
@@ -368,7 +518,7 @@ func _versus_ai() -> void:
     check(_row(4).find_children("Option_*", "Button", true, false).is_empty(), "A level-1 character has no path to choose yet")
     await _check_path_text(5)
     # A level that needs a path, not yet chosen: the refusal is the engine's `error` (names), never its `detail` (ids).
-    await _fill(4, {"class": "cruth_changer"}, 2)
+    await _fill(4, {"class": "cruth_booster"}, 2)
     var pathless := _engine_check(screen.army_json(screen.armies[0]))
     check(not pathless.ok and screen.error_label.text == str(pathless.error), "A character whose level needs a path is refused in the engine's words: '%s'" % screen.error_label.text)
     check(str(pathless.error) != str(pathless.detail) and str(pathless.detail) not in screen.error_label.text, "The builder shows the refusal in the player's names, not the ids of '%s'" % str(pathless.detail))
@@ -459,22 +609,19 @@ func _versus_ai() -> void:
     check("deployment zone" in battle.legend.get_parsed_text() and "gold border" in battle.legend.get_parsed_text().to_lower() and battle.legend.visible, "The key says how the deployment zone is marked: '%s'" % battle.legend.get_parsed_text().get_slice("\n", 0))
     check("gold border" in battle.status.get_parsed_text() and "gold border" in battle.inspection.get_parsed_text(), "The deployment help names the zone the same way")
     check(battle.history.any(func(line: String): return "Before the battle" in line), "The log opens with the deployment help")
-    # Special characters: a token in their side's colour, lettered from the class name, on the board and in the turn bar.
-    var lettered := {}
+    # Special characters: a token in their side's colour, painted from the class name, on the board and in the turn bar.
+    var painted := {}
     for unit in state.units:
         var figure: Node2D = battle.board.actors[unit.key]
         var count_colour: Color = figure.get_node("Count").get_theme_color("font_color")
         check(count_colour.is_equal_approx(Color("b9e0cc") if unit.player else Color("ffb6a0")), "%s's count is in its side's colour" % unit.name)
         if str(unit.sc_class).is_empty(): continue
-        var token: Node = figure.get_node_or_null("Token")
-        check(token != null and figure.get_node_or_null("Sprite") == null, "%s stands on the board as a token" % unit.name)
-        if token == null: continue
-        check(token.get_meta("letters") == str(unit.name).substr(0, 2) and token.get_node("Letters").text == str(unit.name).substr(0, 2), "%s's token carries the first letters of its name: '%s'" % [unit.name, token.get_node("Letters").text])
-        check(token.get_meta("side") == unit.side and token.get_node_or_null("Style") != null, "%s's token is its side's and carries its style mark" % unit.name)
-        var turn: Node = battle.initiative.get_node_or_null("Turn_" + unit.key)
-        check(turn != null and turn.get_node_or_null("Token") != null and turn.get_node("Token").get_meta("letters") == token.get_meta("letters"), "%s has the same token in the turn-order bar" % unit.name)
-        lettered[unit.side] = true
-    check(lettered.size() == 2, "Both sides field special characters to tell apart")
+        var sprite := figure.get_node_or_null("Sprite") as Sprite2D
+        check(sprite != null and sprite.texture is AtlasTexture, "%s has a painted figure" % unit.name)
+        if not sprite: continue
+        check(sprite.texture == Board.unit_texture(unit.sc_class) and sprite.flip_h != unit.player, "%s wears its class art and faces the other side" % unit.name)
+        painted[unit.side] = true
+    check(painted.size() == 2, "Both sides field special characters to tell apart")
     # Deployment: pick a stack up and stand it on a free hex of the zone, with real clicks.
     var mover: Dictionary = state.units.filter(func(unit): return unit.player)[0]
     var spot: Array = state.deploy_zone.filter(func(cell): return battle._unit_at(cell).is_empty() and battle._obstacle_at(cell).is_empty())[0]
@@ -486,9 +633,12 @@ func _versus_ai() -> void:
     await _human(battle)
     check(not battle._deploying(), "Finish placement starts the battle")
     check("Before the battle" not in battle.log_view.get_parsed_text() and "The battle begins" in battle.log_view.get_parsed_text(), "Once the battle starts the deployment help leaves the log")
-    var ties: Dictionary = battle.state.ties
-    check(battle.side_names[ties.this_round].trim_prefix("The ") + " acts first this round" in battle.order_caption.text and battle.side_names[ties.next_round].trim_prefix("The ") + " next round" in battle.order_caption.text,
-        "The turn-order caption says who holds ties this round and next: '%s'" % battle.order_caption.text)
+    check(battle.order_caption.visible and "NEXT" in battle.order_caption.text and "YOUR TURN" in battle.turn_label.text, "Arena names the acting side and previews upcoming stacks")
+    check(battle.board.position.y < 160, "The board uses the former initiative space")
+    battle._log_toggle.pressed.emit()
+    check(battle.log_view.visible and not battle.inspection.visible, "Battle log opens in the side panel")
+    battle._log_toggle.pressed.emit()
+    check(not battle.log_view.visible and battle.inspection.visible, "Unit details return after closing the log")
     # Auras: reach is drawn from the ability list, and the inspector lists passive / aura abilities.
     var warder: Dictionary = battle.state.units.filter(func(unit): return unit.sc_class == "cruth_defender")[0]
     var ward: Dictionary = warder.ability_list.filter(func(ability): return ability.kind == "aura")[0]
@@ -569,6 +719,10 @@ func _versus_ai() -> void:
                 check(not battle.busy and battle.board.ability_mode and "cannot be used there" in battle.history[-1], "A click off the lit hexes uses nothing and says so")
             var aim: Array = ability.targets[0]
             _click(battle.board, battle.board.cell_point(aim))
+            if not battle.busy and not battle._ability_step.is_empty():
+                # An attack with several standing hexes, or a slide: a second lit hex finishes it.
+                check(battle.board.ability_anchor == aim and not battle.board.ability_targets.is_empty(), "The target chosen, the second hexes of %s are lit" % str(ability.name))
+                _click(battle.board, battle.board.cell_point(battle.board.ability_targets[0]))
             check(battle.busy, "A click on a lit hex uses the ability")
             await _settled(battle)
             if str(ability.targeting) == "empty_hex":
@@ -738,7 +892,7 @@ func _hotseat() -> void:
     check(screen.phase == "build" and screen.building == 1, "Player 2 builds after the hand-over")
     check(screen.army_json(screen.armies[1]).is_empty() and "PLAYER 2" in screen.page.get_node("Heading").text, "Player 2 starts from empty slots under their own heading")
     await _check_path_text(5)
-    await _fill(3, {"class": "symmachy_displacer"}, 1)
+    await _fill(3, {"class": "symmachy_booster"}, 1)
     var spearmen: int = await _afford(1, "levy_spearman", 0.6)
     var archers: int = await _afford(2, "desert_archer", 1.0)
     var second_army := _engine_check(screen.army_json(screen.armies[1]))
@@ -840,11 +994,41 @@ func _hotseat() -> void:
     await process_frame
     check(game.skirmish_screen() == null and is_instance_valid(game._menu_layer), "Main menu on the result screen returns to the main menu")
 
-## What abilities do on the combat screen, each through its button and a click:
-## a status on a friend, an enemy dragged out of its line and weakened, an enemy
-## thrown back, a friend called back by its own side without ending the caller's
-## turn, obstacles raised and one removed, an enemy weakened as a free action.
-## Two-human battles, so every stack waits for its order.
+## What abilities do on the combat screen, each through its button and its clicks
+## (the control redesign, docs/special_characters.md): an enemy hooked closer by a
+## shot, an enemy dragged out and dazed, an enemy driven back by a strike that
+## steps into its place, a friend moved to a hex of the caster's choosing without
+## ending the caster's turn; then trees raised on open ground, an enemy slowed and
+## one weakened by shots, an enemy pinned (immobilized). Two-human battles, so every
+## stack waits for its order. Ids are the paths of data/sc_classes.json.
+func _initiative_openers() -> void:
+    var seen := {}
+    for value in range(1, 11):
+        var battle: Control = load("res://scripts/combat.gd").new()
+        root.add_child(battle)
+        battle.animation_speed = 0.05
+        battle.side_names = {"player": "Player 1", "enemy": "The AI"}
+        var army := [{"id": "woad_runner", "count": 12}]
+        var options := {"layout": "field", "seed": value, "control": {"player": "human", "enemy": "ai"}}
+        check(battle.begin_skirmish(army, army, options, "Initiative"), "Mirror match starts")
+        await _settled(battle)
+        var side: String = battle.state.active_side
+        var preview := "FIRST   AI" if side == "enemy" else "FIRST   You"
+        check(battle.order_caption.text.begins_with(preview), "Deployment previews the actual opener")
+        battle.give_orders()
+        await _settled(battle)
+        check(battle.state.active_side == side, "Deployment preserves the rolled opener")
+        var label := "THE AI'S TURN" if side == "enemy" else "YOUR TURN"
+        check(label in battle.turn_label.text, "Acting side visible after deployment")
+        if side == "enemy":
+            await _human(battle)
+            check("YOUR TURN" in battle.turn_label.text and battle.state.initiative[0].acted, "AI acts before handing over")
+        seen[side] = true
+        battle.queue_free()
+        await process_frame
+        if seen.size() == 2: break
+    check(seen.size() == 2, "Both humans and AI can win initiative")
+
 func _effects() -> void:
     game.queue_free()   # the main menu would take the clicks
     await process_frame
@@ -854,14 +1038,13 @@ func _effects() -> void:
     battle.animation_speed = 0.02
     battle.side_names = {"player": "Player 1", "enemy": "Player 2"}
     var runners := {"id": "woad_runner", "count": 12}
-    var shielder := {"class": "cruth_defender", "level": 2, "branches": [_branch_for("cruth_defender", "far_shield")]}
-    var puller := {"class": "cruth_displacer", "level": 2, "branches": [_branch_for("cruth_displacer", "fling")]}
-    var changer := {"class": "cruth_changer", "level": 2, "branches": [_branch_for("cruth_changer", "break_path")]}
-    var sapper := {"class": "symmachy_changer", "level": 2, "branches": [_branch_for("symmachy_changer", "undermine")]}
+    var hooker := {"class": "cruth_displacer", "level": 2, "branches": ["drag_out"]}
+    var grower := {"class": "cruth_changer", "level": 2, "branches": ["grove"]}
+    var pinner := {"class": "symmachy_changer", "level": 2, "branches": ["stakes"]}
     var spears := {"id": "levy_spearman", "count": 30}
     var second := [spears, {"id": "desert_archer", "count": 4},
-        {"class": "symmachy_displacer", "level": 2, "branches": [_branch_for("symmachy_displacer", "close_ranks")]}]
-    check(battle.begin_skirmish([runners, shielder, puller], second, {"layout": "field", "seed": 3, "control": {"player": "human", "enemy": "human"}}, "Effects"), "A skirmish starts straight on the combat screen")
+        {"class": "symmachy_displacer", "level": 2, "branches": ["close_ranks"]}]
+    check(battle.begin_skirmish([runners, hooker], second, {"layout": "field", "seed": 3, "control": {"player": "human", "enemy": "human"}}, "Effects"), "A skirmish starts straight on the combat screen")
     await _settled(battle)
     for side in 2:
         battle.close_handover()
@@ -869,34 +1052,31 @@ func _effects() -> void:
         await _settled(battle)
     check(not battle._deploying() and battle.state.result == "ongoing", "Both sides finish placement")
     var done := {}
-    await _use_abilities(battle, ["far_shield", "drag_out", "fling", "close_ranks"], done, 80)
-    check(done.has("far_shield"), "A status on a friend was laid through its button")
-    check(done.has("drag_out"), "An enemy was pulled through an ability button")
-    check(done.has("fling"), "An enemy was pushed through an ability button")
-    check(done.has("close_ranks"), "A pull of the caster's own stack was used through its button")
-    check(done.get("drag_out", {}).get("moved", false) and done.get("drag_out", {}).get("status", false), "The pull of an enemy both moved it and left its status on it (%s)" % str(done.get("drag_out", {})))
-    check(done.get("close_ranks", {}).get("moved", false) and done.get("close_ranks", {}).get("status", false) and done.get("close_ranks", {}).get("free", false), "The pull of a friend moved it, left its status on it and did not end the caller's turn (%s)" % str(done.get("close_ranks", {})))
+    await _use_abilities(battle, ["hook", "drag_out", "othismos", "close_ranks"], done, 80)
+    check(done.get("hook", {}).get("moved", false), "A shot hooked an enemy closer through its button (%s)" % str(done.get("hook", {})))
+    check(done.get("drag_out", {}).get("moved", false) and done.get("drag_out", {}).get("condition", false), "An enemy was dragged out and dazed through its button (%s)" % str(done.get("drag_out", {})))
+    check(done.get("othismos", {}).get("moved", false), "A strike drove an enemy back through its button (%s)" % str(done.get("othismos", {})))
+    check(done.get("close_ranks", {}).get("moved", false) and done.get("close_ranks", {}).get("status", false) and done.get("close_ranks", {}).get("free", false), "A friend was moved to a chosen hex, kept its status, and the caster still acted (%s)" % str(done.get("close_ranks", {})))
     battle.queue_free()
     await process_frame
-    # Obstacles raised and removed by ability, and an enemy weakened as a free action.
+    # Obstacles raised by ability, and conditions from shots and stakes.
     battle = load("res://scripts/combat.gd").new()
     root.add_child(battle)
     await process_frame
     battle.animation_speed = 0.02
     battle.side_names = {"player": "Player 1", "enemy": "Player 2"}
-    check(battle.begin_skirmish([runners, changer], [spears, sapper], {"layout": "field", "seed": 5, "control": {"player": "human", "enemy": "human"}}, "Obstacles"), "A second skirmish starts for the obstacle abilities")
+    check(battle.begin_skirmish([runners, grower], [spears, pinner], {"layout": "field", "seed": 5, "control": {"player": "human", "enemy": "human"}}, "Obstacles"), "A second skirmish starts for the obstacle and condition abilities")
     await _settled(battle)
     for side in 2:
         battle.close_handover()
         battle.begin_button.pressed.emit()
         await _settled(battle)
     done = {}
-    await _use_abilities(battle, ["call_thicket", "break_path", "undermine"], done, 60)
-    check(done.has("call_thicket"), "An obstacle was raised through an ability button")
-    check(done.get("call_thicket", {}).get("exact", false), "…on open ground, so every obstacle the data promises was counted (%s)" % str(done.get("call_thicket", {})))
-    check(done.has("break_path"), "An obstacle was removed through an ability button")
-    check(done.has("undermine"), "An enemy was weakened through an ability button")
-    check(done.get("undermine", {}).get("status", false) and done.get("undermine", {}).get("free", false), "…as a free action: the status is on, and the stack still took an order afterwards (%s)" % str(done.get("undermine", {})))
+    await _use_abilities(battle, ["call_grove", "thorn_lash", "sling_stone", "pinning_stakes"], done, 60)
+    check(done.has("call_grove"), "Obstacles were raised through an ability button")
+    check(done.get("call_grove", {}).get("exact", false), "…on open ground, so every obstacle the data promises was counted (%s)" % str(done.get("call_grove", {})))
+    for id in ["thorn_lash", "sling_stone", "pinning_stakes"]:
+        check(done.get(id, {}).get("condition", false), "%s left its condition on the enemy, with its badge (%s)" % [id, str(done.get(id, {}))])
     battle.queue_free()
     await process_frame
     # Binding Thread (a campaign companion's) is one more button on the same path.
@@ -987,18 +1167,30 @@ func _use_abilities(battle: Control, wanted: Array, done: Dictionary, turns: int
             var obstacles_before: int = battle.state.obstacles.size()
             var round_before := int(battle.state.round)
             var log_from: int = battle.history.size()
-            var record := {"moved": false, "status": false, "placed": 0, "cleared": false, "free": false, "exact": false}
+            var record := {"moved": false, "status": false, "condition": false, "placed": 0, "cleared": false, "free": false, "exact": false}
             button.pressed.emit()
             check(battle.board.ability_mode and aim in battle.board.ability_targets, "%s waits for its target, its hexes lit" % str(ability.name))
-            # Its whole description if that fits the two lines, else what to click and where the description is: never a cut sentence.
+            # The action strip names the target and cancellation key. Details live beside the board.
             var aiming_line: String = battle.status.get_parsed_text()
-            check(str(ability.name).to_upper() in aiming_line and "click a lit hex" in aiming_line and (str(ability.description) in aiming_line or "point at its button" in aiming_line),
-                "Aiming %s (%d letters of description), the status line says what to click and gives the description whole or where to read it: '%s'" % [str(ability.name), str(ability.description).length(), aiming_line])
+            check(str(ability.name).to_upper() in aiming_line and "Esc cancels" in aiming_line and
+                ("Choose" in aiming_line or "click to place" in aiming_line),
+                "Aiming %s explains the first click and cancellation: '%s'" % [ability.name, aiming_line])
             check(str(ability.description) in button.tooltip_text, "…and the button's tooltip has the whole description")
             _check_lines(battle, "while aiming %s" % str(ability.name))
             battle._cell_hovered(Vector2i(aim[0], aim[1]), true)
             _check_lines(battle, "pointing at a target of %s" % str(ability.name))
             _click(battle.board, battle.board.cell_point(aim))
+            if not battle.busy and not battle._ability_step.is_empty():
+                # A second click: where an attack strikes from (when there is a choice), or where a slide puts its stack.
+                var second: Array = battle.board.ability_targets
+                check(battle.board.ability_anchor == aim and not second.is_empty(), "%s: the target is ringed and its second hexes lit" % str(ability.name))
+                var instruction := "Choose the landing hex" if battle._ability_step == "to" else "Choose where to strike from"
+                check(instruction in battle.status.get_parsed_text() and "Esc goes back" in battle.status.get_parsed_text(), "…and the status line says what the second click is for: '%s'" % battle.status.get_parsed_text())
+                var pick: Array = second[0]
+                if battle._ability_step == "to":   # a slide: the farthest hex it may go, so the move is plain to see
+                    for cell in second:
+                        if battle._hex_distance(cell, aim) > battle._hex_distance(pick, aim): pick = cell
+                _click(battle.board, battle.board.cell_point(pick))
             check(battle.busy, "A click on a lit hex uses %s" % str(ability.name))
             await _settled(battle)
             acted = true
@@ -1007,8 +1199,20 @@ func _use_abilities(battle: Control, wanted: Array, done: Dictionary, turns: int
             if not target.is_empty(): target = battle.units[target.key]
             caster = battle.units[caster.key]
             # Pulled or pushed: the stack stands elsewhere, on the caster's line, no farther than the data says.
-            var shove := int(expected.pull) + int(expected.push)
-            if shove > 0:
+            var shove := int(expected.pull) + int(expected.push) + int(expected.slide)
+            var plain_shove: bool = int(expected.slide) == 0 and expected.attack != "strike" and not expected.step_in   # the caster stood still: distances tell how far
+            if shove > 0 and not plain_shove:
+                check(not target.is_empty() and target.cell != from, "%s moved the stack it was aimed at" % str(ability.name))
+                if not target.is_empty() and target.cell != from:
+                    record.moved = true
+                    if int(expected.slide) > 0:
+                        check(battle._hex_distance(target.cell, from) <= int(expected.slide), "%s put its stack no farther than the %d hexes the data gives" % [str(ability.name), int(expected.slide)])
+                    check(battle.board.actors[target.key].position == battle.board.cell_point(target.cell), "…and its figure slid to its new hex")
+                    var words: Array = ["own side"] if target.side == caster.side else (["is thrown"] if int(expected.slide) > 0 else (["dragged closer"] if int(expected.pull) > 0 else ["thrown back"]))
+                    check(said.any(func(line: String): return str(target.name) in line and words.all(func(word): return word in line)), "The log says how %s moved: %s" % [str(target.name), str(said)])
+                    if expected.step_in and said.any(func(line: String): return "steps into the hex" in line):
+                        check(caster.cell == from, "%s stepped into the hex its target left" % str(caster.name))
+            elif shove > 0:
                 check(not target.is_empty() and target.cell != from, "%s moved the stack it was aimed at" % str(ability.name))
                 if not target.is_empty() and target.cell != from:
                     record.moved = true
@@ -1027,7 +1231,7 @@ func _use_abilities(battle: Control, wanted: Array, done: Dictionary, turns: int
                 check(target.cell == from, "%s does not move its target" % str(ability.name))
             # A status on the one stack aimed at: the data's numbers, turns left, a chip, the inspector, the log.
             if not expected.status.is_empty():
-                var laid: Array = target.get("statuses", []).filter(func(status): return str(status.id) == id)
+                var laid: Array = target.get("statuses", []).filter(func(status): return str(status.id) == id and str(status.get("condition", "")).is_empty())
                 check(laid.size() == 1 and id not in had, "%s leaves its status on its target (%s)" % [str(ability.name), str(target.get("statuses", []))])
                 if laid.size() == 1:
                     record.status = true
@@ -1042,7 +1246,18 @@ func _use_abilities(battle: Control, wanted: Array, done: Dictionary, turns: int
                     check(said.any(func(line: String): return str(target.name) in line and "is under " + str(status.name) in line), "The log says who is under the status: %s" % str(said))
                     _check_chips(battle, "After " + str(ability.name))
             elif not target.is_empty():
-                check(target.get("statuses", []).all(func(status): return str(status.id) != id), "%s leaves no status the data does not give" % str(ability.name))
+                check(target.get("statuses", []).all(func(status): return str(status.id) != id or not str(status.get("condition", "")).is_empty()), "%s leaves no status the data does not give" % str(ability.name))
+            # Conditions: on the stack (the engine), a word badge on its figure (the board), and the log says what each does.
+            if not expected.conditions.is_empty() and not target.is_empty() and int(target.count) > 0:
+                var held: Array = target.get("conditions", [])
+                record.condition = expected.conditions.all(func(name): return name in held)
+                check(record.condition, "%s leaves %s on its target (it has %s)" % [str(ability.name), str(expected.conditions), str(held)])
+                for name in expected.conditions:
+                    check(str(Board.CONDITIONS[name].tag) in battle.board.condition_tags(target.key), "%s's %s badge is on the stack's figure" % [str(ability.name), name])
+                    check(said.any(func(line: String): return str(target.name) in line and name.to_upper() in line and str(Board.CONDITIONS[name].rule) in line), "The log says it is %s and what that does: %s" % [name, str(said)])
+            if ability.get("encounter", false):
+                var spent: Array = caster.ability_list.filter(func(item): return str(item.id) == id and item.get("spent", false))
+                check(spent.size() == 1, "%s is spent for the battle once used" % str(ability.name))
             # Obstacles raised: as many as the data gives when the ground was open, each said in the log.
             if int(expected.place) > 0:
                 record.placed = battle.state.obstacles.size() - obstacles_before
@@ -1109,3 +1324,118 @@ func _column_open(battle: Control, cell: Array, reach: int) -> bool:
         if not battle._obstacle_at(spot).is_empty(): return false
         if battle.state.units.any(func(unit): return int(unit.count) > 0 and int(unit.cell[0]) == int(spot[0]) and int(unit.cell[1]) == int(spot[1])): return false
     return true
+
+func _scatter(lich := false) -> void:
+    var power := "black_sun" if lich else "shatterstone"
+    var army := [{"id":"pharaoh_lich","count":1}] if lich else [{"id":"giant_slinger","count":2}]
+    var battle: Control = load("res://scripts/combat.gd").new()
+    root.add_child(battle)
+    await process_frame
+    battle.animation_speed = 0.02
+    var options := {"layout": "field", "seed": 1, "control": {"player": "human", "enemy": "human"}}
+    check(battle.begin_skirmish(army, [{"id":"giant_guard","count":1}], options, "Stonefall"), "The caster enters the field for " + power)
+    await _settled(battle)
+    for side in 2:
+        battle.close_handover()
+        battle.begin_button.pressed.emit()
+        await _settled(battle)
+    battle.close_handover()
+    if not battle.units[battle.state.active].player:
+        battle.defend.pressed.emit()
+        await _settled(battle)
+        battle.close_handover()
+    var ability: Dictionary = battle._active_ability(power)
+    check(ability.get("usable", false), power + " can be used")
+    if ability.get("usable", false):
+        var aim := [5, 0]
+        for button in battle.ability_buttons():
+            if button.get_meta("ability") == power: button.pressed.emit()
+        battle._cell_hovered(Vector2i(aim[0], aim[1]), true)
+        var pattern: Dictionary = battle.board.scatter_preview
+        if lich:
+            check(pattern.get("faces") == 1 and pattern.cells.size() == 7, "Black Sun has one seven-hex landing")
+            check("ALL" in battle.status.get_parsed_text(), "Black Sun warns both sides before casting")
+        else:
+            check(pattern.get("target", []) == aim and pattern.get("damage") == 14 and pattern.get("splash") == 8, "Hover shows damage for both slingers")
+            check(pattern.get("cells", []).any(func(risk): return risk.cell == aim and risk.direct == 6 and risk.splash == 6), "The aim is hit directly on six faces and splashed on six")
+            check("50%" in battle.status.get_parsed_text(), "The throw warns about scatter")
+        await process_frame
+        _click(battle.board, battle.board.cell_point(aim))
+        await _settled(battle)
+        if lich:
+            check(battle.board.zones_at(aim).size() == 1, "The death cloud remains on the board")
+            check("all stacks" in battle._zones_at_text(aim), "The cloud warns of friendly damage")
+            for side in ["player", "enemy"]:
+                check("25 damage" in battle._zones_text(aim, {"side":side}), "The cloud warns " + side)
+        else:
+            check(battle.history.any(func(line: String): return "Shatterstone" in line and ("scatter" in line or "direct hit" in line)), "The log explains the landing")
+        check(battle.board.scatter_preview.is_empty(), "The forecast clears after the throw")
+    battle.queue_free()
+    await process_frame
+
+## Spend both powers on successive turns, then try the same targets again.
+func _caller_powers() -> void:
+    var battle: Control = load("res://scripts/combat.gd").new()
+    root.add_child(battle)
+    await process_frame
+    battle.animation_speed = 0.02
+    var options := {"layout": "field", "seed": 1, "control": {"player": "human", "enemy": "human"}}
+    check(battle.begin_skirmish([{"id":"vein_caller","count":3}], [{"id":"giant_guard","count":10}], options, "Caller"), "Caller enters battle")
+    await _settled(battle)
+    for side in 2:
+        battle.close_handover()
+        battle.begin_button.pressed.emit()
+        await _settled(battle)
+    var casts := {}
+    for power in ["spore_burst", "blight", ""]:
+        battle.close_handover()
+        if not battle.units[battle.state.active].player:
+            battle.defend.pressed.emit()
+            await _settled(battle)
+            battle.close_handover()
+        check(battle.units[battle.state.active].id == "vein_caller", "Same caller acts again")
+        for id in casts:
+            var used: Dictionary = battle._active_ability(id)
+            check(used.get("spent", false) and not used.usable and used.targets.is_empty(), id + " stays spent")
+            check(not battle.press_ability(id), id + " cannot be selected again")
+            check(not battle.use_ability(id, casts[id]), id + " cannot be recast via a direct order")
+        if power.is_empty(): break
+        var ability: Dictionary = battle._active_ability(power)
+        check(ability.get("usable", false), power + " has its own use")
+        if not ability.get("usable", false): break
+        var target: Array = ability.targets[0]
+        casts[power] = Vector2i(target[0], target[1])
+        check(battle.press_ability(power) and battle.use_ability(power, casts[power]), power + " casts once")
+        await _settled(battle)
+    battle.queue_free()
+    await process_frame
+
+func _venom() -> void:
+    var battle: Control = load("res://scripts/combat.gd").new()
+    root.add_child(battle)
+    await process_frame
+    battle.animation_speed = 0.02
+    var options := {"layout": "field", "seed": 1, "control": {"player": "human", "enemy": "human"}}
+    check(battle.begin_skirmish([{"id":"scorpion_rider","count":3}], [{"id":"giant_guard","count":1}], options, "Venom"), "The rider enters the field")
+    await _settled(battle)
+    for side in 2:
+        battle.close_handover()
+        battle.begin_button.pressed.emit()
+        await _settled(battle)
+    battle.close_handover()
+    var rider: String = battle.state.active
+    var aim: Array = battle.units[rider].cell
+    battle.press_ability("venom_gas")
+    battle._cell_hovered(Vector2i(aim[0], aim[1]), true)
+    check("Allies at risk" in battle.status.get_parsed_text(), "Venom warns before exposing the caster")
+    _click(battle.board, battle.board.cell_point(aim))
+    await _settled(battle)
+    for turn in 3:
+        battle.close_handover()
+        battle.defend.pressed.emit()
+        await _settled(battle)
+    check(battle.board.zones_at(aim).is_empty(), "The gas has dispersed")
+    check("POISON" in battle.board.condition_tags(rider), "The poison remains visible")
+    check(battle.history.any(func(line: String): return "Poison hits" in line), "The log attributes lingering damage to poison")
+    battle.queue_free()
+    await process_frame

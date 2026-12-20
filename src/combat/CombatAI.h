@@ -77,6 +77,73 @@ class CombatEngine;
  *                   its way instead of hacking at it.
  *   aura            no action: every hex the carrier may end on is worth what
  *                   the aura would give the friends (or cost the foes) around it.
+ *
+ * Combos: one stack sets up, the others follow. Still one turn ahead, but each
+ * setup counts what the friends who act next can make of it (kFollowUp,
+ * kReachDenied, kFollowUpTurns):
+ *   standing in auras  every hex any stack may end on is also worth the defence
+ *                   and speed the auras there give it while it stands there:
+ *                   its friends' (radius 1 pulls it into the line beside the
+ *                   carrier) less the enemy's, in the same currency as the
+ *                   carrier's own aura scoring. Attack and damage auras count
+ *                   through the strikes made from inside them: the attack
+ *                   preview, and the next turn's attack a move sets up. A
+ *                   friend pushed or pulled into (or out of) an aura counts it
+ *                   too.
+ *   landing         a push or pull of an enemy is also worth the strikes our
+ *                   stacks that act before it newly make on it where it lands
+ *                   (less those it is carried away from), kFollowUp each. A
+ *                   character that fights hand to hand loses nothing to a foe
+ *                   pulled next to it that could have walked there anyway.
+ *   defence lost    a status that lowers a foe's defence is worth the extra
+ *                   damage every friend that can reach it deals it before the
+ *                   status runs out (where a pull of the same use lands it),
+ *                   later turns discounted like plans. Targets already carrying
+ *                   one score higher through the damage formula itself.
+ *   walking lost    a status that shortens a foe's walk is worth the strike on
+ *                   our stacks (shooters and characters weigh most) it can no
+ *                   longer walk to, kReachDenied, over the status's turns.
+ *   walking gained  a status that lengthens the walk of a friend still to act
+ *                   this round is worth the strikes it newly makes this turn
+ *                   (a free one, used first, enables a charge), kFollowUp.
+ *
+ * Control (docs/special_characters.md, Ability.h), the same currency:
+ *   conditions      weakened is half the foe's threat over its turns; slowed,
+ *                   dazed and immobilized are the strikes on our stacks it can no
+ *                   longer walk to (walking lost, kReachDenied). Nothing for one it
+ *                   already carries, or a second immobilize.
+ *   mark            the -2 attack on everyone but the marker (its threat × 2 attack
+ *                   points), plus the marker's answer (kFollowUp × its strike from
+ *                   next to the foe, or its shot) when it strikes someone else. A
+ *                   marked actor's attack on another counts the answer it draws.
+ *   zones           ours: every foe standing in one with on_start takes it; a foe
+ *                   whose way to our nearest stack crosses one it could walk onto
+ *                   may walk in (kZoneInWay: walks route round zones). The enemy's:
+ *                   standValue charges what the walk there sets off (the route the
+ *                   engine takes, round them if it can) and what the hex sets off at
+ *                   the next turn; their conditions cost a share of our threat.
+ *   forced movement a push, pull or slide of a foe through our zones adds what they
+ *                   set off on it (the 4e combo); of a friend through theirs, the loss.
+ *                   A slide is scored for every destination.
+ *   attack + riders the blow scores as the attack candidate it is (same standing
+ *                   hex), plus its riders; riders on a target the blow likely
+ *                   destroys count nothing.
+ *   free steps      each friend in reach: kFollowUp × the best a step does for it by
+ *                   the Move rule. stepFriends plays them the same way.
+ *   swap, step_in   the caster's own move: the Move value of where it lands.
+ *   troop traits    ride_down, charge: through the attack preview (the damage
+ *                   formula); ride_down also makes a condition or mark worth the
+ *                   +25% our riders that act before the foe gain on it (kFollowUp).
+ *                   shield_wall: its +2 defence is in aurasAt, so standValue draws it
+ *                   into the line. parting_shot: a shot is worth the best step of
+ *                   two hexes after it, and stepFriends takes that step.
+ *   encounter       once per battle, so a use must beat a reserve: kEncounterHold ×
+ *                   a typical enemy stack's threat in round one, fading to nothing by
+ *                   round kHoldRounds. Danger to the caster reduces this reserve.
+ *                   A payoff twice the reserve is compared at full value.
+ *   lingering zones forced movement gains or loses the next start trigger.
+ *                   Immobilizing an enemy can also deny escape before a second.
+ *
  * An ability is a candidate only when its value is above zero, so having one
  * is never worse than not having it. One that does not end the turn is used
  * first (once), then the turn is chosen as usual.
@@ -102,6 +169,9 @@ public:
         double   score  = 0.0;
         std::string ability;    // ability id (Ability)
         bool     free   = false; // Ability that does not end the turn: its score is its own worth only
+        HexCoord from;          // Ability: where the caster stands to use it (an attack ability's standing hex)
+        HexCoord dest;          // Ability: where a slide puts its stack (hasDest)
+        bool     hasDest = false;
     };
 
     // All candidates for the current actor with their scores (unsorted).
@@ -114,4 +184,14 @@ public:
     // can be attacked or walked to around the obstacles (stacks are ignored:
     // they move). See "Breaking through" above.
     static std::optional<HexCoord> breachTarget(const CombatEngine& engine);
+
+    // An ability's free steps (CombatEngine::pendingSteps): each friend takes its
+    // best step by the Move rule, or none; then the rest are given up.
+    static void stepFriends(CombatEngine& engine);
+    // Use an Ability candidate (from its standing hex, with its slide's
+    // destination), then any free steps it offers. False = refused.
+    static bool useCandidate(CombatEngine& engine, const Candidate& c);
+
+private:
+    static void playTurn(CombatEngine& engine);
 };

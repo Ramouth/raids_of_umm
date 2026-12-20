@@ -1,0 +1,17 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/vein_grub.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+faction = "below"
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(34, 82, 256, 167), Rect2i(353, 82, 255, 166), Rect2i(667, 72, 254, 176), Rect2i(975, 81, 266, 168), Rect2i(29, 396, 270, 168), Rect2i(343, 393, 270, 171), Rect2i(659, 391, 268, 173), Rect2i(973, 396, 270, 162), Rect2i(32, 725, 260, 154), Rect2i(357, 695, 233, 179), Rect2i(648, 734, 284, 145), Rect2i(973, 727, 259, 152), Rect2i(38, 1015, 223, 171), Rect2i(346, 995, 198, 193), Rect2i(663, 1024, 250, 166), Rect2i(975, 1033, 252, 158)])
+reference_height = 267.0
+seconds_per_hex = 0.240
+walk_cycle_seconds = 0.580
+windup = 0.20
+recovery = 0.18
+hit_seconds = 0.28
+slash = false

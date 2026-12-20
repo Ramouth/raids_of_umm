@@ -4,6 +4,8 @@
 // unlocked abilities) or govern an owned town (+100 gold per level per day,
 // no XP). Upkeep rises with level; unpaid SCs sulk, then leave. Who they are
 // (name, title, wage, what they say) comes from units.json; at most two ride.
+// Class characters (sc_classes.json) are hired at a town's hall for a price and
+// a daily wage instead, and go back to the hall when unpaid or fallen ("The hall").
 #include "AdventureSession.h"
 #include <algorithm>
 #include <fstream>
@@ -30,6 +32,7 @@ std::string AdventureSession::companionLine(const std::string& id, const std::st
 }
 
 int AdventureSession::upkeepOf(const Special& sc) const {
+    if (classOf(sc.id)) return wageOf(sc)[Resource::Gold];
     const UnitType* u = m_resources ? m_resources->unit(sc.id) : nullptr;
     const int base = u ? u->upkeep : 100;
     return upkeepFor(sc.level) * base / 100;
@@ -88,6 +91,10 @@ AdventureSession::Special* AdventureSession::addSpecial(const std::string& id) {
         cur().specials.back().stationed.reset();
         cur().specials.back().waiting = false;
         cur().departedSpecials.erase(returning);
+        return &cur().specials.back();
+    }
+    if (const SCClassDef* cls = classOf(id)) {   // a class character (the hall hires them; a save restores them)
+        cur().specials.push_back({cls->id, cls->name, cls->unit.title, 1, 0, std::nullopt, 0});
         return &cur().specials.back();
     }
     // A companion is a unit of faction "companion" (name, title, upkeep, lines).
@@ -179,10 +186,14 @@ void AdventureSession::leaveSpecial(const std::string& id) {
 
 std::vector<AdventureSession::Companion> AdventureSession::battleCompanions() const {
     std::vector<Companion> out;
-    for (const auto& sc : cur().specials)
-        if (!sc.stationed && !isWounded(sc) && sc.unpaidDays < SULK_DAYS && m_resources->unit(sc.id)
-            && (int)out.size() < MAX_RIDING)
+    for (const auto& sc : cur().specials) {
+        if (sc.stationed || isWounded(sc) || (int)out.size() >= MAX_RIDING) continue;
+        if (classOf(sc.id)) {                // unpaid, it still fights: with its morale cut
+            if (const int level = fieldLevel(sc); level >= 1) out.push_back({sc.id, level, sc.branches, moraleCut(sc)});
+        } else if (sc.unpaidDays < SULK_DAYS && m_resources->unit(sc.id)) {
             out.push_back({sc.id, sc.level});
+        }
+    }
     return out;
 }
 
@@ -190,6 +201,10 @@ void AdventureSession::companionsFell(const std::vector<std::string>& fallen, bo
     for (const auto& id : fallen) {
         auto sc = std::find_if(cur().specials.begin(), cur().specials.end(), [&](const Special& s) { return s.id == id; });
         if (sc == cur().specials.end()) continue;
+        if (classOf(id)) {                   // won or lost: carried back to the hall
+            sendToHall(cur(), sc, true);
+            continue;
+        }
         if (battleLost && !m_scenario.essential(id)) {
             report("Commander", sc->name + " fell, and no one was left to carry " + sc->name
                    + " from the field. " + sc->name + " is gone.");
@@ -232,8 +247,8 @@ int AdventureSession::sightBonus() const {
 
 int AdventureSession::encounterXp(const HexCoord& c) const {
     if (const Rival* r = rivalAt(c)) return std::max(40, static_cast<int>(power(r->army) / 3));
-    const int foe = enemyHeroAt(c);             // a garrison, or another side's hero with troops
-    if (hostileGarrison(c) || (foe >= 0 && m_sides[foe].hero.armySize() > 0))
+    const int foe = enemyHeroAt(c);             // a garrison or a town's recruits, or another side's hero with troops
+    if (hostileGarrison(c) || sideHeld(c) || (foe >= 0 && m_sides[foe].hero.armySize() > 0))
         return std::max(40, static_cast<int>(power(guardsOf(c)) / 3));
     if (!m_encounters.count(c)) return 0;
     return std::max(20, static_cast<int>(power(guardsOf(c)) / 3));
@@ -254,7 +269,8 @@ void AdventureSession::grantXp(int xp) {
     for (auto& sc : cur().specials) {
         if (sc.stationed || isWounded(sc) || sc.unpaidDays >= SULK_DAYS) continue;
         sc.xp += xp;
-        while (sc.xp >= companionXpForLevel(sc.id, sc.level + 1)) {
+        const SCClassDef* cls = classOf(sc.id);
+        while ((!cls || sc.level < cls->maxLevel) && sc.xp >= companionXpForLevel(sc.id, sc.level + 1)) {
             ++sc.level;
             std::string line = sc.name + " reaches level " + std::to_string(sc.level) + ".";
             for (const auto& a : abilitiesOf(sc.id))
@@ -283,7 +299,31 @@ int AdventureSession::upkeepPerDay() const {
 
 void AdventureSession::payUpkeep() {
     ResourcePool& treasury = coffers();
+    const ScHallRules& hall = m_resources->scHallRules();
     for (auto it = cur().specials.begin(); it != cur().specials.end();) {
+        if (classOf(it->id)) {               // the hall's rule: in full or not at all, in hire order
+            // Spoken only on a story map: the story queue is everyone's, and in a
+            // skirmish each side reads its own characters' pay from its view.
+            auto say = [&](const std::string& line) { if (!m_versus) report(it->name, line); };
+            const ResourcePool wage = wageOf(*it);
+            if (treasury.canAfford(wage)) {
+                treasury -= wage;
+                cur().hallLedger.wageCost += wage;
+                if (it->unpaidDays > 0) say("Paid. My arm is yours again.");
+                it->unpaidDays = 0;
+            } else {
+                ++it->unpaidDays;
+                ++cur().hallLedger.unpaidDays;
+                if (it->unpaidDays >= hall.leaveDays) {
+                    say(std::to_string(it->unpaidDays) + " days unpaid. I go back to the hall.");
+                    sendToHall(cur(), it, false);
+                    continue;
+                }
+                say("No pay today. (Attack and defence -" + std::to_string(moraleCut(*it)) + "%.)");
+            }
+            ++it;
+            continue;
+        }
         int cost = upkeepOf(*it);
         if (cost == 0) { it->unpaidDays = 0; ++it; continue; }   // household: no wage, no sulk
         bool crystal = it->level >= 8 && dayOfWeek() == 7;  // legends also want a crystal a week
@@ -310,6 +350,7 @@ void AdventureSession::payUpkeep() {
 std::optional<std::string> AdventureSession::station(const std::string& id, bool stay) {
     auto sc = std::find_if(cur().specials.begin(), cur().specials.end(), [&](const Special& s) { return s.id == id; });
     if (sc == cur().specials.end()) return "No such companion.";
+    if (stay && classOf(id)) return sc->name + " was hired to ride with you, not to govern.";
     if (stay && m_scenario.essential(id)) return sc->name + " must stay with the expedition until the search is settled.";
     if (stay) {
         const MapObjectDef* here = m_map.objectAt(cur().hero.pos);
@@ -325,6 +366,235 @@ std::optional<std::string> AdventureSession::station(const std::string& id, bool
     }
     recomputeVisibility();
     return std::nullopt;
+}
+
+// ── The hall ─────────────────────────────────────────────────────────────────
+
+const SCClassDef* AdventureSession::classOf(const std::string& id) const {
+    return m_resources ? m_resources->scClass(id) : nullptr;
+}
+
+bool AdventureSession::isClassCharacter(const std::string& id) const { return classOf(id) != nullptr; }
+
+const char* AdventureSession::hallStateName(HallOffer::State state) {
+    switch (state) {
+        case HallOffer::State::Riding:  return "riding";
+        case HallOffer::State::Waiting: return "waiting";
+        case HallOffer::State::Ready:   return "revive";
+        default:                        return "available";
+    }
+}
+
+ResourcePool AdventureSession::wageOf(const Special& sc) const {
+    ResourcePool out;
+    const SCClassDef* cls = classOf(sc.id);
+    if (!cls) { out[Resource::Gold] = upkeepOf(sc); return out; }
+    const int scale = upkeepFor(sc.level);   // the standard wage table: 100 at levels 1-2
+    if (cls->wage) {
+        for (int i = 0; i < RESOURCE_COUNT; ++i) out.amounts[i] = cls->wage->amounts[i] * scale / 100;
+    } else {
+        out[Resource::Gold] = scale * cls->unit.upkeep / 100;
+    }
+    return out;
+}
+
+ResourcePool AdventureSession::wagesPerDay() const {
+    ResourcePool out;
+    for (const auto& sc : cur().specials)
+        if (classOf(sc.id)) out += wageOf(sc);
+    return out;
+}
+
+ResourcePool AdventureSession::reviveFee(const std::string& classId, int level) const {
+    ResourcePool out;
+    const SCClassDef* cls = classOf(classId);
+    if (!cls) return out;
+    level = std::max(1, level);
+    if (cls->revivePerLevel) {
+        for (int i = 0; i < RESOURCE_COUNT; ++i) out.amounts[i] = cls->revivePerLevel->amounts[i] * level;
+    } else {
+        out[Resource::Gold] = cls->unit.cost[Resource::Gold] * m_resources->scHallRules().reviveFeePct / 100 * level;
+    }
+    return out;
+}
+
+int AdventureSession::moraleCut(const Special& sc) const {
+    return classOf(sc.id) ? m_resources->scHallRules().cutFor(sc.unpaidDays) : 0;
+}
+
+std::vector<std::string> AdventureSession::openChoice(const Special& sc) const {
+    const SCClassDef* cls = classOf(sc.id);
+    if (!cls) return {};
+    std::vector<const SCClassDef::Node*> nodes;
+    for (const auto& node : cls->tree) if (node.level <= sc.level) nodes.push_back(&node);
+    std::stable_sort(nodes.begin(), nodes.end(), [](const auto* a, const auto* b) { return a->level < b->level; });
+    auto chosen = [&](const std::string& id) { return std::find(sc.branches.begin(), sc.branches.end(), id) != sc.branches.end(); };
+    for (const auto* node : nodes) {
+        if (node->choice.empty() || (!node->needsBranch.empty() && !chosen(node->needsBranch))) continue;
+        if (!chosen(node->choice[0].id) && !chosen(node->choice[1].id)) return {node->choice[0].id, node->choice[1].id};
+    }
+    return {};
+}
+
+int AdventureSession::fieldLevel(const Special& sc) const {
+    const SCClassDef* cls = classOf(sc.id);
+    if (!cls) return sc.level;
+    const int level = std::min(sc.level, cls->maxLevel);
+    if (openChoice(sc).empty()) return level;
+    Special below = sc;                       // the level below the first open choice
+    while (below.level > 0 && !openChoice(below).empty()) --below.level;
+    return below.level;
+}
+
+std::optional<std::string> AdventureSession::chooseBranch(const std::string& specialId, const std::string& branchId) {
+    auto sc = std::find_if(cur().specials.begin(), cur().specials.end(), [&](const Special& s) { return s.id == specialId; });
+    if (sc == cur().specials.end()) return "No such character.";
+    const auto open = openChoice(*sc);
+    if (open.empty()) return sc->name + " has no path to choose now.";
+    if (std::find(open.begin(), open.end(), branchId) == open.end()) return "That is not one of " + sc->name + "'s paths.";
+    sc->branches.push_back(branchId);
+    return std::nullopt;
+}
+
+double AdventureSession::specialPower(const std::string& classId, int level) const {
+    const SCClassDef* cls = classOf(classId);
+    if (!cls) return 0;
+    const UnitType& u = cls->unit;
+    const int n = std::max(0, level - 1);
+    const double hp = u.hitPoints + u.levelGrowth.hitPoints * n;
+    const double fight = u.attack + u.levelGrowth.attack * n + u.defense + u.levelGrowth.defense * n + 5;
+    const double hits = (u.minDamage + u.maxDamage) * 0.5 + u.levelGrowth.damage * n + 1.0;   // as power() weighs a stack of one
+    return hp * fight * hits * (u.shots > 0 ? 1.3 : 1.0) / 100.0;
+}
+
+int AdventureSession::stackRoom() const {
+    return m_versus ? ArmyRule::stackRoom(std::min(ridingCount(), static_cast<int>(MAX_RIDING))) : Hero::STORY_STACKS;
+}
+
+bool AdventureSession::hasHall(const HexCoord& c) const {
+    const TownState* t = town(c);
+    if (!t || !m_resources || owner(c) != cur().faction) return false;
+    for (const auto& id : t->buildings)
+        if (const BuildingDef* b = m_resources->building(id); b && b->hiresSpecials) return true;
+    return false;
+}
+
+// Why the active side cannot hire (or revive) this class at this town now ("" = it can).
+std::string AdventureSession::hallBlocker(const HexCoord& c, const SCClassDef& cls, bool revive) const {
+    if (!hasHall(c)) return "There is no hall of yours here.";
+    if (cls.faction != townRoster(c)) return "This hall does not hire " + cls.name + ".";
+    for (const auto& sc : cur().specials) if (sc.id == cls.id) return cls.name + " already rides with you.";
+    const auto back = std::find_if(cur().hall.begin(), cur().hall.end(), [&](const Special& sc) { return sc.id == cls.id; });
+    if (cls.retired && back == cur().hall.end()) return "This character is no longer recruited.";
+    const bool fell = back != cur().hall.end() && back->fell;
+    if (revive && !fell) return cls.name + " has not fallen.";
+    if (!revive && fell) return cls.name + " fell in battle: revive, do not hire.";
+    if (fell && day() < back->readyOn) return cls.name + " is still healing.";
+    if (cur().heroBeaten || cur().hero.pos != c) return "Your hero must be in the town.";
+    if (ridingCount() >= MAX_RIDING)
+        return "At most " + std::to_string(MAX_RIDING) + " special characters ride with an army.";
+    if (m_versus && cur().hero.armySize() > ArmyRule::stackRoom(ridingCount() + 1))
+        return ArmyRule::problem(cur().hero.armySize(), ridingCount() + 1) + " Leave a stack in the garrison.";
+    const ResourcePool price = revive ? reviveFee(cls.id, back->level) : cls.unit.cost;
+    if (!treasury().canAfford(price)) return "Not enough resources.";
+    return "";
+}
+
+std::vector<AdventureSession::HallOffer> AdventureSession::hallOffer(const HexCoord& c) const {
+    std::vector<HallOffer> out;
+    if (!hasHall(c)) return out;
+    for (const auto& [id, cls] : m_resources->scClasses()) {
+        if (cls.faction != townRoster(c)) continue;
+        HallOffer offer;
+        offer.id = id;
+        offer.name = cls.name;
+        offer.title = cls.unit.title;
+        offer.style = cls.style;
+        offer.price = cls.unit.cost;
+        Special as{id, cls.name, cls.unit.title, 1, 0, std::nullopt, 0};
+        bool revive = false;
+        if (auto riding = std::find_if(cur().specials.begin(), cur().specials.end(), [&](const Special& s) { return s.id == id; });
+            riding != cur().specials.end()) {
+            as = *riding;
+            offer.state = HallOffer::State::Riding;
+            offer.unpaidDays = riding->unpaidDays;
+        } else if (auto back = std::find_if(cur().hall.begin(), cur().hall.end(), [&](const Special& s) { return s.id == id; });
+                   back != cur().hall.end()) {
+            as = *back;
+            if (back->fell) {
+                revive = true;
+                offer.price = reviveFee(id, back->level);
+                offer.daysLeft = std::max(0, back->readyOn - day());
+                offer.state = offer.daysLeft > 0 ? HallOffer::State::Waiting : HallOffer::State::Ready;
+            }
+        }
+        if (cls.retired && offer.state == HallOffer::State::Available &&
+            std::none_of(cur().hall.begin(), cur().hall.end(), [&](const Special& s) { return s.id == id; })) continue;
+        offer.level = as.level;
+        offer.wage = wageOf(as);
+        offer.blocker = hallBlocker(c, cls, revive);
+        out.push_back(std::move(offer));
+    }
+    return out;
+}
+
+std::optional<std::string> AdventureSession::hireSpecial(const HexCoord& c, const std::string& classId) {
+    const SCClassDef* cls = classOf(classId);
+    if (!cls) return "No such special character.";
+    if (const std::string why = hallBlocker(c, *cls, false); !why.empty()) return why;
+    coffers() -= cls->unit.cost;
+    cur().hallLedger.hireCost += cls->unit.cost;
+    ++cur().hallLedger.hired;
+    auto back = std::find_if(cur().hall.begin(), cur().hall.end(), [&](const Special& s) { return s.id == classId; });
+    if (back != cur().hall.end()) {          // left unpaid: back with its level and its choices
+        cur().specials.push_back(*back);
+        cur().hall.erase(back);
+    } else {
+        cur().specials.push_back({cls->id, cls->name, cls->unit.title, 1, 0, std::nullopt, 0});
+    }
+    Special& sc = cur().specials.back();
+    sc.unpaidDays = 0;
+    sc.fell = false;
+    sc.readyOn = 0;
+    cur().hero.stackRoom = stackRoom();
+    return std::nullopt;
+}
+
+std::optional<std::string> AdventureSession::reviveSpecial(const HexCoord& c, const std::string& classId) {
+    const SCClassDef* cls = classOf(classId);
+    if (!cls) return "No such special character.";
+    if (const std::string why = hallBlocker(c, *cls, true); !why.empty()) return why;
+    auto back = std::find_if(cur().hall.begin(), cur().hall.end(), [&](const Special& s) { return s.id == classId; });
+    const ResourcePool fee = reviveFee(classId, back->level);
+    coffers() -= fee;
+    cur().hallLedger.reviveCost += fee;
+    ++cur().hallLedger.revived;
+    cur().specials.push_back(*back);
+    cur().hall.erase(back);
+    Special& sc = cur().specials.back();
+    sc.unpaidDays = 0;
+    sc.fell = false;
+    sc.readyOn = 0;
+    cur().hero.stackRoom = stackRoom();
+    return std::nullopt;
+}
+
+void AdventureSession::sendToHall(Side& side, std::vector<Special>::iterator it, bool fell) {
+    Special back = *it;
+    side.specials.erase(it);
+    back.stationed.reset();
+    back.unpaidDays = 0;
+    back.woundedUntil = 0;
+    back.fell = fell;
+    back.readyOn = fell ? day() + m_resources->scHallRules().reviveDays : 0;
+    // Gear: a character carries none on the map yet. When it does, it is lost here.
+    side.hall.erase(std::remove_if(side.hall.begin(), side.hall.end(), [&](const Special& s) { return s.id == back.id; }),
+                    side.hall.end());
+    side.hall.push_back(back);
+    ++(fell ? side.hallLedger.fell : side.hallLedger.left);
+    side.hero.stackRoom = m_versus ? ArmyRule::stackRoom(static_cast<int>(std::count_if(side.specials.begin(), side.specials.end(),
+                                         [](const Special& sc) { return !sc.stationed; })))
+                                   : Hero::STORY_STACKS;
 }
 
 // ── Commander's paths ────────────────────────────────────────────────────────

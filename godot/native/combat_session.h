@@ -135,6 +135,27 @@ public:
     // stopped_short}, "obstacle_placed" / "obstacle_cleared" {cell, kind, hp}.
     // (Binding Thread's use is still named "curse", and command("curse") still casts it.)
     Json use_ability(const std::string& id, int q = 0, int r = 0, const std::string& side = {});
+    // The same with every hex an ability may need: {"target": [q, r], "from": [q, r]
+    // (an attack ability's standing hex; default: the one the engine would pick),
+    // "to": [q, r] (where a slide puts its stack: required for a slide)}.
+    // Control (Ability.h; docs/special_characters.md) in the snapshot:
+    //   "zones": [{id, kind, ability, ability_name, side, owner (unit key), cells: [[q, r]...],
+    //              rounds_left (rounds after this one), on_enter, on_start, damage, conditions: [...]}]
+    //   "free_steps": [{unit, distance, targets: [[q, r]...]}]: while not empty only
+    //       command("free_step", q, r, fq, fr) (the stack on (fq, fr) to (q, r)) and
+    //       command("end_free_steps") are taken (or "ai", which steps for that side)
+    //   every unit: "conditions": ["slowed" | "immobilized" | "dazed" | "weakened"],
+    //       "marked_by": unit key or "", "immobilized_once"; each "statuses" entry also
+    //       has "condition" ("" | names | "marked"), "marker" (unit key or ""), "until_strike"
+    //   every ability entry: "encounter", "spent", "attack" ("strike" | "shot" | ""); the
+    //       active stack's also "strike_from": [{target, from: [[q, r]...]}] and
+    //       "slide": [{target, to: [[q, r]...]}]
+    // Events: "status" gains "condition" (and for "marked" its marker as "target");
+    // "shove" gains "how" (push | pull | slide | swap | step_in); "attack" gains
+    // "punish" (a marker's answer); "move" gains "free_step"; new "zone_placed",
+    // "zone" (set off on "unit": damage, condition) and "zone_expired", each with
+    // {zone, kind, ability, ability_name, cell, cells, turns, damage, condition}.
+    Json use_ability_at(const std::string& id, const Json& where, const std::string& side = {});
     // The army JSON as an ArmySpec (throws on a malformed entry); battle_sim reads it too.
     static ArmySpec army_spec(const Json& input);
     // And back: an ArmySpec as the army JSON (bonuses and morale are not written).

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/tomb_mummy.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+faction = "symmachy"
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(49, 32, 221, 254), Rect2i(366, 29, 211, 258), Rect2i(668, 23, 227, 262), Rect2i(979, 24, 242, 258), Rect2i(43, 343, 222, 257), Rect2i(367, 338, 218, 262), Rect2i(671, 332, 218, 268), Rect2i(978, 339, 254, 260), Rect2i(51, 671, 215, 240), Rect2i(341, 650, 220, 262), Rect2i(635, 673, 297, 235), Rect2i(978, 658, 239, 253), Rect2i(43, 967, 228, 256), Rect2i(330, 972, 263, 249), Rect2i(653, 982, 242, 236), Rect2i(981, 1007, 232, 212)])
+pose_offsets = {10: Vector2(32, 0)}
+reference_height = 259.0
+seconds_per_hex = 0.270
+walk_cycle_seconds = 0.700
+windup = 0.24
+recovery = 0.20
+hit_seconds = 0.34
+slash = false

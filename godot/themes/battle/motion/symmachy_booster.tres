@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/symmachy_booster.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+faction = "symmachy"
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(56, 22, 220, 265), Rect2i(366, 21, 213, 266), Rect2i(674, 18, 208, 269), Rect2i(979, 23, 215, 266), Rect2i(54, 338, 212, 263), Rect2i(366, 334, 206, 267), Rect2i(673, 334, 207, 269), Rect2i(984, 339, 210, 262), Rect2i(49, 662, 222, 247), Rect2i(362, 633, 200, 276), Rect2i(641, 688, 291, 221), Rect2i(991, 658, 207, 251), Rect2i(47, 959, 216, 265), Rect2i(355, 966, 222, 260), Rect2i(664, 977, 231, 249), Rect2i(979, 978, 232, 248)])
+pose_offsets = {10: Vector2(34, 0)}
+reference_height = 266.0
+seconds_per_hex = 0.240
+walk_cycle_seconds = 0.620
+windup = 0.23
+recovery = 0.19
+hit_seconds = 0.31
+slash = false

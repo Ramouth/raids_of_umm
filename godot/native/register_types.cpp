@@ -25,6 +25,7 @@ protected:
         ClassDB::bind_method(D_METHOD("place_unit", "q", "r", "from_q", "from_r", "side"), &UmmCombat::place_unit, DEFVAL(""));
         ClassDB::bind_method(D_METHOD("acknowledge", "ticket"), &UmmCombat::acknowledge);
         ClassDB::bind_method(D_METHOD("use_ability", "id", "q", "r", "side"), &UmmCombat::use_ability, DEFVAL(""));
+        ClassDB::bind_method(D_METHOD("use_ability_at", "id", "where_json", "side"), &UmmCombat::use_ability_at, DEFVAL(""));
         ClassDB::bind_method(D_METHOD("set_auto", "side", "enabled"), &UmmCombat::set_auto);
         ClassDB::bind_method(D_METHOD("skirmish_catalog", "data_dir"), &UmmCombat::skirmish_catalog);
         ClassDB::bind_method(D_METHOD("skirmish_check", "data_dir", "army_json", "budget"), &UmmCombat::skirmish_check);
@@ -54,6 +55,10 @@ public:
     // The active stack uses ability `id` on hex (q, r): see the snapshot's "active_abilities".
     String use_ability(const String& id, int q, int r, const String& side) {
         return guarded([&] { return session_.use_ability(text(id), q, r, text(side)); });
+    }
+    // The same with {"target": [q, r], "from": [q, r], "to": [q, r]}: an attack ability's standing hex, a slide's destination.
+    String use_ability_at(const String& id, const String& where, const String& side) {
+        return guarded([&] { return session_.use_ability_at(text(id), CombatSession::Json::parse(text(where)), text(side)); });
     }
     bool acknowledge(int64_t ticket) { return session_.acknowledge(ticket); }
     // Auto-battle for "player" or "enemy" (hotseat: "ai" then plays only that side's turns).
@@ -91,6 +96,10 @@ protected:
         ClassDB::bind_method(D_METHOD("choose_story", "id"), &UmmAdventure::choose_story);
         ClassDB::bind_method(D_METHOD("transfer", "q", "r", "unit_id", "count", "to_garrison"), &UmmAdventure::transfer);
         ClassDB::bind_method(D_METHOD("station", "id", "stay"), &UmmAdventure::station);
+        ClassDB::bind_method(D_METHOD("hall_offer", "q", "r"), &UmmAdventure::hall_offer);
+        ClassDB::bind_method(D_METHOD("hire_sc", "q", "r", "class_id"), &UmmAdventure::hire_sc);
+        ClassDB::bind_method(D_METHOD("revive_sc", "q", "r", "class_id"), &UmmAdventure::revive_sc);
+        ClassDB::bind_method(D_METHOD("choose_sc_branch", "sc_id", "branch_id"), &UmmAdventure::choose_sc_branch);
         ClassDB::bind_method(D_METHOD("save_game", "path", "extra_json"), &UmmAdventure::save_game);
         ClassDB::bind_method(D_METHOD("load_game", "path"), &UmmAdventure::load_game);
         ClassDB::bind_method(D_METHOD("add_item", "id"), &UmmAdventure::add_item);
@@ -104,6 +113,7 @@ protected:
         ClassDB::bind_method(D_METHOD("resolve_encounter", "victory", "enemy_survivors", "battle_json"), &UmmAdventure::resolve_encounter, DEFVAL("null"), DEFVAL("null"));
         ClassDB::bind_method(D_METHOD("set_army", "stacks_json"), &UmmAdventure::set_army);
         ClassDB::bind_method(D_METHOD("build", "q", "r", "id"), &UmmAdventure::build);
+        ClassDB::bind_method(D_METHOD("use_item", "id"), &UmmAdventure::use_item);
         ClassDB::bind_method(D_METHOD("equip", "id"), &UmmAdventure::equip);
         ClassDB::bind_method(D_METHOD("unequip", "slot"), &UmmAdventure::unequip);
         ClassDB::bind_method(D_METHOD("trade", "give", "get", "amount"), &UmmAdventure::trade);
@@ -114,7 +124,10 @@ protected:
         ClassDB::bind_method(D_METHOD("preview", "q", "r"), &UmmAdventure::preview);
         ClassDB::bind_method(D_METHOD("travel", "q", "r"), &UmmAdventure::travel);
         ClassDB::bind_method(D_METHOD("end_day"), &UmmAdventure::end_day);
-        ClassDB::bind_method(D_METHOD("start_skirmish", "map_path", "data_dir", "encounters_path", "seed"), &UmmAdventure::start_skirmish, DEFVAL(""), DEFVAL(0));
+        ClassDB::bind_method(D_METHOD("start_skirmish", "map_path", "data_dir", "encounters_path", "seed", "options_json"), &UmmAdventure::start_skirmish, DEFVAL(""), DEFVAL(0), DEFVAL("{}"));
+        ClassDB::bind_method(D_METHOD("ai_step"), &UmmAdventure::ai_step);
+        ClassDB::bind_method(D_METHOD("ai_turn"), &UmmAdventure::ai_turn);
+        ClassDB::bind_method(D_METHOD("resolve_side_battle", "attacker_won", "attacker_survivors_json", "defender_survivors_json", "fallen_json", "battle_json"), &UmmAdventure::resolve_side_battle, DEFVAL("null"), DEFVAL("null"));
         ClassDB::bind_method(D_METHOD("end_turn"), &UmmAdventure::end_turn);
         // Campaign flow (see adventure_bridge.h for what each returns).
         ClassDB::bind_method(D_METHOD("campaign_load", "path", "data_dir"), &UmmAdventure::campaign_load, DEFVAL(""));
@@ -136,6 +149,12 @@ public:
     }
     String load_game(const String& path) { return guarded([&] { return bridge_.load(path.utf8().get_data()); }); }
     String station(const String& id, bool stay) { return guarded([&] { return bridge_.station(id.utf8().get_data(), stay); }); }
+    String hall_offer(int q, int r) { return guarded([&] { return bridge_.hall_offer(q, r); }); }
+    String hire_sc(int q, int r, const String& id) { return guarded([&] { return bridge_.hire_sc(q, r, id.utf8().get_data()); }); }
+    String revive_sc(int q, int r, const String& id) { return guarded([&] { return bridge_.revive_sc(q, r, id.utf8().get_data()); }); }
+    String choose_sc_branch(const String& sc, const String& branch) {
+        return guarded([&] { return bridge_.choose_sc_branch(sc.utf8().get_data(), branch.utf8().get_data()); });
+    }
     String transfer(int q, int r, const String& id, int count, bool to_garrison) {
         return guarded([&] { return bridge_.transfer(q, r, id.utf8().get_data(), count, to_garrison); });
     }
@@ -152,6 +171,7 @@ public:
         return guarded([&] { return bridge_.resolve_encounter(victory, AdventureBridge::Json::parse(survivors.utf8().get_data()),
                                                               AdventureBridge::Json::parse(battle.utf8().get_data())); });
     }
+    String use_item(const String& id) { return guarded([&] { return bridge_.use_item(id.utf8().get_data()); }); }
     String equip(const String& id) { return guarded([&] { return bridge_.equip(id.utf8().get_data()); }); }
     String unequip(const String& slot) { return guarded([&] { return bridge_.unequip(slot.utf8().get_data()); }); }
     String build(int q, int r, const String& id) { return guarded([&] { return bridge_.build(q, r, id.utf8().get_data()); }); }
@@ -174,9 +194,18 @@ public:
     String preview(int q, int r) { return guarded([&] { return bridge_.preview(q, r); }); }
     String travel(int q, int r) { return guarded([&] { return bridge_.travel(q, r); }); }
     String end_day() { return guarded([&] { return bridge_.end_day(); }); }
-    String start_skirmish(const String& map, const String& dir, const String& encounters, int64_t seed) {
+    String start_skirmish(const String& map, const String& dir, const String& encounters, int64_t seed, const String& options) {
         return guarded([&] { return bridge_.start_skirmish(map.utf8().get_data(), dir.utf8().get_data(),
-                                                           encounters.utf8().get_data(), static_cast<uint32_t>(seed)); });
+                                                           encounters.utf8().get_data(), static_cast<uint32_t>(seed),
+                                                           AdventureBridge::Json::parse(options.utf8().get_data())); });
+    }
+    String ai_step() { return guarded([&] { return bridge_.ai_step(); }); }
+    String ai_turn() { return guarded([&] { return bridge_.ai_turn(); }); }
+    String resolve_side_battle(bool attacker_won, const String& attackers, const String& defenders, const String& fallen, const String& battle) {
+        return guarded([&] { return bridge_.resolve_side_battle(attacker_won, AdventureBridge::Json::parse(attackers.utf8().get_data()),
+                                                                AdventureBridge::Json::parse(defenders.utf8().get_data()),
+                                                                AdventureBridge::Json::parse(fallen.utf8().get_data()),
+                                                                AdventureBridge::Json::parse(battle.utf8().get_data())); });
     }
     String end_turn() { return guarded([&] { return bridge_.end_turn(); }); }
     String campaign_load(const String& path, const String& dir) {

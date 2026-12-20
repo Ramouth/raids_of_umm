@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/giant_mauler.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+faction = "giantkin"
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(46, 52, 236, 240), Rect2i(360, 62, 234, 228), Rect2i(676, 47, 235, 243), Rect2i(988, 48, 234, 238), Rect2i(47, 363, 235, 241), Rect2i(362, 372, 234, 230), Rect2i(677, 362, 235, 243), Rect2i(987, 361, 235, 238), Rect2i(12, 679, 255, 237), Rect2i(323, 638, 245, 279), Rect2i(649, 692, 286, 228), Rect2i(992, 688, 245, 227), Rect2i(22, 982, 244, 248), Rect2i(319, 983, 287, 247), Rect2i(651, 1003, 246, 226), Rect2i(986, 999, 230, 228)])
+pose_offsets = {10: Vector2(21, 0)}
+reference_height = 239.0
+seconds_per_hex = 0.280
+walk_cycle_seconds = 0.740
+windup = 0.29
+recovery = 0.23
+hit_seconds = 0.36
+slash = false

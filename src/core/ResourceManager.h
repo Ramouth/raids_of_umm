@@ -15,6 +15,13 @@
 #include <unordered_map>
 #include <optional>
 
+// Battle alliances group troop and character rosters without changing town ownership.
+struct BattleFaction {
+    std::string id, name, land, job, counter;
+    std::vector<std::string> allies;
+    bool includes(const std::string& roster) const;
+};
+
 /*
  * ResourceManager — central registry for all data loaded from JSON.
  *
@@ -54,6 +61,7 @@ public:
     // What a faction is called (units.json "factions": [{"id", "name"}], optional),
     // or nullptr when the data does not say.
     const std::string* factionName(const std::string& id) const;
+    const std::vector<BattleFaction>& battleFactions() const { return m_battleFactions; }
 
     // Ordered views for UI (palette, spellbook).
     // unitsByTier() is sorted ascending by tier, then alphabetically by name.
@@ -74,6 +82,8 @@ public:
     const AbilityBook& abilities() const { return m_abilities; }
     const SCClassDef* scClass(const std::string& id) const;
     const std::map<std::string, SCClassDef>& scClasses() const { return m_scClasses; }
+    // How a town's hall hires, pays and revives them (sc_classes.json "hall", else the defaults).
+    const ScHallRules& scHallRules() const { return m_scHallRules; }
     // Read one more file of either kind (after load(); a balance run or a test
     // with its own set). Abilities redefine by id; a class id may not repeat.
     std::optional<std::string> loadAbilitiesFile(const std::string& path);
@@ -90,9 +100,11 @@ private:
     CombatLayouts                                 m_combatLayouts;
     AbilityBook                                   m_abilities = AbilityBook::builtin();
     std::map<std::string, SCClassDef>             m_scClasses;
+    ScHallRules                                   m_scHallRules;
     WorldDef                                      m_world;
     std::unordered_map<std::string, UnitType>     m_units;
     std::map<std::string, std::string>            m_factionNames;
+    std::vector<BattleFaction>                    m_battleFactions;
     std::unordered_map<std::string, SpellDef>     m_spells;
     std::unordered_map<std::string, WondrousItem> m_items;
     std::vector<BuildingDef>                      m_buildings;

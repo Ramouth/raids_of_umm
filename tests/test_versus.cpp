@@ -49,6 +49,29 @@ std::vector<Stack> times(std::vector<Stack> army, int factor) {
     return army;
 }
 
+// The active side buys every recruit on offer in its town (its hero stands
+// there), so that no unhired troops are left to defend it. The gold is given.
+void buyOut(AdventureSession& s, const HexCoord& town) {
+    ResourcePool plenty;
+    for (auto& n : plenty.amounts) n = 1000000;
+    s.give(plenty);
+    const auto pool = s.town(town)->recruitPool;
+    for (const auto& [id, n] : pool)
+        if (n > 0) CHECK(!s.recruit(town, id, n));
+    bool empty = true;
+    for (const auto& [id, n] : s.town(town)->recruitPool) empty &= n == 0;
+    CHECK(empty);
+}
+
+// What a town has on offer, by id (none of zero).
+std::vector<Stack> poolOf(const AdventureSession& s, const HexCoord& town) {
+    std::vector<Stack> out;
+    for (const auto& [id, n] : s.town(town)->recruitPool)
+        if (n > 0) out.push_back({id, n});
+    std::sort(out.begin(), out.end(), [](const Stack& a, const Stack& b) { return a.id < b.id; });
+    return out;
+}
+
 std::vector<Stack> defendersAt(const AdventureSession& s, const HexCoord& c) {
     std::vector<Stack> out;
     if (const auto* enc = s.encounterAt(c))
@@ -105,7 +128,379 @@ WorldMap threeSides() {
     return map;
 }
 
+// Two holds on a radius-6 field; the first side's hero starts three hexes from
+// East Hold, the second side's hero far off in the fog unless `homeEast`. A
+// neutral town of the Cruths stands at (0, 3). Written to a file: it is saved.
+const HexCoord kEastHold{5, 0}, kNeutral{0, 3};
+std::string atTheGates(bool homeEast = false) {
+    WorldMap map;
+    map.clear(6);
+    map.placeObject({{-5, 0}, ObjType::Town, "West Hold", 1, ""});
+    map.placeObject({kEastHold, ObjType::Town, "East Hold", 3, ""});
+    map.placeObject({kNeutral, ObjType::Town, "Ford Town", 0, "cruths"});
+    map.setSkirmishSides({{{2, 0}, "cruths"}, {homeEast ? kEastHold : HexCoord{0, -6}, "symmachy"}});
+    const auto path = std::filesystem::temp_directory_path() / (homeEast ? "raids_versus_gates_home.json" : "raids_versus_gates.json");
+    CHECK(!map.saveJson(path.string()));
+    return path.string();
+}
+
+AdventureSession gates(bool homeEast = false) {
+    AdventureSession s;
+    auto err = s.startSkirmish(atTheGates(homeEast), "data", "", kSeed);
+    if (err) std::cerr << "  " << *err << "\n";
+    CHECK(!err);
+    return s;
+}
+
+std::vector<Stack> byId(std::vector<Stack> army) {
+    army.erase(std::remove_if(army.begin(), army.end(), [](const Stack& st) { return st.count <= 0; }), army.end());
+    std::sort(army.begin(), army.end(), [](const Stack& a, const Stack& b) { return a.id < b.id; });
+    return army;
+}
+
+// East Hold on day 7 (the first side to move) with two weeks of recruits unbought
+// in four dwellings, tiers 1 to 4, and its hero away: the pool alone defends it,
+// as options.poolCap allows. The second side builds the armoury and the riding
+// ground on days 1 and 2 (each a week's recruits), then the week turns.
+AdventureSession grownGates(AdventureSession::PoolCap cap) {
+    AdventureSession s;
+    AdventureSession::SkirmishOptions options;
+    options.poolCap = cap;
+    auto err = s.startSkirmish(atTheGates(true), "data", "", kSeed, options);
+    if (err) std::cerr << "  " << *err << "\n";
+    CHECK(!err);
+    if (!s.started()) return s;
+    ResourcePool plenty;
+    for (auto& n : plenty.amounts) n = 1000000;
+    for (const char* dwelling : {"sym_armoury", "sym_riding_ground"}) {
+        CHECK(s.endTurn().error.empty());               // the second side's turn
+        s.give(plenty);
+        const auto why = s.build(kEastHold, dwelling);
+        if (why) std::cerr << "  " << *why << "\n";
+        CHECK(!why);
+        CHECK(s.endTurn().newDay);
+    }
+    CHECK(s.endTurn().error.empty());
+    s.travel({kEastHold.q, kEastHold.r - 4});          // the hero rides off
+    CHECK(s.endTurn().newDay);
+    while (s.dayOfWeek() != 7 && s.day() < 8) {
+        CHECK(s.endTurn().error.empty());
+        CHECK(s.endTurn().newDay);
+    }
+    CHECK_EQ(s.dayOfWeek(), 7);
+    CHECK_EQ(s.activeSide(), 0);
+    return s;
+}
+
+// What of East Hold's pool defends under each cap, from the data: at most a
+// week's growth per dwelling (no fort: no growth bonus), tiers 1-3 only for WeekT3.
+std::vector<Stack> cappedPool(const AdventureSession& s, AdventureSession::PoolCap cap) {
+    using PoolCap = AdventureSession::PoolCap;
+    std::vector<Stack> out;
+    if (cap == PoolCap::Off) return out;
+    for (const auto& st : poolOf(s, kEastHold)) {
+        const UnitType* u = s.resources().unit(st.id);
+        if (cap == PoolCap::None) { out.push_back(st); continue; }
+        if (cap == PoolCap::WeekT3 && u->tier > 3) continue;
+        out.push_back({st.id, std::min(st.count, u->weeklyGrowth)});
+    }
+    return out;
+}
+
+int buildingsAttack(const AdventureSession& s, const HexCoord& town) {   // the best attack bonus of its buildings (data)
+    int best = 0;
+    for (const auto& id : s.town(town)->buildings)
+        if (const BuildingDef* b = s.resources().building(id)) best = std::max(best, b->attackBonus);
+    return best;
+}
+
 } // namespace
+
+SUITE("Versus — a town's unhired troops defend it: no walk-in, they fight alone with the buildings' bonus, and hold") {
+    auto s = gates();
+    if (!s.started()) return;
+    const auto offered = poolOf(s, kEastHold);
+    CHECK(!offered.empty());                          // a week's recruits from the start
+    CHECK(s.garrison(kEastHold) == nullptr);
+    CHECK(s.side(1).hero.pos != kEastHold);           // nobody stands in the town
+    CHECK(!s.isVisible(s.side(1).hero.pos));
+    CHECK(s.isEncounter(kEastHold));
+    CHECK(s.encounterXp(kEastHold) > 0);
+    CHECK(sameArmy(defendersAt(s, kEastHold), offered));
+    s.setArmy({{s.army().front().id, 1}});            // a lone soldier rides at the gates
+    s.travel(kEastHold);
+    CHECK(s.pendingEncounter() == std::optional<HexCoord>(kEastHold));
+    CHECK(s.heroPos() != kEastHold);                  // stopped outside: no walk-in
+    CHECK_EQ(s.owner(kEastHold), s.side(1).faction);
+    CHECK_EQ(s.pendingDefender(), 1);
+    const auto battle = s.pendingBattle();
+    REQUIRE(battle.has_value());
+    CHECK_EQ(battle->defender.side, 1);
+    CHECK(!battle->defender.hero);                    // no commander: no companions, the buildings' bonus only
+    CHECK(battle->defender.companions.empty());
+    CHECK(sameArmy(battle->defender.army, offered));
+    CHECK(battle->defender.heldBack.empty());
+    CHECK_EQ(battle->defender.bonus.attack, buildingsAttack(s, kEastHold));
+    CHECK_EQ(battle->defender.bonus.defense, 0);
+    CHECK_EQ(battle->defender.bonus.speed, 0);
+
+    const int xp = s.side(1).heroProgress.xp;
+    const auto outcome = s.autoResolve();
+    REQUIRE(outcome.has_value());
+    CHECK(!outcome->attackerWon);
+    CHECK(s.side(0).heroBeaten);
+    CHECK_EQ(s.owner(kEastHold), s.side(1).faction);
+    CHECK(sameArmy(poolOf(s, kEastHold), byId(outcome->defender)));   // the survivors are on offer again
+    CHECK(count(poolOf(s, kEastHold)) <= count(offered));
+    CHECK(s.garrison(kEastHold) == nullptr);                           // and not turned into a garrison
+    CHECK_EQ(s.side(1).heroProgress.xp, xp);                           // no commander there to learn
+    CHECK_EQ(s.lastSpoils().defenderXp, 0);
+}
+
+SUITE("Versus — recruits that hold keep their survivors, also after a save; recruits that fall leave the captor none until the week turns") {
+    auto s = gates();
+    if (!s.started()) return;
+    const auto offered = poolOf(s, kEastHold);
+    s.setArmy(times(s.army(), 10));
+    s.travel(kEastHold);
+    CHECK(s.pendingEncounter() == std::optional<HexCoord>(kEastHold));
+
+    // Saved in the middle of the battle: the recruits are still the defenders once loaded.
+    const Json saved = s.saveState();
+    CHECK(saved.contains("pending"));
+    AdventureSession back;
+    auto err = back.loadState(saved);
+    if (err) std::cerr << "  " << *err << "\n";
+    CHECK(!err);
+    CHECK(back.pendingEncounter() == std::optional<HexCoord>(kEastHold));
+    CHECK_EQ(back.pendingDefender(), 1);
+    const auto again = back.pendingBattle();
+    REQUIRE(again.has_value());
+    CHECK(sameArmy(again->defender.army, offered));
+    CHECK(!again->defender.hero);
+
+    // In the loaded game they hold at half strength: those are on offer again, the rest are gone.
+    std::vector<Stack> half;
+    for (const auto& st : offered) half.push_back({st.id, st.count / 2});
+    back.resolveBattle({false, {}, half, {}, {}});
+    CHECK(sameArmy(poolOf(back, kEastHold), byId(half)));
+    CHECK(count(poolOf(back, kEastHold)) < count(offered));
+    CHECK_EQ(back.owner(kEastHold), back.side(1).faction);
+    CHECK(back.side(0).heroBeaten);
+    CHECK(normalized(back.saveState())["towns"] != normalized(saved)["towns"]);   // the losses are in the next save
+
+    // In the first they fall: the town is taken, and nobody is left on offer.
+    s.resolveBattle({true, s.army(), {}, {}, {}});
+    CHECK(s.heroPos() == kEastHold);
+    CHECK_EQ(s.owner(kEastHold), s.side(0).faction);
+    CHECK(poolOf(s, kEastHold).empty());
+    CHECK(s.garrison(kEastHold) == nullptr);
+    CHECK(s.lastSpoils().xp > 0);
+    CHECK_EQ(s.townRoster(kEastHold), s.side(1).roster);   // the town keeps its roster
+    while (s.dayOfWeek() != 7) {                           // empty until the weekly growth
+        CHECK(poolOf(s, kEastHold).empty());
+        CHECK(s.endTurn().error.empty());
+        if (s.day() > 8) break;
+    }
+    CHECK_EQ(s.dayOfWeek(), 7);
+    CHECK(!poolOf(s, kEastHold).empty());
+    CHECK(s.viewedBy(1, [&] { return s.isEncounter(kEastHold); }));   // and now it defends its new holder
+}
+
+SUITE("Versus — the hero, the garrison and the recruits fight together; recruits take the battle's room last") {
+    // The hero away: a garrison and the recruits stand together, and share the survivors as they stood.
+    {
+        auto s = gates(true);
+        if (!s.started()) return;
+        CHECK(s.endTurn().error.empty());
+        CHECK(s.heroPos() == kEastHold);
+        const std::string guard = "armoured_warrior";
+        CHECK(s.resources().unit(guard) != nullptr);
+        auto army = s.army();
+        army.push_back({guard, 6});
+        s.setArmy(army);
+        CHECK(!s.transfer(kEastHold, guard, 6, true));
+        s.travel({kEastHold.q, kEastHold.r - 4});          // the hero rides off
+        CHECK(s.endTurn().newDay);
+        const auto offered = poolOf(s, kEastHold);
+        CHECK(!offered.empty());
+        CHECK(s.isEncounter(kEastHold));
+        s.setArmy(times(s.army(), 10));
+        s.travel(kEastHold);
+        const auto battle = s.pendingBattle();
+        REQUIRE(battle.has_value());
+        CHECK(!battle->defender.hero);
+        auto both = offered;
+        both.push_back({guard, 6});
+        CHECK(sameArmy(battle->defender.army, byId(both)));
+        std::vector<Stack> half;
+        for (const auto& st : battle->defender.army) half.push_back({st.id, st.count / 2});
+        s.resolveBattle({false, {}, half, {}, {}});
+        REQUIRE(s.garrison(kEastHold) != nullptr);
+        CHECK(sameArmy(*s.garrison(kEastHold), {{guard, 3}}));   // each its own share back
+        std::vector<Stack> offeredHalf;
+        for (const auto& st : offered) offeredHalf.push_back({st.id, st.count / 2});
+        CHECK(sameArmy(poolOf(s, kEastHold), byId(offeredHalf)));
+    }
+    // Seven weak stacks of the hero and garrison take the whole room; the stronger recruits wait, and stand if it holds.
+    for (const bool defenderWins : {true, false}) {
+        auto s = gates(true);
+        if (!s.started()) return;
+        CHECK(s.endTurn().error.empty());
+        std::vector<Stack> hero, walls;
+        for (const UnitType* u : s.resources().unitsByTier()) {
+            if (u->faction == "cruths" && hero.size() < 5) hero.push_back({u->id, 1});
+            if (u->faction == "symmachy" && walls.size() < 2 && !s.town(kEastHold)->recruitPool.count(u->id)) walls.push_back({u->id, 1});
+        }
+        CHECK_EQ((int)hero.size(), 5);
+        CHECK_EQ((int)walls.size(), 2);
+        auto first = walls;
+        first.push_back(hero.front());
+        s.setArmy(first);
+        for (const auto& st : walls) CHECK(!s.transfer(kEastHold, st.id, st.count, true));
+        s.setArmy(hero);                                   // the hero stays in the town
+        CHECK(s.endTurn().newDay);
+        const auto offered = poolOf(s, kEastHold);
+        CHECK(!offered.empty());
+        for (const auto& st : offered) CHECK(s.power({st}) > s.power({hero.front()}));   // stronger than a lone soldier
+        s.setArmy(times(s.army(), 10));
+        s.travel(kEastHold);
+        const auto battle = s.pendingBattle();
+        REQUIRE(battle.has_value());
+        CHECK(battle->defender.hero);
+        const int room = ArmyRule::stackRoom(0);
+        CHECK_EQ(room, 7);
+        CHECK_EQ((int)battle->defender.army.size(), room);
+        auto standing = hero;
+        standing.insert(standing.end(), walls.begin(), walls.end());
+        CHECK(sameArmy(byId(battle->defender.army), byId(standing)));   // the hero's and the garrison's first
+        CHECK(sameArmy(byId(battle->defender.heldBack), offered));      // the recruits wait
+        if (defenderWins) {
+            s.resolveBattle({false, {}, battle->defender.army, {}, {}});
+            CHECK(sameArmy(poolOf(s, kEastHold), offered));             // untouched
+            CHECK_EQ(s.owner(kEastHold), s.side(1).faction);
+        } else {
+            s.resolveBattle({true, s.army(), {}, {}, {}});
+            CHECK(poolOf(s, kEastHold).empty());                        // held back or not, they fell with the town
+            CHECK(s.side(1).heroBeaten);
+            CHECK_EQ(s.owner(kEastHold), s.side(0).faction);
+        }
+    }
+}
+
+SUITE("Versus — recruits defend only a side's own sites: a neutral town and a story map's towns are walked into") {
+    auto s = gates();
+    if (!s.started()) return;
+    CHECK(!poolOf(s, kNeutral).empty());              // the map gives it a roster: it grows recruits
+    CHECK(!s.isEncounter(kNeutral));
+    s.travel(kNeutral);
+    CHECK(s.heroPos() == kNeutral);
+    CHECK(!s.pendingEncounter().has_value());
+    CHECK_EQ(s.owner(kNeutral), s.side(0).faction);
+    CHECK(!poolOf(s, kNeutral).empty());              // its recruits are the captor's to hire
+
+    AdventureSession story;                           // the same map played as a story: no sides, no such guard
+    WorldMap map;
+    CHECK(!map.loadJson(atTheGates()));
+    map.placeObject({{-2, 0}, ObjType::Town, "Near Hold", 3, "symmachy"});
+    CHECK(!story.start(std::move(map), "data"));
+    if (!story.started()) return;
+    const HexCoord near{-2, 0};
+    CHECK(!poolOf(story, near).empty());
+    CHECK(!story.isEncounter(near));
+    story.travel(near);
+    CHECK(story.heroPos() == near);
+    CHECK(!story.pendingEncounter().has_value());
+    CHECK_EQ(story.owner(near), (int)Faction::Player);
+}
+
+SUITE("Versus — pool cap none (the default): the whole unhired pool defends, two weeks of it") {
+    using PoolCap = AdventureSession::PoolCap;
+    CHECK(AdventureSession::SkirmishOptions{}.poolCap == PoolCap::None);
+    auto s = grownGates(PoolCap::None);
+    if (!s.started()) return;
+    CHECK(s.poolCap() == PoolCap::None);
+    const auto pool = poolOf(s, kEastHold);
+    CHECK_EQ((int)pool.size(), 4);                                   // four dwellings, tiers 1-4
+    CHECK_EQ(count(pool), 2 * count(cappedPool(s, PoolCap::Week)));  // two weeks unbought
+    CHECK(sameArmy(defendersAt(s, kEastHold), pool));
+    CHECK(sameArmy(s.defenceAt(kEastHold).army, pool));              // as the computer judges it
+    CHECK(!s.saveState().contains("pool_cap"));                     // a default save as before
+}
+
+SUITE("Versus — pool cap week: a week's growth per dwelling defends, the rest stays on offer; losses and a fall as before") {
+    using PoolCap = AdventureSession::PoolCap;
+    auto s = grownGates(PoolCap::Week);
+    if (!s.started()) return;
+    const auto pool = poolOf(s, kEastHold);
+    const auto week = cappedPool(s, PoolCap::Week);
+    CHECK_EQ((int)week.size(), 4);
+    CHECK_EQ(2 * count(week), count(pool));                          // half of the two weeks
+    CHECK(sameArmy(defendersAt(s, kEastHold), week));
+    CHECK(sameArmy(s.defenceAt(kEastHold).army, week));              // the computer sees the same cap
+    CHECK(s.isEncounter(kEastHold));
+    s.setArmy(times(s.army(), 10));
+    s.travel(kEastHold);
+    REQUIRE(s.pendingEncounter() == std::optional<HexCoord>(kEastHold));
+    const auto battle = s.pendingBattle();
+    REQUIRE(battle.has_value());
+    CHECK(sameArmy(battle->defender.army, week));
+
+    // Saved with the battle pending: the cap comes back, and so do the capped defenders.
+    const Json saved = s.saveState();
+    CHECK_EQ(saved.value("pool_cap", std::string{}), std::string("week"));
+    AdventureSession back;
+    auto err = back.loadState(saved);
+    if (err) std::cerr << "  " << *err << "\n";
+    CHECK(!err);
+    CHECK(back.poolCap() == PoolCap::Week);
+    const auto again = back.pendingBattle();
+    REQUIRE(again.has_value());
+    CHECK(sameArmy(again->defender.army, week));
+
+    // They hold at half strength: the fallen leave the pool, what stayed out is still on offer.
+    std::vector<Stack> half, left;
+    for (const auto& st : week) half.push_back({st.id, st.count / 2});
+    for (size_t i = 0; i < pool.size(); ++i) left.push_back({pool[i].id, pool[i].count - week[i].count + half[i].count});
+    back.resolveBattle({false, {}, half, {}, {}});
+    CHECK(sameArmy(poolOf(back, kEastHold), byId(left)));
+    CHECK_EQ(back.owner(kEastHold), back.side(1).faction);
+
+    // They fall: the town is taken and its whole pool is gone, as without a cap.
+    s.resolveBattle({true, s.army(), {}, {}, {}});
+    CHECK_EQ(s.owner(kEastHold), s.side(0).faction);
+    CHECK(poolOf(s, kEastHold).empty());
+}
+
+SUITE("Versus — pool cap week_t3: a week's growth of tiers 1-3 defends; tier 4 and up does not") {
+    using PoolCap = AdventureSession::PoolCap;
+    auto s = grownGates(PoolCap::WeekT3);
+    if (!s.started()) return;
+    const auto pool = poolOf(s, kEastHold);
+    const auto t3 = cappedPool(s, PoolCap::WeekT3);
+    CHECK_EQ((int)t3.size(), 3);                                     // the riding ground's tier 4 stays home
+    for (const auto& st : t3) CHECK(s.resources().unit(st.id)->tier <= 3);
+    CHECK(count(t3) < count(cappedPool(s, PoolCap::Week)));
+    CHECK(sameArmy(defendersAt(s, kEastHold), t3));
+    CHECK(sameArmy(s.defenceAt(kEastHold).army, t3));
+    CHECK(sameArmy(poolOf(s, kEastHold), pool));                     // asking takes nothing from the pool
+    AdventureSession back;
+    CHECK(!back.loadState(s.saveState()));
+    CHECK(back.poolCap() == PoolCap::WeekT3);
+}
+
+SUITE("Versus — pool cap off: unhired troops do not defend; the town is walked into") {
+    using PoolCap = AdventureSession::PoolCap;
+    auto s = grownGates(PoolCap::Off);
+    if (!s.started()) return;
+    CHECK(!poolOf(s, kEastHold).empty());
+    CHECK(!s.isEncounter(kEastHold));
+    CHECK(s.defenceAt(kEastHold).army.empty());
+    s.travel(kEastHold);
+    CHECK(!s.pendingEncounter().has_value());
+    CHECK(s.heroPos() == kEastHold);
+    CHECK_EQ(s.owner(kEastHold), s.side(0).faction);
+}
 
 SUITE("Versus — a skirmish starts the map's sides as equals") {
     WorldMap map;
@@ -387,13 +782,17 @@ SUITE("Versus — a stronger attacker beats the hero; a hero with no troops is r
     CHECK(s.heroPos() == eastTown);
     CHECK(s.endTurn().newDay);
 
-    // The first side walks in: no battle, the lone hero falls and the town with it.
-    CHECK(!s.isEncounter(eastTown));
-    const auto steps = s.travel(eastTown);
-    CHECK(!steps.empty());
-    CHECK(!s.pendingEncounter().has_value());
+    // The first side storms the town: the lone hero adds nothing, the town's
+    // unhired troops fight alone; the victory beats the hero and takes the town.
+    const auto offered = poolOf(s, eastTown);
+    CHECK(!offered.empty());
+    CHECK(s.isEncounter(eastTown));
+    s.travel(eastTown);
+    CHECK(s.pendingEncounter() == std::optional<HexCoord>(eastTown));
+    CHECK_EQ(s.pendingDefender(), 1);
+    CHECK(sameArmy(defendersAt(s, eastTown), offered));
+    CHECK(fight(s).won);
     CHECK(s.heroPos() == eastTown);
-    CHECK(!steps.back().capture.empty());
     CHECK_EQ(s.owner(eastTown), s.side(0).faction);
     CHECK(s.side(1).heroBeaten);
     CHECK(s.sideDefeated(1));
@@ -405,6 +804,7 @@ SUITE("Versus — a garrisoned town is a battle; its garrison's losses stand, an
     if (!s.started()) return;
     CHECK(s.endTurn().error.empty());
     const HexCoord eastTown = s.heroPos();
+    buyOut(s, eastTown);                                            // no unhired troops: the garrison alone holds it
     const auto eastArmy = s.army();
     CHECK(eastArmy.size() >= 1);
     const Stack left{eastArmy.front().id, eastArmy.front().count - 1};
@@ -464,6 +864,8 @@ SUITE("Versus — an undefended town is taken by walking in; the last town and t
     CHECK(s.endTurn().error.empty());
     const HexCoord eastTown = s.heroPos();
     const HexCoord away{eastTown.q - 1, eastTown.r + 1};
+    CHECK(s.isEncounter(eastTown) == false);          // its own town is no fight for itself
+    buyOut(s, eastTown);                              // every recruit hired: nobody is left to defend it
     s.travel(away);                                   // the second side leaves its town open
     CHECK(s.endTurn().newDay);
     s.setArmy(times(s.army(), 10));
@@ -514,6 +916,7 @@ SUITE("Versus — an attacker with no town who loses is defeated at once") {
     const HexCoord westTown = townOf(s, 0);
     CHECK(s.endTurn().newDay);
     const HexCoord aside{westTown.q + 1, westTown.r - 1};
+    buyOut(s, westTown);
     s.travel(aside);                                  // the first side leaves its own town open
     CHECK(s.endTurn().error.empty());
     s.travel(westTown);
@@ -641,14 +1044,16 @@ SUITE("Versus — a beaten hero and a defeated side survive the save") {
     CHECK(back.heroPos() == eastTown);
     CHECK(back.army().empty());
 
-    // On: the town falls with the lone hero in it, and the save remembers who is out.
+    // On: the town's recruits fall, the lone hero with them, and the save remembers who is out.
     CHECK(back.endTurn().newDay);
     back.travel(eastTown);
-    if (back.heroPos() != eastTown) {
+    if (!back.pendingEncounter()) {
         CHECK(back.endTurn().error.empty());
         CHECK(back.endTurn().newDay);
         back.travel(eastTown);
     }
+    CHECK(back.pendingEncounter() == std::optional<HexCoord>(eastTown));
+    CHECK(fight(back).won);
     CHECK_EQ(back.winner(), 0);
     saved = back.saveState();
     CHECK(saved.at("sides").at(0).value("defeated", false));

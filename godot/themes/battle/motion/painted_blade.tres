@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/painted_blade.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(25, 24, 286, 275), Rect2i(376, 27, 236, 272), Rect2i(695, 25, 222, 273), Rect2i(1004, 20, 233, 277), Rect2i(14, 334, 296, 276), Rect2i(381, 342, 231, 271), Rect2i(702, 338, 214, 274), Rect2i(997, 335, 239, 276), Rect2i(32, 631, 257, 290), Rect2i(343, 643, 253, 278), Rect2i(630, 674, 327, 245), Rect2i(966, 676, 276, 242), Rect2i(32, 960, 254, 274), Rect2i(331, 964, 261, 269), Rect2i(657, 1013, 258, 221), Rect2i(977, 974, 257, 260)])
+pose_offsets = {3: Vector2(0, -13), 7: Vector2(0, -13), 10: Vector2(23, 0)}
+reference_height = 266.0
+seconds_per_hex = 0.20
+walk_cycle_seconds = 0.50
+windup = 0.18
+recovery = 0.16
+hit_seconds = 0.28

@@ -53,8 +53,8 @@ godot_prepare() {
 godot() {
     godot_prepare
     local t
-    for t in art_smoke smoke campaign_smoke combat_smoke demo_smoke expanded_demo_smoke fieldworks_smoke \
-             north_theme_smoke rabies_smoke rookwatch_smoke story_effects_smoke tactics_smoke battle_report_smoke combat_tips_smoke engage_choice_smoke world_screen_smoke skirmish_smoke town_roster_smoke; do
+    for t in art_smoke battle_motion_smoke spell_capture smoke campaign_smoke combat_smoke demo_smoke expanded_demo_smoke fieldworks_smoke \
+             north_theme_smoke rabies_smoke rookwatch_smoke story_effects_smoke tactics_smoke battle_report_smoke combat_tips_smoke engage_choice_smoke world_screen_smoke skirmish_smoke town_roster_smoke map_skirmish_smoke control_smoke; do
         step "godot_$t" timeout 600 "$godot_bin" --headless --audio-driver Dummy --path godot --script "res://tests/$t.gd"
     done
 }
@@ -89,7 +89,7 @@ captures() {  # screenshots for the playtester; needs a display, never a pass/fa
     local dir="$root/godot/artifacts/verify"
     mkdir -p "$dir"
     local t
-    for t in intro_capture level_one_capture north_capture tactics_capture town_capture skirmish_capture; do
+    for t in intro_capture level_one_capture north_capture tactics_capture town_capture skirmish_capture map_skirmish_capture control_capture; do
         step "capture_$t" timeout 300 "$godot_bin" --audio-driver Dummy --position 4000,4000 --path godot --script "res://tests/$t.gd" -- "$dir"
     done
     echo "Screenshots: ${dir#$root/}/"

@@ -1,0 +1,261 @@
+# Combat arena · first playtest
+
+## Full crews
+
+Run `./scripts/run_godot.sh -- --battle-alpha` or choose **Battle skirmish** from the main menu. Press **Deploy full crews** to skip purchasing. The default opens The Veined against Giantkin on Open Flanks with seed 10. The 15 × 7 field starts each character on a separate flank beside a troop stack. For the original evaluation matchup, switch to Open Field. Narrow Ford, Broken Ground, seeds 1–10, AI and hotseat are also available.
+
+The gold outline marks the acting stack in combat. Use the bottom bar or number keys to select powers. Hover for details. Instant powers fire on selection. For targeted powers, pink hexes show legal targets and a gold preview shows the terrain effect. Press Esc to step back or select Move / Attack to leave targeting. The Battle log button switches the side panel between details and recent events.
+
+Each side gets its five balanced troop stacks and both level 4 characters on their first paths. The combined gold values vary. These are the [playtest assessment](arena-fun.md) rosters. Rematch repeats the starting conditions. Decisions during deployment and combat can change the outcome. **Custom armies** opens the gold builder.
+
+## Fixed budget trials
+
+Run `./scripts/run_godot.sh`, choose **Battle skirmish**, set the opponent
+to the computer or hotseat, then open **Arena trials**. Each trial starts at
+deployment with preset armies worth 5,000 gold each and seed 1. In hotseat
+each player keeps their army when swapping sides. Against the AI the human
+takes the other army. **New setup** restores the custom skirmish settings.
+
+## Combat principles
+
+1. **Make lore playable.** Give each army a way of fighting that follows
+   from its people’s lives, numbers, equipment and terrain. Compare the
+   [five arena rosters](../Factions.md) at the same price. Can players
+   recognise the Giantkin by their numbers, pace and blows with the names
+   hidden? Can they explain why the Reedfolk can change a route?
+2. **Keep the basic turn useful.** Walking, attacking, shooting and defending
+   should still make sense without setting up a power.
+3. **Show the consequence before commitment.** A player should be able to see
+   the target, cells, damage or condition, friendly risk and any blocker.
+4. **Make area effects matter to formations.** A tight line protects a
+   shooter but invites a blast. A scattered force gives a rider more openings.
+   Test whether players change their spacing as threats come and go. For a
+   random impact, show the odds before the throw and the actual area after it.
+5. **Give the opponent a response.** Test one setup and one follow-up.
+   Look for a move, formation, timing choice or attack on the source that
+   interrupts it. Watch for repeated control that prevents a stack acting.
+6. **Compare at equal gold from both sides.** Record seed, deployment and
+   army composition. Treat outliers as questions to test with players.
+7. **Build spells around combinations.** Each new spell should change a
+   decision about position, timing, formation or retaliation. Name the move
+   it sets up and a response available to the opponent. Keep standalone
+   damage spells rare. A faction can have one signature blast if it fits.
+
+## Combinations to try at level 4
+
+See the [level 4 playtest assessment](arena-fun.md) for action counts and three positions to investigate.
+
+| Faction | Setup and payoff | Opponent’s response |
+|---|---|---|
+| Cruths | Sound Quick March while the runners are in War Note range. Use the extra reach to flank a target the Tarian has marked. Keep attackers in horn range for the double strike chance. | Fall back beyond the aura or contest the flank. |
+| Tomb Courts | Lay Caltrops with a Siege Engineer. A Wind Caller can cast Tailwind and then slide an enemy onto the spikes with Desert Wind. Use the extra movement to surround it. | Keep the important stack beyond Desert Wind’s three-hex reach. |
+| Giantkin | Drop Scree Fall across an approach. When the first enemy reaches the giants, use Hurl to throw it back across the scree. It has to cross again. | Spread out and approach around the ends. |
+| Veined | Place Barb Snare just short of prey, then use Barbed Tongue in the same turn. A dazed melee stack needs a target already in reach to strike. | Engage the Hunter before it shoots, or leave a screening stack in the pull path. |
+| Reedfolk | Flood the approach with Deep Mire. Fight at the edge and use Ferry Signal to step allies back across the flooded hexes after the Ferrier strikes. | Use ranged pressure or take the dry route. |
+
+### Ideas for later skill choices (not implemented)
+
+Before adding another button, try each idea in place of a shared move on one path. For example, give the Gate Guard a temporary wall and keep Shatterstone on the Avalanche Guard.
+
+| Faction | Proposed power | Combination | Counterplay |
+|---|---|---|---|
+| Cruths | **Echoing Challenge** gives a marked enemy’s challenger one extra retaliation this round. | Tarian holds a gap while the runners flank. | Send a single heavy attacker or shoot past the gap. |
+| Tomb Courts | **Fold the Dunes** exchanges two allied stacks without refreshing their actions. | Send a fast scout forward, then exchange it for a mummy that has yet to act. | Screen the landing hexes or pressure the scout before the exchange. |
+| Giantkin | **Stone Gate** raises a short wall until the end of the next round. It blocks walking for both sides but leaves shots clear. | Hurl a frontliner away from its escorts, then wall off the gap. | Switch to ranged attacks or use Cut Channel to open the wall. |
+| Veined | **Borrowed Fury** lets one stack give up defence until its next turn for a single stronger strike. | Draw the retaliation with a guard, then send in the feeders. | Keep a second stack ready to attack the exposed feeders. |
+| Reedfolk | **False Crossing** makes a fragile reed double of an ally on a nearby open hex. It occupies the hex until hit or the round ends and cannot attack. | Block the last dry route beside Deep Mire. | Clear it with a cheap shot before moving the main stack. |
+
+## Ten-level character playtest
+
+These results predate the level 4 movement powers. All 3,600 preset fights finished. Each faction played 1,440 times across
+three boards and both starting sides. The Cruth combo now includes Tarian
+and ten more runners, so its result reflects both changes.
+
+| Faction | Balanced wins | Focused wins | Combo wins | Win rate |
+|---|---:|---:|---:|---:|
+| Tomb Courts | 360 | 284 | 376 | 70.8% |
+| Giantkin | 285 | 310 | 420 | 70.5% |
+| Veined | 214 | 243 | 165 | 43.2% |
+| Cruths | 220 | 232 | 122 | 39.9% |
+| Reedfolk | 121 | 131 | 117 | 25.6% |
+
+For the level 10 comparison, both sides fielded the same balanced army
+plus the same character. One side took the first option at every choice,
+the other took the second. Each pair played Open Field seeds 1–10 from
+each side. Of 200 fights, 199 finished. One Pass Keeper fight reached
+the turn limit. The second build won 18 of 20 for Auletes and 17 of 20
+for Willow Ferrier. These results compare complete builds, including
+later stat choices. See the [skill trees](special_characters.md).
+
+## Earlier arena results
+
+The recorded win counts below predate the ten-level character trees. The current Cruth combo fields Tarian on the Hook Warden path and ten more runners.
+
+## What to try
+
+Play each trial both ways. Record the trial, side, turn, intended action,
+forecast and outcome. Ask what the other player could have done in response.
+Note the most memorable turn, the most frustrating one and one thing to try
+next. The win counts below are for the first army in 40 computer fights
+per trial, with seeds 1 through 20 from each starting side.
+
+| Trial | First army vs second | Question | First wins |
+|---|---|---|---:|
+| Open Field | Cruths vs Giantkin | Can the riders reach the slingers? | 7 |
+| Narrow Ford | Tomb Courts vs Giantkin | Can a push reopen a trapped crossing? | 12 |
+| Broken Ground | Giantkin vs Veined | Does a detour around blight leave a flank open? | 39 |
+| The Press | Cruths vs Tomb Courts | Can the Hook Warden pull a defender into reach of the riders? | 0 |
+| Stonefall | Giantkin vs Veined | Can a single throw catch several stacks without hitting a giant? | 19 |
+| The Swarm | Veined vs Cruths | Can three elite stacks keep seven cheaper stacks away? | 0 |
+| The Cut | Reedfolk vs Giantkin | Can a screen and a new channel buy the bowmen time? | 1 |
+| The Dead Ground | Veined vs Tomb Courts | Can a Feeder use its bonus before the archers kill it? | 19 |
+
+### Tomb Courts · hold a stack in gas
+
+Deploy a full Tomb Courts crew. Use the Scorpion Riders’ **Venom Gas** on a
+cluster within four hexes. The green cloud covers the target and its neighbours
+through the next round. Crossing is safe. Anyone starting a turn inside takes
+8 damage and deals half damage that turn. Poison then deals 5 damage at the
+start of each of their next three turns, even after they leave. Breathing gas
+again refreshes the poison. Both armies are vulnerable.
+
+Use the Royal Mummies’ **Grave Bind** within three hexes before the victim
+acts. It cannot walk for one turn, so it may breathe the gas twice. It can
+still shoot or strike. Forced movement can rescue a bound stack or bring a
+fleeing one back into the cloud. Each power costs a turn and works once per
+battle per stack. A stack can only be rooted once in a battle.
+
+### Mage blasts
+
+In **Custom armies**, hire a Pharaoh Lich or Storm Callers from the Tomb Courts.
+Try a guard line in front of them, then let a rider through. An adjacent enemy
+prevents casting. Each stack can spend one turn per battle on its blast.
+
+| Caster | Power | Range | Lands on aim | Impact / adjacent damage per caster |
+|---|---|---|---|---|
+| Blight Caller | Spore Burst | 3–5 | 40% | 22 / 12 |
+| Wind Djinn | Sandburst | 3–6 | 50% | 32 / 16 |
+| Storm Caller | Skybreak | 3–6 | 65% | 25 / 13 |
+| Kharim (campaign) | Word of Ruin | 3–6 | 75% | 46 / 24 |
+| Pharaoh Lich | Black Sun | 3–7 | 100% | 95 / 48 |
+
+The remaining chance splits equally among the six neighbours. A blast that
+lands off the board or on an obstacle is lost. The board shows each hex’s
+chance of taking any damage, with allies at risk in red.
+
+Black Sun leaves a purple cloud on the blast hexes through the end of the
+following round. **Every stack** starting its turn inside takes 25 damage,
+including the lich. Crossing the cloud causes no damage. Try pushing an
+enemy back into the cloud before its turn.
+
+### Stonefall · testing a throw
+
+Five giants face seven Veined stacks. In hotseat, advance the three groups
+of grubs together, then replay with gaps between them. Compare an ordinary
+shot with aiming **Shatterstone** at the empty hex between the grubs.
+
+Each Stone Slinger stack carries one brittle stone in addition to its six
+ordinary shots. Once per battle, while unengaged, spend the turn to lob it
+over intervening obstacles at an unobstructed hex 3–6 hexes away.
+
+- Roll once for the whole blast. The stone lands on the aim point half the
+  time. Each of the six neighbouring hexes has a 1 in 12 chance of receiving
+  the impact. A landing off the board or on an obstacle wastes the throw.
+- Each surviving slinger deals 7 damage at impact and 4 to each adjacent
+  stack. Allies take the same damage as enemies. Each stack is hit once at most.
+- The board shows each hex’s chance of taking **any** damage. If all six
+  neighbours are open, the aimed hex has a 100% chance to take damage
+  because even a scattered stone splashes it. Only half the throws deal
+  full damage there. Hovering never changes the roll.
+
+### What the computer actually tried
+
+The ability logs for those eight trials show where to focus a human session.
+
+- Stone Slingers used Shatterstone in 3 of 200 Giantkin fights, twice at
+  Narrow Ford and once on Broken Ground. In Stonefall the AI never threw
+  the brittle stone, so the 19 wins tell us little about its value. Ask
+  players when they would give up an ordinary shot to hit several stacks.
+- Giantkin never used Repel in their 200 fights. Their wins came without
+  the advertised shove. Check whether giving up a giant’s whole attack
+  to protect a slinger ever feels worth it.
+- In The Cut, the Reedfolk used Reed Screen once and Cut Channel zero
+  times across 40 fights. In the first 20, the computer found legal
+  placements for the screen but assigned no value to any placement on
+  98.9% of turns when the Weaver chose another action.
+- In The Press, Bachwr used Drag Out in 8 of 40 fights. Watch whether
+  the rider acts before the target recovers.
+- The Blight Caller used Blight in 24 of 40 Broken Ground fights and
+  only 2 of 40 Swarm fights. Try placing the line one turn earlier.
+
+Start with **The Dead Ground** for a close fight, then try **The Press** to
+see if a human can make the pull work. Narrow Ford uses destructible trees
+to form two crossings. The Dead Ground creates casualties during play.
+Feeders gain 3 attack when an adjacent enemy stack dies. The effect lasts
+through the Feeder’s next turn, and another death refreshes the duration.
+No corpse tokens are placed.
+
+## Repeat the automated screen
+
+From the repository root, run
+
+```sh
+./scripts/build_godot_combat.sh
+godot/native/build/battle_sim data arena 20 --seed 1 > build/arena.csv
+```
+
+The simulator checks every preset against the engine’s prices, slot limits
+and battle roster before running. The matrix pairs each faction with the
+other four, matching balanced against balanced, focused against focused
+and combo against combo. It uses Open Field, Narrow Ford and Broken Ground.
+The CSV reports each starting side separately from army A’s perspective.
+The eight playable trials mix shapes and are a separate sample. For an
+individual trial, pass the two JSON arrays from `data/arena.json` to
+`battle_sim data '<first>' '<second>' 20 --swap --seed 1 --layout <id>`.
+The existing `abilities` mode reports which powers the AI used.
+
+### Five-faction matrix · 18 December 2026
+
+All 3,600 battles finished. Each faction played 1,440 times, including
+480 fights per shape. Counts are wins. Each battle contributes to both
+participants’ sample sizes.
+
+| Faction | Balanced | Focused | Combo | Overall |
+|---|---:|---:|---:|---:|
+| Tomb Courts | 360 | 284 | 386 | 71.5% |
+| Giantkin | 285 | 310 | 423 | 70.7% |
+| The Veined | 214 | 243 | 210 | 46.3% |
+| Cruths | 220 | 232 | 2 | 31.5% |
+| Reedfolk | 121 | 131 | 179 | 29.9% |
+
+The Giantkin combo fields two Frost Giants, two Stone Slingers and a Stone
+Guard. The entire army moves two hexes per turn, yet won 423 of 480.
+Try **The Cut** with a human pilot. Check whether the archers can exploit a
+new crossing before the giants close the distance. If the giants need
+tuning, preserve their low numbers and slow pace.
+
+The [combat proposal](../reports/Combat%20system%20and%20faction%20playtest%20proposal.md)
+flags results outside 40–60% for investigation. The Cruth combo spends
+2,175 gold on level-two Bachwr. The Tomb Courts spend 300 on a level-two
+Hypaspist. Replacing Bachwr with 13 more runners, 5 slingers, 2 blades and
+1 rider for exactly the same gold produced **341 wins in 480** against
+the same combo opponents. This changes troop counts and deployment too.
+Check when the AI uses Drag Out and whether a rider can follow up before
+changing prices. The all-troop balanced and focused trials also favour
+the Tomb Courts. No human judgement or final balance decision is recorded.
+
+## Where the definitions live
+
+- `data/units.json` declares each selectable faction with a `battle` entry.
+  Its optional allies also supply troops and classes. The Tomb Courts use
+  the existing `symmachy` ID with `shariw` and `tombs` allies. Giantkin,
+  Cruths, Veined and Reedfolk use `giantkin`, `cruths`, `below` and `reedfolk`.
+  The campaign’s Northern Warrior still belongs to `ice`. Towns retain their own
+  recruitment lists. New arena troops have zero weekly growth.
+- `data/abilities.json` defines Shatterstone, Desert Wind, Repel, Blight,
+  Reed Screen and Cut Channel. Consume uses
+  the engine’s stack-death event and timed status rules. The arena uses
+  existing unit art as temporary stand-ins.
+- `data/arena.json` holds the armies, seed and trial pairings.
+  `data/combat_layouts.json` holds the boards. The old Python scratchpad
+  does not run these rules.

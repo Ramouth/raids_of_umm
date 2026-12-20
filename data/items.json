@@ -2,6 +2,7 @@
   "items": [
     {
       "id": "scarab_amulet",
+      "power": "item_rally",
       "name": "Scarab Amulet",
       "slot": "amulet",
       "cursed": false,
@@ -15,6 +16,7 @@
     },
     {
       "id": "veil_of_sands",
+      "power": "item_ward",
       "name": "Veil of Sands",
       "slot": "armor",
       "cursed": false,
@@ -28,6 +30,7 @@
     },
     {
       "id": "obsidian_edge",
+      "power": "item_rally",
       "name": "Obsidian Edge",
       "slot": "weapon",
       "cursed": false,
@@ -41,6 +44,7 @@
     },
     {
       "id": "cursed_eye_of_set",
+      "power": "item_rally",
       "name": "Cursed Eye of Set",
       "slot": "trinket",
       "cursed": true,
@@ -58,6 +62,7 @@
     },
     {
       "id": "serpent_band",
+      "power": "item_march",
       "name": "Serpent Band",
       "slot": "trinket",
       "cursed": false,
@@ -71,6 +76,7 @@
     },
     {
       "id": "oathstone_amulet",
+      "power": "item_rally",
       "name": "Oathstone Amulet",
       "slot": "amulet",
       "cursed": false,
@@ -84,6 +90,7 @@
     },
     {
       "id": "bearhide_cloak",
+      "power": "item_ward",
       "name": "Bearhide Cloak",
       "slot": "armor",
       "cursed": false,
@@ -97,6 +104,7 @@
     },
     {
       "id": "barrow_blade",
+      "power": "item_rally",
       "name": "Barrow Blade",
       "slot": "weapon",
       "cursed": false,
@@ -110,6 +118,7 @@
     },
     {
       "id": "drowned_crown",
+      "power": "item_rally",
       "name": "Drowned Crown",
       "slot": "trinket",
       "cursed": true,
@@ -127,6 +136,7 @@
     },
     {
       "id": "hale_signet",
+      "power": "item_march",
       "name": "Hale Signet",
       "slot": "trinket",
       "cursed": false,
@@ -140,6 +150,7 @@
     },
     {
       "id": "wolfpelt_boots",
+      "power": "item_march",
       "name": "Wolfpelt Boots",
       "slot": "boots",
       "cursed": false,
@@ -153,6 +164,7 @@
     },
     {
       "id": "greyfang_helm",
+      "power": "item_ward",
       "name": "Greyfang Helm",
       "slot": "helm",
       "cursed": false,
@@ -166,6 +178,7 @@
     },
     {
       "id": "listening_shard",
+      "power": "item_ward",
       "name": "Listening Shard",
       "slot": "trinket",
       "cursed": false,
@@ -179,6 +192,7 @@
     },
     {
       "id": "warm_stone",
+      "power": "item_rally",
       "name": "The Warm Stone",
       "slot": "trinket",
       "cursed": true,
@@ -192,6 +206,7 @@
     },
     {
       "id": "red_hand_sword",
+      "power": "item_rally",
       "name": "The Red-Hand Sword",
       "slot": "weapon",
       "cursed": false,
@@ -205,6 +220,7 @@
     },
     {
       "id": "kings_shield",
+      "power": "item_ward",
       "name": "The King's Shield",
       "slot": "trinket",
       "cursed": false,
@@ -218,6 +234,7 @@
     },
     {
       "id": "kings_armour",
+      "power": "item_ward",
       "name": "The King's Armour",
       "slot": "armor",
       "cursed": false,
@@ -231,6 +248,7 @@
     },
     {
       "id": "kings_crown",
+      "power": "item_ward",
       "name": "The King's Crown",
       "slot": "helm",
       "cursed": false,
@@ -248,6 +266,7 @@
     },
     {
       "id": "hermits_seed",
+      "power": "item_march",
       "name": "A Warm Seed",
       "slot": "trinket",
       "cursed": false,

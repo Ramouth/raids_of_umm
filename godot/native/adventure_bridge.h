@@ -1,5 +1,6 @@
 #pragma once
 #include "adventure/AdventureSession.h"
+#include "adventure/SideAI.h"
 #include <nlohmann/json.hpp>
 
 // JSON facade over AdventureSession for the GDExtension (no Godot types here,
@@ -12,16 +13,62 @@ public:
                const std::string& triggers_path = "");
     // A skirmish: the map's "skirmish" sides play each other, turn about
     // (AdventureSession::startSkirmish). → snapshot + lines, or {ok: false, error}.
+    // options: {"control": ["human" | "ai", ...]} by side index; a side left out (or
+    // "") takes the map's "control", else the default: side 0 human, the others ai.
     Json start_skirmish(const std::string& map_path, const std::string& data_dir,
-                        const std::string& encounters_path = "", uint32_t seed = 0);
-    // The snapshot is the active side's view (its hero, fog, treasury, army, towns).
-    // Sides: "versus" (a skirmish), "active_side", "side_count", "winner" (side index,
-    // -1 = undecided or no skirmish; "won"/"lost" stay false in a skirmish) and
-    // "sides": [{index, faction, roster, active, defeated, hero_beaten, towns,
-    //            hero: [q, r] | null (beaten, or not in the active side's sight)}].
+                        const std::string& encounters_path = "", uint32_t seed = 0,
+                        const Json& options = Json::object());
+    // The snapshot is one side's view (its hero, fog, treasury, army, towns): the
+    // viewer's, "viewer_side". That is the active side while a human plays it; while
+    // the computer moves it is the human it attacks, else the last human to have
+    // moved (AdventureSession::viewSide()), so a client never sees the computer's map.
+    // Sides: "versus" (a skirmish), "active_side" (whose turn it is), "side_count",
+    // "winner" (side index, -1 = undecided or no skirmish; "won"/"lost" stay false
+    // in a skirmish) and
+    // "sides": [{index, faction, roster, control ("human" | "ai"), active, defeated,
+    //            hero_beaten, towns (the viewer's own: all; another's: those in sight),
+    //            hero: [q, r] | null (beaten, or not in the viewer's sight)}].
+    // In a skirmish the fog hides what the viewer does not see now: "owners" gives
+    // a site out of sight as neutral (0); "guarded", "defenders" and "encounter_xp"
+    // list only cells in sight; a town or dwelling not the viewer's own carries no
+    // pool, buildings, blockers, gold or growth, and out of sight its owner is 0 and
+    // its roster the map's ("" if the map names none). A story map hides nothing.
     // "encounter" adds "attacker_side" (the active side) and "defender_side" (-1 =
     // neutral guards or a war-band); its type is "hero" or "garrison" for a side's.
+    // In a skirmish it also carries both armies as the battle fields them:
+    //   "attacker", "defender": {side (-1 = guards), hero (bool: its commander is
+    //       there), army: [{id, count, bitten}], held_back: [stacks beyond the
+    //       battle's room; they do not fight], companions: [{id, count: 1, level,
+    //       companion: true}], bonus: {attack, defense, speed, readied_shot}}
+    //   "defending": true when the viewer is the defender and the computer attacks:
+    //       play "defender" against "attacker" and report with resolve_side_battle.
     Json snapshot() const;
+    // The computer's turn (a skirmish side with control "ai" is active). ai_step()
+    // does one thing (a march of a few hexes, a building, a round of recruiting, a
+    // battle); ai_turn() steps until the side's turn is over or it needs a human.
+    // → snapshot (the viewer's) + lines + "ai": {status, side (who acted),
+    //   defender_side, action, path: [cells of the march the viewer could see]}.
+    //   status "acted":  ai_step only; call again.
+    //          "ended":  that side's turn is over; look at "active_side": if its
+    //                    control is "ai" call again, else the human plays.
+    //          "battle": the computer attacks human side defender_side: "encounter"
+    //                    is that battle ("defending": true). Fight it, call
+    //                    resolve_side_battle, then ai_step/ai_turn again.
+    //          "over":   there is a winner.   "human": a human's turn; nothing done.
+    // While the computer is active travel, recruit, build, transfer, set_army,
+    // end_turn, end_day and resolve_encounter refuse ({ok: false} + snapshot).
+    Json ai_step();
+    Json ai_turn();
+    // The result of a battle between two sides, whoever played it (the human as
+    // defender against the computer, or as attacker instead of set_army +
+    // companions_fell + resolve_encounter): survivors of the stacks that fought
+    // ([{id, count}], held-back stacks left out), fallen: {"attacker": [companion
+    // ids], "defender": [...]}, battle: the combat record (null = none).
+    // → snapshot + lines + "battle" (the record with result as the viewer's:
+    //   victory | defeat | retreat, and xp: what the viewer's commander gained) +
+    //   "attacker_xp", "defender_xp". Refused when no side battle is pending.
+    Json resolve_side_battle(bool attacker_won, const Json& attacker_survivors, const Json& defender_survivors,
+                             const Json& fallen = nullptr, const Json& battle = nullptr);
     Json preview(int q, int r) const;
     Json travel(int q, int r);
     Json end_day();
@@ -40,6 +87,7 @@ public:
     Json tip_shown(const std::string& id);   // a combat tip was shown: never again this campaign
     Json set_army(const Json& stacks);
     Json build(int q, int r, const std::string& id);
+    Json use_item(const std::string& id);
     Json equip(const std::string& id);       // commander's paper doll
     Json unequip(const std::string& slot);                              // one per town per day
     Json trade(const std::string& give, const std::string& get, int amount);     // marketplace
@@ -51,6 +99,29 @@ public:
     Json choose_story(const std::string& id);
     Json transfer(int q, int r, const std::string& unit_id, int count, bool to_garrison);
     Json station(const std::string& id, bool stay);
+    // ── The hall: class characters (AdventureSession "The hall") ────────────
+    // A pool is {resource name: amount}, non-zero only. An offer is
+    //   {id, name, title, style, state: "available" | "riding" | "waiting" (fallen,
+    //    healing) | "revive" (fallen, ready), level, price: pool (hire price, or the
+    //    revive fee while waiting / revive), wage: pool (a day, at its level),
+    //    days_left (waiting), unpaid (riding: days in a row), blocker ("" = the
+    //    hero can take it now; else why not)}.
+    // The snapshot: an own town with a hall carries "hall": [offer]; every special
+    //   of class (hired) also has class: true, style, wage, morale_cut (percent off
+    //   attack and defence), morale_pct (100 - cut), field_level (the level it fights
+    //   at), max_level, branches, choice: [{id, name, description}] (open: choose
+    //   with choose_sc_branch; empty = none); "unpaid" is its days unpaid in a row.
+    //   "hall_waiting": [{id, name, title, level, fell, ready_on, days_left,
+    //   revive_fee: pool}], "wages": pool (a day), "max_stacks": troop stacks the
+    //   hero may carry now. battle_companions / encounter companions of a class
+    //   carry "class", "branches" and "morale_cut" (pass them to CombatSession).
+    // hall_offer(q, r) → {ok, hall: [offer]} (ok false: no hall of the viewer's there).
+    // hire_sc / revive_sc (the hero stands in the town) → snapshot + lines, or
+    //   {ok: false, error} + snapshot. choose_sc_branch → snapshot, or {ok: false, error}.
+    Json hall_offer(int q, int r) const;
+    Json hire_sc(int q, int r, const std::string& class_id);
+    Json revive_sc(int q, int r, const std::string& class_id);
+    Json choose_sc_branch(const std::string& sc_id, const std::string& branch_id);
     // Writes the session (+ caller extras, e.g. Godot inventory) to path.
     Json save(const std::string& path, const Json& extra);
     Json load(const std::string& path);   // snapshot + "extra"
@@ -104,6 +175,11 @@ private:
     Json with_lines(Json out);
     void attach_story(Json& out);   // drains the story queue into story / lines / scenes
     Json campaign_json() const;
+    Json pending_json(int viewer) const;         // snapshot "encounter" (null = none)
+    Json view(Json pending, int turn) const;     // the snapshot, called with the viewer active
+    Json ai_reply(const SideAI::Result& result);
+    bool computers_turn() const;                 // a skirmish, and the active side is the computer's
+    Json not_your_turn() const;
     AdventureSession session_;
     Campaign         campaign_;
 };

@@ -8,11 +8,7 @@ int Hero::armySize() const {
     return n;
 }
 
-bool Hero::armyFull() const {
-    for (const auto& slot : army)
-        if (slot.isEmpty()) return false;
-    return true;
-}
+bool Hero::armyFull() const { return armySize() >= std::min(stackRoom, ARMY_SLOTS); }
 
 ArmySlot* Hero::findStack(const std::string& unitId) {
     for (auto& slot : army)
@@ -37,7 +33,8 @@ bool Hero::addUnit(const UnitType* type, int count) {
         return true;
     }
 
-    // Place in first empty slot.
+    // Place in first empty slot, while there is room.
+    if (armyFull()) return false;
     for (auto& slot : army) {
         if (slot.isEmpty()) {
             slot.unitType = type;

@@ -29,13 +29,17 @@
  *     "tiles":[{"q":Q,"r":R,"terrain":"sand","passable":true,"moveCost":1.0},...],
  *     "objects":[{"q":Q,"r":R,"type":"town","name":"..."},...],
  *     "start":{"q":Q,"r":R},    — optional: where the hero sets out
- *     "skirmish":{"sides":[{"start":[Q,R],"roster":"cruths"},...]} }
+ *     "skirmish":{"sides":[{"start":[Q,R],"roster":"cruths","control":"ai"},...]} }
  *                               — optional: the map can be played side against side
+ *                                 ("control" optional: "human" | "ai", see SkirmishSide)
  */
 // One player of a skirmish map: where its hero sets out and the roster it plays.
+// control: who plays it unless the start says otherwise: "human", "ai", or ""
+// (the default: the first side a human, the others the computer).
 struct SkirmishSide {
     HexCoord    start;
     std::string roster;
+    std::string control = {};
 };
 
 

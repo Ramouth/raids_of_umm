@@ -30,6 +30,7 @@ struct WondrousItem {
     std::string id;
     std::string name;
     std::string description;
+    std::string power;         // equipped activation shared by the map and combat
     std::string slot;          // "amulet", "weapon", "armor", "trinket"
     bool        cursed = false;
     // "" = a commander item. "keepsake" = something found and kept to read:

@@ -86,3 +86,39 @@ SUITE("Equipment — auto-battles fight with the army bonus") {
     CHECK(boosted >= plain);
     CHECK_EQ(boosted, 6);
 }
+
+SUITE("Equipment — one map use per side and day survives swaps and saves") {
+    AdventureSession s;
+    WorldMap map;
+    map.clear(9);
+    map.placeObject({{-4, 0}, ObjType::Town, "Home", 1});
+    const std::string path = "/tmp/raids_test_activation_map.json";
+    REQUIRE(!map.saveJson(path));
+    REQUIRE(!s.start(path, "data"));
+    for (auto id : {"wolfpelt_boots", "greyfang_helm", "barrow_blade", "dog_tag"}) s.addItem(id);
+    CHECK(s.useItem("dog_tag"));
+    CHECK(s.useItem("wolfpelt_boots"));
+    for (auto id : {"wolfpelt_boots", "greyfang_helm", "barrow_blade"}) REQUIRE(!s.equip(id));
+    CHECK_EQ(s.armyBonus().itemPowers.size(), size_t(3));
+    const auto moves = s.moves();
+    REQUIRE(!s.useItem("wolfpelt_boots"));
+    CHECK_EQ(s.moves(), moves + 2);
+    REQUIRE(!s.unequip("boots"));
+    CHECK(s.useItem("barrow_blade"));
+    AdventureSession loaded;
+    REQUIRE(!loaded.loadState(s.saveState()));
+    CHECK_EQ(loaded.movesMax(), s.movesMax());
+    CHECK(loaded.useItem("barrow_blade"));
+    loaded.endDay();
+    CHECK_EQ(loaded.moves(), moves);
+    const int wood = loaded.treasury()[Resource::Wood];
+    REQUIRE(!loaded.useItem("barrow_blade"));
+    CHECK_EQ(loaded.treasury()[Resource::Wood], wood + 1);
+    loaded.endDay();
+    const auto explored = loaded.explored().size();
+    REQUIRE(!loaded.useItem("greyfang_helm"));
+    CHECK(loaded.explored().size() > explored);
+    loaded.endDay();
+    CHECK(loaded.useItem("greyfang_helm"));
+    CHECK(!loaded.itemUsedToday());
+}

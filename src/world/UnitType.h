@@ -47,6 +47,7 @@ struct UnitType {
 
     // ── Growth & recruitment ─────────────────────────────────────────────────
     int weeklyGrowth = 0;   // Units added to town dwelling per week
+    int skirmishGold = 0;  // 0 uses the adventure recruitment cost
     ResourcePool cost;      // Per-unit recruitment cost
 
     // ── Abilities (string tags, resolved by combat system) ───────────────────
@@ -76,6 +77,7 @@ struct UnitType {
     std::string textureId;  // ResourceManager key for albedo texture
 
     // Helpers
+    int resistance = 0;  // % reduction to magic, elemental hazards and poison
     bool hasAbility(const std::string& tag) const {
         for (const auto& a : abilities)
             if (a == tag) return true;

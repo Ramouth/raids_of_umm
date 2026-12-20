@@ -48,16 +48,20 @@ struct Hero {
     bool hasMoves()         const { return movesLeft > 0; }
     bool canReach(int steps) const { return steps <= movesLeft; }
 
-    // ── Army (up to 5 stacks: one per row of the battlefield) ───────────────
-    // A hero rides with at most 5 troop stacks and 2 companions (design rule,
-    // 2026-10-09); AdventureSession enforces both.
-    static constexpr int ARMY_SLOTS = 5;
+    // ── Army (ArmyRule: 7 slots, 2 of them flexible) ─────────────────────────
+    // ARMY_SLOTS is the storage: every slot an army may fill with troops. How
+    // many stacks this hero may hold now is stackRoom: STORY_STACKS (5) on a
+    // story map (and the SDL slice), ArmyRule::stackRoom(riding characters) in
+    // a skirmish; AdventureSession keeps it up to date.
+    static constexpr int ARMY_SLOTS   = ArmyRule::SLOTS;
+    static constexpr int STORY_STACKS = 5;
     std::array<ArmySlot, ARMY_SLOTS> army{};
+    int stackRoom = STORY_STACKS;
 
     // Number of non-empty slots.
     int  armySize() const;
 
-    // True when all ARMY_SLOTS slots are occupied.
+    // True when stackRoom stacks ride.
     bool armyFull() const;
 
     // Find an existing stack of this unit type (first match), or nullptr.

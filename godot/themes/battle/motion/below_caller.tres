@@ -1,0 +1,20 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/below_caller.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+faction = "below"
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(42, 24, 238, 252), Rect2i(354, 23, 239, 255), Rect2i(668, 16, 242, 261), Rect2i(978, 13, 242, 265), Rect2i(41, 331, 237, 261), Rect2i(357, 334, 235, 259), Rect2i(669, 328, 236, 266), Rect2i(980, 328, 242, 264), Rect2i(48, 666, 220, 229), Rect2i(339, 644, 228, 254), Rect2i(652, 646, 278, 255), Rect2i(971, 656, 242, 245), Rect2i(27, 957, 240, 263), Rect2i(334, 954, 248, 266), Rect2i(651, 986, 239, 233), Rect2i(972, 992, 244, 226)])
+pose_offsets = {10: Vector2(17, 0)}
+reference_height = 261.0
+seconds_per_hex = 0.240
+walk_cycle_seconds = 0.620
+windup = 0.24
+recovery = 0.19
+hit_seconds = 0.31
+slash = false
+projectile = "orb"
+release = Vector2(26, -34)

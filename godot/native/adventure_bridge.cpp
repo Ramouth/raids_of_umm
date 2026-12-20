@@ -1,4 +1,5 @@
 #include "adventure_bridge.h"
+#include "adventure/SideAI.h"
 #include <set>
 #include <fstream>
 #include <cmath>
@@ -31,6 +32,26 @@ Json itemJson(const ResourceManager& resources, const std::string& id) {
     return {{"id", id}, {"name", item->name}, {"kind", item->isKeepsake() ? "keepsake" : "commander"},
             {"text", item->isKeepsake() ? item->text : item->description}};
 }
+// A character as a battle fields it (CombatSession army entry): a class
+// character carries "class", its branches and its unpaid morale cut.
+Json companion_json(const AdventureSession& s, const AdventureSession::Companion& c) {
+    Json out = {{"id", c.id}, {"count", 1}, {"level", c.level}, {"companion", true}};
+    if (s.isClassCharacter(c.id)) {
+        out["class"] = c.id;
+        out["branches"] = c.branches;
+        out["morale_cut"] = c.moraleCut;
+    }
+    return out;
+}
+
+// One class at a hall (AdventureSession::HallOffer).
+Json offer_json(const AdventureSession::HallOffer& o) {
+    return {{"id", o.id}, {"name", o.name}, {"title", o.title}, {"style", o.style},
+            {"state", AdventureSession::hallStateName(o.state)}, {"level", o.level},
+            {"price", pool(o.price)}, {"wage", pool(o.wage)}, {"days_left", o.daysLeft},
+            {"unpaid", o.unpaidDays}, {"blocker", o.blocker}};
+}
+
 } // namespace
 
 Json AdventureBridge::start(const std::string& map_path, const std::string& data_dir,
@@ -42,17 +63,35 @@ Json AdventureBridge::start(const std::string& map_path, const std::string& data
 }
 
 Json AdventureBridge::start_skirmish(const std::string& map_path, const std::string& data_dir,
-                                     const std::string& encounters_path, uint32_t seed) {
-    if (auto err = session_.startSkirmish(map_path, data_dir, encounters_path, seed))
+                                     const std::string& encounters_path, uint32_t seed, const Json& options) {
+    AdventureSession::SkirmishOptions wanted;
+    if (options.is_object() && options.contains("control")) {
+        if (!options["control"].is_array()) return {{"ok", false}, {"error", "options.control is a list: \"human\" or \"ai\" per side."}};
+        for (const auto& who : options["control"]) wanted.control.push_back(who.is_string() ? who.get<std::string>() : std::string("?"));
+    }
+    if (auto err = session_.startSkirmish(map_path, data_dir, encounters_path, seed, wanted))
         return {{"ok", false}, {"error", *err}};
     return with_lines(snapshot());
+}
+
+bool AdventureBridge::computers_turn() const {
+    return session_.versus() && session_.winner() < 0 && session_.sideIsAI(session_.activeSide());
+}
+
+Json AdventureBridge::not_your_turn() const {
+    Json out = snapshot();
+    out["ok"] = false;
+    out["error"] = "It is the computer's turn.";
+    return out;
 }
 
 Json AdventureBridge::with_lines(Json out) {
     attach_story(out);
     Json ups = Json::array();            // level-ups since the last reply: the UI pops them up
-    for (const auto& u : session_.drainLevelUps())
+    const int viewer = session_.viewSide();      // the viewer's own: a computer's level-ups are not shown
+    for (const auto& u : session_.viewedBy(viewer, [&] { return session_.drainLevelUps(); }))
         ups.push_back({{"level", u.level}, {"skill", u.skill}, {"text", u.text}});
+    if (viewer != session_.activeSide()) session_.drainLevelUps();
     out["level_ups"] = ups;
     return out;
 }
@@ -73,14 +112,71 @@ void AdventureBridge::attach_story(Json& out) {
 }
 
 Json AdventureBridge::snapshot() const {
+    // The battle about to be fought is the active side's; everything else is the
+    // viewer's (the same side, unless the computer is moving: see viewSide()).
+    const int viewer = session_.viewSide();
+    Json pending = pending_json(viewer);
+    const int turn = session_.activeSide();
+    return session_.viewedBy(viewer, [&] { return view(std::move(pending), turn); });
+}
+
+Json AdventureBridge::pending_json(int viewer) const {
+    Json pending = nullptr;
+    if (auto at = session_.pendingEncounter()) {
+        const auto* enc = session_.encounterAt(*at);
+        const MapObjectDef* obj = session_.map().objectAt(*at);
+        const auto* rival = session_.rivalAt(*at);
+        const int defender = session_.pendingDefender();   // another side's hero or garrison: -1 = not a side
+        const bool hero = defender >= 0 && !session_.side(defender).heroBeaten && session_.side(defender).hero.pos == *at;
+        std::string type = rival ? (session_.pendingIsAmbush() ? "ambush" : "rival")
+                         : defender >= 0 ? (hero ? "hero" : "garrison")
+                         : obj && obj->type == ObjType::OldMine ? "old_mine" : "guard";
+        pending = {{"cell", cell(*at)}, {"name", rival ? rival->name : obj ? obj->name : ""},
+                   {"type", type},
+                   {"guards", enc ? Json::parse(enc->guardsJson) : Json::array()},
+                   {"reward", enc ? pool(enc->reward) : Json::object()},
+                   {"item", enc ? enc->item : ""},
+                   {"items", enc ? Json(enc->items) : Json::array()},
+                   {"layout", enc ? enc->layout : std::string("field")},   // pass to CombatSession.start
+                   {"xp", session_.encounterXp(*at)},
+                   // Whose armies meet: the attacker is the active side; "guards" are the defender's.
+                   {"attacker_side", session_.activeSide()}, {"defender_side", defender}};
+        if (session_.versus()) {             // both armies in full, whichever of them the viewer plays
+            auto side_json = [&](const AdventureSession::BattleSide& s) {
+                auto stacks = [](const std::vector<AdventureSession::Stack>& army) {
+                    Json out = Json::array();
+                    for (const auto& st : army) out.push_back({{"id", st.id}, {"count", st.count}, {"bitten", st.bitten}});
+                    return out;
+                };
+                Json companions = Json::array();
+                for (const auto& c : s.companions) companions.push_back(companion_json(session_, c));
+                return Json{{"side", s.side}, {"hero", s.hero}, {"army", stacks(s.army)}, {"held_back", stacks(s.heldBack)},
+                            {"companions", companions},
+                            {"bonus", {{"attack", s.bonus.attack}, {"defense", s.bonus.defense}, {"speed", s.bonus.speed},
+                                       {"readied_shot", s.bonus.readiedShot}, {"item_powers", s.bonus.itemPowers}}}};
+            };
+            const auto battle = session_.pendingBattle();
+            pending["attacker"] = side_json(battle->attacker);
+            pending["defender"] = side_json(battle->defender);
+            pending["defending"] = defender >= 0 && defender == viewer && viewer != session_.activeSide();
+        }
+    }
+    return pending;
+}
+
+// The snapshot with the viewer as the active side (snapshot() arranges that);
+// `turn` is the side whose turn it really is.
+Json AdventureBridge::view(Json pending, int turn) const {
+    const bool versus = session_.versus();
+    auto seen = [&](const HexCoord& c) { return !versus || session_.isVisible(c); };   // a skirmish hides what is out of sight
     Json owners = Json::array();
     for (const auto& [coord, ctrl] : session_.control())
-        owners.push_back({coord.q, coord.r, ctrl.ownerFaction});
+        owners.push_back({coord.q, coord.r, seen(coord) ? ctrl.ownerFaction : Faction::Neutral});
     Json guarded = Json::array();
     Json defenders = Json::array();
     Json encounter_xp = Json::array();   // [q, r, xp]: what beating each camp is worth
     for (const auto& obj : session_.map().objects())
-        if (session_.isEncounter(obj.pos)) {
+        if (seen(obj.pos) && session_.isEncounter(obj.pos)) {
             guarded.push_back(cell(obj.pos));
             defenders.push_back({{"cell", cell(obj.pos)}, {"army", Json::parse(session_.encounterAt(obj.pos)->guardsJson)}});
             encounter_xp.push_back({obj.pos.q, obj.pos.r, session_.encounterXp(obj.pos)});
@@ -111,6 +207,17 @@ Json AdventureBridge::snapshot() const {
         for (const auto& id : t->buildings) built.push_back(id);
         Json blockers = Json::object();          // why each unbuilt building cannot go up today
         Json locked = Json::array();             // units whose dwelling is missing
+        if (versus && session_.owner(obj.pos) != mine) {   // another's, or nobody's: no detail, and its holder only in sight
+            towns.push_back({{"cell", cell(obj.pos)}, {"name", obj.name},
+                             {"owner", seen(obj.pos) ? session_.owner(obj.pos) : Faction::Neutral},
+                             {"roster", seen(obj.pos) ? session_.townRoster(obj.pos) : obj.type == ObjType::Town ? obj.kind : std::string{}},
+                             {"pool", Json::object()}, {"buildings", Json::array()}, {"blockers", Json::object()},
+                             {"locked", Json::array()}, {"built_today", false}, {"built_today_name", ""},
+                             {"title", [&] { const TownDef* d = session_.resources().townDef(obj.name); return d ? d->title : std::string{}; }()},
+                             {"art", [&] { const TownDef* d = session_.resources().townDef(obj.name); return d ? d->art : std::string{}; }()},
+                             {"gold", 0}, {"growth_bonus", 0.0}});
+            continue;
+        }
         const std::string roster = session_.townRoster(obj.pos);
         if (obj.type == ObjType::Town && session_.owner(obj.pos) == mine) {
             rosters.insert(roster);
@@ -132,6 +239,11 @@ Json AdventureBridge::snapshot() const {
                          {"art", [&] { const TownDef* d = session_.resources().townDef(obj.name); return d ? d->art : std::string{}; }()},
                          {"gold", obj.type == ObjType::Town ? session_.townGold(obj.pos) : 0},
                          {"growth_bonus", session_.growthBonus(obj.pos)}});
+        if (session_.hasHall(obj.pos)) {     // its hall's classes (AdventureSession::hallOffer)
+            Json hall = Json::array();
+            for (const auto& o : session_.hallOffer(obj.pos)) hall.push_back(offer_json(o));
+            towns.back()["hall"] = hall;
+        }
     }
     Json building_defs = Json::array();
     for (const auto& roster : rosters)
@@ -139,7 +251,8 @@ Json AdventureBridge::snapshot() const {
         building_defs.push_back({{"id", b->id}, {"faction", b->faction}, {"name", b->name}, {"description", b->description},
                                  {"cost", pool(b->cost)}, {"requires", b->requires}, {"unlocks", b->unlocks},
                                  {"income", b->income}, {"growth", b->growth}, {"market", b->market},
-                                 {"attack_bonus", b->attackBonus}, {"readied_shot", b->readiedShot}});
+                                 {"attack_bonus", b->attackBonus}, {"readied_shot", b->readiedShot},
+                                 {"hires_specials", b->hiresSpecials}});
     Json quests = Json::array();
     for (const auto& q : session_.scenario().quests())
         quests.push_back({{"id", q.id}, {"title", q.title}, {"text", q.text},
@@ -190,15 +303,39 @@ Json AdventureBridge::snapshot() const {
                             {"unpaid", sc.unpaidDays}, {"upkeep", session_.upkeepOf(sc)},
                             {"wounded_until", sc.woundedUntil}, {"wounded", session_.isWounded(sc)},
                             {"abilities", abilities}});
+        if (const SCClassDef* cls = session_.resources().scClass(sc.id)) {   // hired at a hall
+            Json choice = Json::array();
+            for (const auto& id : session_.openChoice(sc))
+                for (const auto& node : cls->tree)
+                    for (const auto& option : node.choice)
+                        if (option.id == id) choice.push_back({{"id", id}, {"name", option.name}, {"description", option.description}});
+            Json& j = specials.back();
+            j["class"] = true;
+            j["style"] = cls->style;
+            j["wage"] = pool(session_.wageOf(sc));
+            j["morale_cut"] = session_.moraleCut(sc);
+            j["morale_pct"] = 100 - session_.moraleCut(sc);
+            j["field_level"] = session_.fieldLevel(sc);
+            j["max_level"] = cls->maxLevel;
+            j["branches"] = sc.branches;
+            j["choice"] = choice;
+        }
     }
+    Json hall_waiting = Json::array();   // class characters back at their hall: fallen (revive) or left unpaid (hire again)
+    for (const auto& sc : session_.atHall())
+        hall_waiting.push_back({{"id", sc.id}, {"name", sc.name}, {"title", sc.title}, {"level", sc.level},
+                                {"fell", sc.fell}, {"ready_on", sc.readyOn},
+                                {"days_left", sc.fell ? std::max(0, sc.readyOn - session_.day()) : 0},
+                                {"revive_fee", sc.fell ? pool(session_.reviveFee(sc.id, sc.level)) : Json::object()}});
     Json departed = Json::array();       // companions gone for now: waiting (stayed behind) or left
     for (const auto& sc : session_.departedSpecials())
         departed.push_back({{"id", sc.id}, {"name", sc.name}, {"title", sc.title}, {"level", sc.level},
                             {"waiting", sc.waiting}});
     Json battle_companions = Json::array();
-    for (const auto& c : session_.battleCompanions())
-        battle_companions.push_back({{"id", c.id}, {"count", 1}, {"level", c.level}, {"companion", true},
-                                   {"morale", session_.scenario().morale(c.id)}});
+    for (const auto& c : session_.battleCompanions()) {
+        battle_companions.push_back(companion_json(session_, c));
+        battle_companions.back()["morale"] = session_.scenario().morale(c.id);
+    }
     auto rivalRoster = [&](const AdventureSession::Rival& r) {
         auto roster = session_.townRoster(r.home);
         if (roster.empty() && !r.army.empty())
@@ -238,40 +375,27 @@ Json AdventureBridge::snapshot() const {
     if (auto at = session_.pendingChest())
         if (const auto* p = session_.pickupAt(*at))
             chest = {{"cell", cell(*at)}, {"gold", p->reward[Resource::Gold]}, {"xp", p->xp}};
-    Json pending = nullptr;
-    if (auto at = session_.pendingEncounter()) {
-        const auto* enc = session_.encounterAt(*at);
-        const MapObjectDef* obj = session_.map().objectAt(*at);
-        const auto* rival = session_.rivalAt(*at);
-        const int defender = session_.pendingDefender();   // another side's hero or garrison: -1 = not a side
-        const bool hero = defender >= 0 && !session_.side(defender).heroBeaten && session_.side(defender).hero.pos == *at;
-        std::string type = rival ? (session_.pendingIsAmbush() ? "ambush" : "rival")
-                         : defender >= 0 ? (hero ? "hero" : "garrison")
-                         : obj && obj->type == ObjType::OldMine ? "old_mine" : "guard";
-        pending = {{"cell", cell(*at)}, {"name", rival ? rival->name : obj ? obj->name : ""},
-                   {"type", type},
-                   {"guards", enc ? Json::parse(enc->guardsJson) : Json::array()},
-                   {"reward", enc ? pool(enc->reward) : Json::object()},
-                   {"item", enc ? enc->item : ""},
-                   {"items", enc ? Json(enc->items) : Json::array()},
-                   {"layout", enc ? enc->layout : std::string("field")},   // pass to CombatSession.start
-                   {"xp", session_.encounterXp(*at)},
-                   // Whose armies meet: the attacker is the active side; "guards" are the defender's.
-                   {"attacker_side", session_.activeSide()}, {"defender_side", defender}};
-    }
-    Json sides = Json::array();          // every side, as the active side sees it
+    const int viewer = session_.activeSide();
+    Json sides = Json::array();          // every side, as the viewer sees it
     for (int i = 0; i < session_.sideCount(); ++i) {
         const Side& s = session_.side(i);
         const bool onMap = !s.heroBeaten && !s.defeated;
-        const bool seen = onMap && (i == session_.activeSide() || session_.isVisible(s.hero.pos));
+        const bool inSight = onMap && (i == viewer || session_.isVisible(s.hero.pos));
+        // Another side's hero: beaten as far as the viewer knows (it beat it, or the side is out).
+        const Side::Sighting* sighting = i == viewer ? nullptr : session_.heroSeen(i);
+        const bool beaten = i == viewer ? s.heroBeaten : s.defeated || (sighting && sighting->beaten);
+        int held = 0;                    // its towns: all of the viewer's own, of another's those in sight
+        for (const auto& obj : session_.map().objects())
+            held += obj.type == ObjType::Town && session_.owner(obj.pos) == s.faction && (i == viewer || seen(obj.pos));
         sides.push_back({{"index", i}, {"faction", s.faction}, {"roster", s.roster},
-                         {"active", i == session_.activeSide()}, {"defeated", s.defeated},
-                         {"hero_beaten", s.heroBeaten}, {"towns", session_.townsHeld(s.faction)},
-                         {"hero", seen ? cell(s.hero.pos) : Json(nullptr)}});
+                         {"control", s.ai ? "ai" : "human"},
+                         {"active", i == turn}, {"defeated", s.defeated},
+                         {"hero_beaten", beaten}, {"towns", held},
+                         {"hero", inSight ? cell(s.hero.pos) : Json(nullptr)}});
     }
     return {
         {"ok", true},
-        {"versus", session_.versus()}, {"active_side", session_.activeSide()},
+        {"versus", session_.versus()}, {"active_side", turn}, {"viewer_side", viewer},
         {"side_count", session_.sideCount()}, {"sides", sides}, {"winner", session_.winner()},
         {"day", session_.day()}, {"week", session_.week()},
         {"day_of_week", session_.dayOfWeek()}, {"month", session_.month()},
@@ -322,8 +446,9 @@ Json AdventureBridge::snapshot() const {
         {"market", session_.hasMarket()},
         {"army_bonus", [&] {
             auto b = session_.armyBonus();
-            return Json{{"attack", b.attack}, {"defense", b.defense}, {"speed", b.speed}, {"readied_shot", b.readiedShot}};
+            return Json{{"attack", b.attack}, {"defense", b.defense}, {"speed", b.speed}, {"readied_shot", b.readiedShot}, {"item_powers", b.itemPowers}};
         }()},
+        {"item_used_today", session_.itemUsedToday()},
         {"equipped", [&] {
             Json slots = Json::object();
             for (const auto& slot : AdventureSession::equipSlots()) {
@@ -344,7 +469,9 @@ Json AdventureBridge::snapshot() const {
         {"specials", specials},
         {"departed", departed},
         {"max_riding", AdventureSession::MAX_RIDING},
-        {"max_stacks", Hero::ARMY_SLOTS},
+        {"max_stacks", session_.stackRoom()},
+        {"hall_waiting", hall_waiting},
+        {"wages", pool(session_.wagesPerDay())},
         {"battle_companions", battle_companions},
         {"upkeep", session_.upkeepPerDay()},
         {"rival_moves", moves},
@@ -360,6 +487,7 @@ Json AdventureBridge::preview(int q, int r) const {
 }
 
 Json AdventureBridge::travel(int q, int r) {
+    if (computers_turn()) return not_your_turn();
     Json steps = Json::array();
     for (const auto& step : session_.travel({q, r}))
         steps.push_back({{"cell", cell(step.cell)}, {"capture", step.capture},
@@ -386,6 +514,7 @@ Json AdventureBridge::resolve_encounter(bool victory, const Json& enemy_survivor
             survivors->push_back({stack["id"], stack["count"]});
         }
     }
+    if (computers_turn()) return not_your_turn();   // its attack on you: resolve_side_battle
     if (session_.encounterAwaitsChoice()) {
         Json out = snapshot();
         out["ok"] = false;
@@ -424,6 +553,14 @@ Json AdventureBridge::companions_fell(const Json& fallen, bool lost) {
     return with_lines(snapshot());
 }
 
+Json AdventureBridge::use_item(const std::string& id) {
+    if (computers_turn()) return not_your_turn();
+    auto err = session_.useItem(id);
+    Json out = snapshot();
+    if (err) { out["ok"] = false; out["error"] = *err; }
+    return out;
+}
+
 Json AdventureBridge::equip(const std::string& id) {
     auto err = session_.equip(id);
     Json out = snapshot();
@@ -439,6 +576,7 @@ Json AdventureBridge::unequip(const std::string& slot) {
 }
 
 Json AdventureBridge::build(int q, int r, const std::string& id) {
+    if (computers_turn()) return not_your_turn();
     auto err = session_.build({q, r}, id);
     Json out = snapshot();
     if (err) { out["ok"] = false; out["error"] = *err; }
@@ -469,6 +607,7 @@ Json AdventureBridge::trade_quote(const std::string& give, const std::string& ge
 }
 
 Json AdventureBridge::set_army(const Json& stacks) {
+    if (computers_turn()) return not_your_turn();
     std::vector<AdventureSession::Stack> out;
     for (const auto& s : stacks) out.push_back({s.value("id", ""), s.value("count", 0), s.value("bitten", false)});
     session_.setArmy(out);
@@ -476,6 +615,7 @@ Json AdventureBridge::set_army(const Json& stacks) {
 }
 
 Json AdventureBridge::recruit(int q, int r, const std::string& unit_id, int count) {
+    if (computers_turn()) return not_your_turn();
     auto err = session_.recruit({q, r}, unit_id, count);
     Json out = snapshot();
     if (err) { out["ok"] = false; out["error"] = *err; }
@@ -497,6 +637,7 @@ Json AdventureBridge::accept_offer(const std::string& id) {
 }
 
 Json AdventureBridge::transfer(int q, int r, const std::string& unit_id, int count, bool to_garrison) {
+    if (computers_turn()) return not_your_turn();
     auto err = session_.transfer({q, r}, unit_id, count, to_garrison);
     Json out = snapshot();
     if (err) { out["ok"] = false; out["error"] = *err; }
@@ -512,6 +653,37 @@ Json AdventureBridge::buy_fieldwork(const std::string& kind) {
 
 Json AdventureBridge::choose_path(const std::string& id) {
     auto err = session_.choosePath(id);
+    Json out = snapshot();
+    if (err) { out["ok"] = false; out["error"] = *err; }
+    return out;
+}
+
+Json AdventureBridge::hall_offer(int q, int r) const {
+    if (!session_.hasHall({q, r})) return {{"ok", false}, {"error", "There is no hall of yours here."}, {"hall", Json::array()}};
+    Json hall = Json::array();
+    for (const auto& o : session_.hallOffer({q, r})) hall.push_back(offer_json(o));
+    return {{"ok", true}, {"hall", hall}};
+}
+
+Json AdventureBridge::hire_sc(int q, int r, const std::string& class_id) {
+    if (computers_turn()) return not_your_turn();
+    auto err = session_.hireSpecial({q, r}, class_id);
+    Json out = snapshot();
+    if (err) { out["ok"] = false; out["error"] = *err; }
+    return with_lines(out);
+}
+
+Json AdventureBridge::revive_sc(int q, int r, const std::string& class_id) {
+    if (computers_turn()) return not_your_turn();
+    auto err = session_.reviveSpecial({q, r}, class_id);
+    Json out = snapshot();
+    if (err) { out["ok"] = false; out["error"] = *err; }
+    return with_lines(out);
+}
+
+Json AdventureBridge::choose_sc_branch(const std::string& sc_id, const std::string& branch_id) {
+    if (computers_turn()) return not_your_turn();
+    auto err = session_.chooseBranch(sc_id, branch_id);
     Json out = snapshot();
     if (err) { out["ok"] = false; out["error"] = *err; }
     return out;
@@ -562,6 +734,7 @@ Json AdventureBridge::join_special(const std::string& id) {
 }
 
 Json AdventureBridge::end_day() {
+    if (computers_turn()) return not_your_turn();
     std::string event = session_.endDay();
     Json out = snapshot();
     out["event"] = event;
@@ -569,7 +742,68 @@ Json AdventureBridge::end_day() {
     return with_lines(out);
 }
 
+Json AdventureBridge::ai_step() { return ai_reply(SideAI::step(session_)); }
+Json AdventureBridge::ai_turn() { return ai_reply(SideAI::runTurn(session_)); }
+
+Json AdventureBridge::ai_reply(const SideAI::Result& result) {
+    static const char* kStatus[] = {"acted", "ended", "battle", "over", "human"};
+    Json out = with_lines(snapshot());
+    const int viewer = session_.viewSide();
+    Json path = Json::array();           // the march, where the viewer could see it
+    session_.viewedBy(viewer, [&] {
+        for (const auto& c : result.path)
+            if (session_.isVisible(c)) path.push_back(cell(c));
+        return 0;
+    });
+    out["ai"] = {{"status", kStatus[static_cast<int>(result.status)]}, {"side", result.side},
+                 {"defender_side", result.defender}, {"action", result.action}, {"path", path}};
+    return out;
+}
+
+Json AdventureBridge::resolve_side_battle(bool attacker_won, const Json& attacker_survivors, const Json& defender_survivors,
+                                          const Json& fallen, const Json& battle) {
+    auto refuse = [&](const std::string& why) {
+        Json out = snapshot();
+        out["ok"] = false;
+        out["error"] = why;
+        return out;
+    };
+    const int defender = session_.pendingDefender();
+    if (defender < 0) return refuse("No battle between two sides is pending.");
+    AdventureSession::BattleOutcome outcome;
+    outcome.attackerWon = attacker_won;
+    auto stacks = [](const Json& list, std::vector<AdventureSession::Stack>& out) {
+        if (!list.is_array()) return false;
+        for (const auto& st : list) {
+            if (!st.is_object() || !st.contains("id") || !st["id"].is_string() || !st.contains("count")
+                    || !st["count"].is_number_integer() || st["count"].get<long long>() < 0
+                    || st["count"].get<long long>() > std::numeric_limits<int>::max())
+                return false;
+            out.push_back({st["id"], st["count"], st.value("bitten", false)});
+        }
+        return true;
+    };
+    if (!stacks(attacker_survivors, outcome.attacker) || !stacks(defender_survivors, outcome.defender))
+        return refuse("Survivors are lists of {id, count}.");
+    if (fallen.is_object()) {
+        for (const auto& id : fallen.value("attacker", Json::array())) if (id.is_string()) outcome.attackerFallen.push_back(id);
+        for (const auto& id : fallen.value("defender", Json::array())) if (id.is_string()) outcome.defenderFallen.push_back(id);
+    }
+    const int viewer = session_.viewSide();      // whose result screen this is
+    session_.resolveBattle(outcome);
+    Json out = snapshot();
+    Json record = battle.is_object() ? battle : Json::object();
+    const bool viewerWon = viewer == defender ? !attacker_won : attacker_won;
+    record["result"] = viewerWon ? "victory" : record.value("result", "") == "retreat" ? "retreat" : "defeat";
+    record["xp"] = viewer == defender ? session_.lastSpoils().defenderXp : session_.lastSpoils().xp;
+    out["battle"] = record;
+    out["attacker_xp"] = session_.lastSpoils().xp;
+    out["defender_xp"] = session_.lastSpoils().defenderXp;
+    return with_lines(out);
+}
+
 Json AdventureBridge::end_turn() {
+    if (computers_turn()) return not_your_turn();
     const auto turn = session_.endTurn();
     Json out = snapshot();
     if (!turn.error.empty()) { out["ok"] = false; out["error"] = turn.error; return out; }

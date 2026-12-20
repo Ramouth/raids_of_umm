@@ -1,0 +1,1476 @@
+mode,cooldown_or_swap,layout,faction,opponent,games,wins,win_pct,median_rounds,p95_rounds,over20,longest,thorn_lash_casts,turns,slowed_turns,rooted_turns,dazed_turns,defends
+balanced,2,all,below,all,320,111,34.69,8.0,11,0,16,0,6798,0,47,0,59
+balanced,2,all,below,cruths,80,34,42.5,6.5,9,0,11,0,1418,0,0,0,1
+balanced,2,all,below,giantkin,80,18,22.5,10.0,13,0,16,0,2156,0,0,0,9
+balanced,2,all,below,reedfolk,80,16,20.0,8.0,10,0,11,0,1633,0,0,0,10
+balanced,2,all,below,symmachy,80,43,53.75,7.0,10,0,12,0,1591,0,47,0,39
+balanced,2,all,cruths,all,320,142,44.38,7.0,11,0,12,0,6893,0,32,0,37
+balanced,2,all,cruths,below,80,46,57.5,6.5,9,0,11,0,1699,0,0,0,0
+balanced,2,all,cruths,giantkin,80,26,32.5,9.0,12,0,12,0,1931,0,0,0,3
+balanced,2,all,cruths,reedfolk,80,17,21.25,6.0,9,0,9,0,1646,0,0,0,4
+balanced,2,all,cruths,symmachy,80,53,66.25,6.5,10,0,12,0,1617,0,32,0,30
+balanced,2,all,giantkin,all,320,210,65.62,9.0,13,0,16,0,7438,0,42,0,165
+balanced,2,all,giantkin,below,80,62,77.5,10.0,13,0,16,0,2065,0,0,0,16
+balanced,2,all,giantkin,cruths,80,54,67.5,9.0,12,0,12,0,1705,0,0,0,31
+balanced,2,all,giantkin,reedfolk,80,32,40.0,9.0,14,0,16,0,1810,0,0,0,53
+balanced,2,all,giantkin,symmachy,80,62,77.5,9.0,13,0,14,0,1858,0,42,0,65
+balanced,2,all,reedfolk,all,320,245,76.56,8.0,11,0,16,0,7677,0,52,0,56
+balanced,2,all,reedfolk,below,80,64,80.0,8.0,10,0,11,0,1899,0,0,0,5
+balanced,2,all,reedfolk,cruths,80,63,78.75,6.0,9,0,9,0,1511,0,0,0,8
+balanced,2,all,reedfolk,giantkin,80,48,60.0,9.0,14,0,16,0,2535,0,0,0,5
+balanced,2,all,reedfolk,symmachy,80,70,87.5,7.0,9,0,10,0,1732,0,52,0,38
+balanced,2,all,symmachy,all,320,92,28.75,7.0,12,0,14,0,7616,0,0,0,64
+balanced,2,all,symmachy,below,80,37,46.25,7.0,10,0,12,0,1872,0,0,0,18
+balanced,2,all,symmachy,cruths,80,27,33.75,6.5,10,0,12,0,1614,0,0,0,21
+balanced,2,all,symmachy,giantkin,80,18,22.5,9.0,13,0,14,0,2336,0,0,0,11
+balanced,2,all,symmachy,reedfolk,80,10,12.5,7.0,9,0,10,0,1794,0,0,0,14
+balanced,2,broken_ground,below,all,80,30,37.5,8.0,11,0,16,0,1878,0,10,0,22
+balanced,2,broken_ground,below,cruths,20,12,60.0,7.0,9,0,10,0,414,0,0,0,0
+balanced,2,broken_ground,below,giantkin,20,3,15.0,9.0,12,0,16,0,563,0,0,0,8
+balanced,2,broken_ground,below,reedfolk,20,4,20.0,8.0,9,0,10,0,460,0,0,0,7
+balanced,2,broken_ground,below,symmachy,20,11,55.0,7.5,12,0,12,0,441,0,10,0,7
+balanced,2,broken_ground,cruths,all,80,18,22.5,7.0,10,0,12,0,1701,0,5,0,10
+balanced,2,broken_ground,cruths,below,20,8,40.0,7.0,9,0,10,0,446,0,0,0,0
+balanced,2,broken_ground,cruths,giantkin,20,0,0.0,8.0,9,0,11,0,409,0,0,0,2
+balanced,2,broken_ground,cruths,reedfolk,20,2,10.0,6.0,9,0,9,0,403,0,0,0,0
+balanced,2,broken_ground,cruths,symmachy,20,8,40.0,7.0,12,0,12,0,443,0,5,0,8
+balanced,2,broken_ground,giantkin,all,80,60,75.0,9.0,14,0,16,0,2086,0,7,0,72
+balanced,2,broken_ground,giantkin,below,20,17,85.0,9.0,12,0,16,0,560,0,0,0,4
+balanced,2,broken_ground,giantkin,cruths,20,20,100.0,8.0,9,0,11,0,534,0,0,0,16
+balanced,2,broken_ground,giantkin,reedfolk,20,11,55.0,10.5,15,0,16,0,526,0,0,0,34
+balanced,2,broken_ground,giantkin,symmachy,20,12,60.0,9.0,12,0,12,0,466,0,7,0,18
+balanced,2,broken_ground,reedfolk,all,80,60,75.0,8.0,12,0,16,0,2084,0,11,0,25
+balanced,2,broken_ground,reedfolk,below,20,16,80.0,8.0,9,0,10,0,513,0,0,0,4
+balanced,2,broken_ground,reedfolk,cruths,20,18,90.0,6.0,9,0,9,0,407,0,0,0,5
+balanced,2,broken_ground,reedfolk,giantkin,20,9,45.0,10.5,15,0,16,0,698,0,0,0,5
+balanced,2,broken_ground,reedfolk,symmachy,20,17,85.0,7.0,9,0,9,0,466,0,11,0,11
+balanced,2,broken_ground,symmachy,all,80,32,40.0,8.0,12,0,12,0,2112,0,0,0,32
+balanced,2,broken_ground,symmachy,below,20,9,45.0,7.5,12,0,12,0,511,0,0,0,5
+balanced,2,broken_ground,symmachy,cruths,20,12,60.0,7.0,12,0,12,0,485,0,0,0,11
+balanced,2,broken_ground,symmachy,giantkin,20,8,40.0,9.0,12,0,12,0,634,0,0,0,7
+balanced,2,broken_ground,symmachy,reedfolk,20,3,15.0,7.0,9,0,9,0,482,0,0,0,9
+balanced,2,field,below,all,80,30,37.5,7.0,11,0,12,0,1571,0,16,0,17
+balanced,2,field,below,cruths,20,11,55.0,7.0,8,0,9,0,329,0,0,0,1
+balanced,2,field,below,giantkin,20,5,25.0,10.0,12,0,12,0,501,0,0,0,0
+balanced,2,field,below,reedfolk,20,4,20.0,7.5,9,0,10,0,378,0,0,0,2
+balanced,2,field,below,symmachy,20,10,50.0,6.0,10,0,10,0,363,0,16,0,14
+balanced,2,field,cruths,all,80,40,50.0,7.0,11,0,12,0,1670,0,14,0,12
+balanced,2,field,cruths,below,20,9,45.0,7.0,8,0,9,0,402,0,0,0,0
+balanced,2,field,cruths,giantkin,20,12,60.0,9.0,11,0,12,0,504,0,0,0,0
+balanced,2,field,cruths,reedfolk,20,4,20.0,6.0,8,0,8,0,401,0,0,0,2
+balanced,2,field,cruths,symmachy,20,15,75.0,6.0,9,0,10,0,363,0,14,0,10
+balanced,2,field,giantkin,all,80,50,62.5,10.0,12,0,15,0,1702,0,13,0,23
+balanced,2,field,giantkin,below,20,15,75.0,10.0,12,0,12,0,458,0,0,0,11
+balanced,2,field,giantkin,cruths,20,8,40.0,9.0,11,0,12,0,349,0,0,0,0
+balanced,2,field,giantkin,reedfolk,20,9,45.0,10.0,12,0,15,0,455,0,0,0,0
+balanced,2,field,giantkin,symmachy,20,18,90.0,10.0,11,0,11,0,440,0,13,0,12
+balanced,2,field,reedfolk,all,80,63,78.75,7.0,11,0,15,0,1767,0,18,0,12
+balanced,2,field,reedfolk,below,20,16,80.0,7.5,9,0,10,0,439,0,0,0,0
+balanced,2,field,reedfolk,cruths,20,16,80.0,6.0,8,0,8,0,337,0,0,0,0
+balanced,2,field,reedfolk,giantkin,20,11,55.0,10.0,12,0,15,0,583,0,0,0,0
+balanced,2,field,reedfolk,symmachy,20,20,100.0,7.0,9,0,9,0,408,0,18,0,12
+balanced,2,field,symmachy,all,80,17,21.25,7.0,10,0,11,0,1762,0,0,0,10
+balanced,2,field,symmachy,below,20,10,50.0,6.0,10,0,10,0,449,0,0,0,7
+balanced,2,field,symmachy,cruths,20,5,25.0,6.0,9,0,10,0,346,0,0,0,2
+balanced,2,field,symmachy,giantkin,20,2,10.0,10.0,11,0,11,0,533,0,0,0,0
+balanced,2,field,symmachy,reedfolk,20,0,0.0,7.0,9,0,9,0,434,0,0,0,1
+balanced,2,narrow_ford,below,all,80,27,33.75,8.0,13,0,14,0,1799,0,8,0,8
+balanced,2,narrow_ford,below,cruths,20,9,45.0,7.0,9,0,10,0,370,0,0,0,0
+balanced,2,narrow_ford,below,giantkin,20,5,25.0,11.0,14,0,14,0,579,0,0,0,1
+balanced,2,narrow_ford,below,reedfolk,20,3,15.0,8.0,9,0,11,0,437,0,0,0,1
+balanced,2,narrow_ford,below,symmachy,20,10,50.0,7.0,8,0,11,0,413,0,8,0,6
+balanced,2,narrow_ford,cruths,all,80,30,37.5,8.0,11,0,12,0,1748,0,6,0,5
+balanced,2,narrow_ford,cruths,below,20,11,55.0,7.0,9,0,10,0,426,0,0,0,0
+balanced,2,narrow_ford,cruths,giantkin,20,1,5.0,10.0,12,0,12,0,490,0,0,0,1
+balanced,2,narrow_ford,cruths,reedfolk,20,3,15.0,6.5,9,0,9,0,424,0,0,0,0
+balanced,2,narrow_ford,cruths,symmachy,20,15,75.0,7.0,9,0,9,0,408,0,6,0,4
+balanced,2,narrow_ford,giantkin,all,80,56,70.0,10.0,13,0,15,0,1997,0,11,0,55
+balanced,2,narrow_ford,giantkin,below,20,15,75.0,11.0,14,0,14,0,563,0,0,0,0
+balanced,2,narrow_ford,giantkin,cruths,20,19,95.0,10.0,12,0,12,0,474,0,0,0,14
+balanced,2,narrow_ford,giantkin,reedfolk,20,10,50.0,9.0,13,0,15,0,485,0,0,0,18
+balanced,2,narrow_ford,giantkin,symmachy,20,12,60.0,10.0,13,0,14,0,475,0,11,0,23
+balanced,2,narrow_ford,reedfolk,all,80,60,75.0,8.0,11,0,15,0,1961,0,13,0,8
+balanced,2,narrow_ford,reedfolk,below,20,17,85.0,8.0,9,0,11,0,480,0,0,0,1
+balanced,2,narrow_ford,reedfolk,cruths,20,17,85.0,6.5,9,0,9,0,376,0,0,0,0
+balanced,2,narrow_ford,reedfolk,giantkin,20,10,50.0,9.0,13,0,15,0,663,0,0,0,0
+balanced,2,narrow_ford,reedfolk,symmachy,20,16,80.0,7.0,10,0,10,0,442,0,13,0,7
+balanced,2,narrow_ford,symmachy,all,80,27,33.75,7.0,13,0,14,0,1964,0,0,0,17
+balanced,2,narrow_ford,symmachy,below,20,10,50.0,7.0,8,0,11,0,465,0,0,0,3
+balanced,2,narrow_ford,symmachy,cruths,20,5,25.0,7.0,9,0,9,0,422,0,0,0,7
+balanced,2,narrow_ford,symmachy,giantkin,20,8,40.0,10.0,13,0,14,0,614,0,0,0,4
+balanced,2,narrow_ford,symmachy,reedfolk,20,4,20.0,7.0,10,0,10,0,463,0,0,0,3
+balanced,2,open_flanks,below,all,80,24,30.0,7.0,11,0,13,0,1550,0,13,0,12
+balanced,2,open_flanks,below,cruths,20,2,10.0,6.0,9,0,11,0,305,0,0,0,0
+balanced,2,open_flanks,below,giantkin,20,5,25.0,9.0,12,0,13,0,513,0,0,0,0
+balanced,2,open_flanks,below,reedfolk,20,5,25.0,7.0,11,0,11,0,358,0,0,0,0
+balanced,2,open_flanks,below,symmachy,20,12,60.0,7.0,10,0,10,0,374,0,13,0,12
+balanced,2,open_flanks,cruths,all,80,54,67.5,7.0,11,0,12,0,1774,0,7,0,10
+balanced,2,open_flanks,cruths,below,20,18,90.0,6.0,9,0,11,0,425,0,0,0,0
+balanced,2,open_flanks,cruths,giantkin,20,13,65.0,9.0,12,0,12,0,528,0,0,0,0
+balanced,2,open_flanks,cruths,reedfolk,20,8,40.0,7.0,9,0,9,0,418,0,0,0,2
+balanced,2,open_flanks,cruths,symmachy,20,15,75.0,6.0,10,0,10,0,403,0,7,0,8
+balanced,2,open_flanks,giantkin,all,80,44,55.0,9.0,12,0,13,0,1653,0,11,0,15
+balanced,2,open_flanks,giantkin,below,20,15,75.0,9.0,12,0,13,0,484,0,0,0,1
+balanced,2,open_flanks,giantkin,cruths,20,7,35.0,9.0,12,0,12,0,348,0,0,0,1
+balanced,2,open_flanks,giantkin,reedfolk,20,2,10.0,8.5,11,0,13,0,344,0,0,0,1
+balanced,2,open_flanks,giantkin,symmachy,20,20,100.0,9.5,13,0,13,0,477,0,11,0,12
+balanced,2,open_flanks,reedfolk,all,80,62,77.5,7.0,10,0,13,0,1865,0,10,0,11
+balanced,2,open_flanks,reedfolk,below,20,15,75.0,7.0,11,0,11,0,467,0,0,0,0
+balanced,2,open_flanks,reedfolk,cruths,20,12,60.0,7.0,9,0,9,0,391,0,0,0,3
+balanced,2,open_flanks,reedfolk,giantkin,20,18,90.0,8.5,11,0,13,0,591,0,0,0,0
+balanced,2,open_flanks,reedfolk,symmachy,20,17,85.0,7.0,8,0,10,0,416,0,10,0,8
+balanced,2,open_flanks,symmachy,all,80,16,20.0,7.0,11,0,13,0,1778,0,0,0,5
+balanced,2,open_flanks,symmachy,below,20,8,40.0,7.0,10,0,10,0,447,0,0,0,3
+balanced,2,open_flanks,symmachy,cruths,20,5,25.0,6.0,10,0,10,0,361,0,0,0,1
+balanced,2,open_flanks,symmachy,giantkin,20,0,0.0,9.5,13,0,13,0,555,0,0,0,0
+balanced,2,open_flanks,symmachy,reedfolk,20,3,15.0,7.0,8,0,10,0,415,0,0,0,1
+combo,2,all,below,all,320,143,44.69,7.0,12,1,21,0,7693,2,39,2,101
+combo,2,all,below,cruths,80,31,38.75,6.0,8,0,9,0,1535,0,0,2,13
+combo,2,all,below,giantkin,80,39,48.75,8.0,12,0,13,0,2097,0,0,0,11
+combo,2,all,below,reedfolk,80,35,43.75,7.0,10,1,21,0,1782,0,0,0,13
+combo,2,all,below,symmachy,80,38,47.5,8.0,14,0,18,0,2279,2,39,0,64
+combo,2,all,cruths,all,320,186,58.12,7.0,12,1,22,0,7496,18,27,0,43
+combo,2,all,cruths,below,80,49,61.25,6.0,8,0,9,0,1351,0,0,0,1
+combo,2,all,cruths,giantkin,80,46,57.5,7.0,12,0,12,0,2074,0,0,0,5
+combo,2,all,cruths,reedfolk,80,56,70.0,7.0,10,0,11,0,1755,0,0,0,4
+combo,2,all,cruths,symmachy,80,35,43.75,8.5,14,1,22,0,2316,18,27,0,33
+combo,2,all,giantkin,all,320,158,49.38,9.0,13,0,20,0,5762,3,45,0,75
+combo,2,all,giantkin,below,80,41,51.25,8.0,12,0,13,0,1181,0,0,0,1
+combo,2,all,giantkin,cruths,80,34,42.5,7.0,12,0,12,0,1132,0,0,0,2
+combo,2,all,giantkin,reedfolk,80,55,68.75,10.0,13,0,14,0,1536,0,0,0,21
+combo,2,all,giantkin,symmachy,80,28,35.0,10.5,17,0,20,0,1913,3,45,0,51
+combo,2,all,reedfolk,all,320,130,40.62,8.0,14,2,26,0,8441,1,31,1,89
+combo,2,all,reedfolk,below,80,45,56.25,7.0,10,1,21,0,1574,0,0,0,3
+combo,2,all,reedfolk,cruths,80,24,30.0,7.0,10,0,11,0,1684,0,0,1,13
+combo,2,all,reedfolk,giantkin,80,25,31.25,10.0,13,0,14,0,2348,0,0,0,4
+combo,2,all,reedfolk,symmachy,80,36,45.0,11.0,16,1,26,0,2835,1,31,0,69
+combo,2,all,symmachy,all,320,183,57.19,10.0,16,2,26,0,7993,1,0,0,524
+combo,2,all,symmachy,below,80,42,52.5,8.0,14,0,18,0,1552,0,0,0,91
+combo,2,all,symmachy,cruths,80,45,56.25,8.5,14,1,22,0,1677,1,0,0,106
+combo,2,all,symmachy,giantkin,80,52,65.0,10.5,17,0,20,0,2820,0,0,0,203
+combo,2,all,symmachy,reedfolk,80,44,55.0,11.0,16,1,26,0,1944,0,0,0,124
+combo,2,broken_ground,below,all,80,28,35.0,7.0,13,1,21,0,2032,0,13,0,43
+combo,2,broken_ground,below,cruths,20,6,30.0,6.0,8,0,9,0,399,0,0,0,6
+combo,2,broken_ground,below,giantkin,20,3,15.0,9.0,11,0,12,0,544,0,0,0,8
+combo,2,broken_ground,below,reedfolk,20,10,50.0,7.0,10,1,21,0,475,0,0,0,10
+combo,2,broken_ground,below,symmachy,20,9,45.0,10.5,14,0,14,0,614,0,13,0,19
+combo,2,broken_ground,cruths,all,80,38,47.5,7.0,12,0,16,0,1957,0,5,0,17
+combo,2,broken_ground,cruths,below,20,14,70.0,6.0,8,0,9,0,373,0,0,0,0
+combo,2,broken_ground,cruths,giantkin,20,5,25.0,7.5,12,0,12,0,530,0,0,0,2
+combo,2,broken_ground,cruths,reedfolk,20,10,50.0,8.0,10,0,11,0,465,0,0,0,2
+combo,2,broken_ground,cruths,symmachy,20,9,45.0,8.0,14,0,16,0,589,0,5,0,13
+combo,2,broken_ground,giantkin,all,80,58,72.5,10.0,15,0,20,0,1672,2,11,0,29
+combo,2,broken_ground,giantkin,below,20,17,85.0,9.0,11,0,12,0,349,0,0,0,1
+combo,2,broken_ground,giantkin,cruths,20,15,75.0,7.5,12,0,12,0,308,0,0,0,1
+combo,2,broken_ground,giantkin,reedfolk,20,17,85.0,10.0,13,0,13,0,442,0,0,0,10
+combo,2,broken_ground,giantkin,symmachy,20,9,45.0,11.5,19,0,20,0,573,2,11,0,17
+combo,2,broken_ground,reedfolk,all,80,29,36.25,9.0,18,2,26,0,2290,0,9,0,45
+combo,2,broken_ground,reedfolk,below,20,10,50.0,7.0,10,1,21,0,435,0,0,0,2
+combo,2,broken_ground,reedfolk,cruths,20,10,50.0,8.0,10,0,11,0,474,0,0,0,7
+combo,2,broken_ground,reedfolk,giantkin,20,3,15.0,10.0,13,0,13,0,587,0,0,0,3
+combo,2,broken_ground,reedfolk,symmachy,20,6,30.0,14.0,19,1,26,0,794,0,9,0,33
+combo,2,broken_ground,symmachy,all,80,47,58.75,11.0,18,1,26,0,2385,0,0,0,249
+combo,2,broken_ground,symmachy,below,20,11,55.0,10.5,14,0,14,0,455,0,0,0,39
+combo,2,broken_ground,symmachy,cruths,20,11,55.0,8.0,14,0,16,0,470,0,0,0,26
+combo,2,broken_ground,symmachy,giantkin,20,11,55.0,11.5,19,0,20,0,809,0,0,0,87
+combo,2,broken_ground,symmachy,reedfolk,20,14,70.0,14.0,19,1,26,0,651,0,0,0,97
+combo,2,field,below,all,80,34,42.5,6.0,11,0,18,0,1762,0,6,2,19
+combo,2,field,below,cruths,20,5,25.0,5.0,6,0,6,0,325,0,0,2,3
+combo,2,field,below,giantkin,20,13,65.0,8.0,10,0,10,0,494,0,0,0,0
+combo,2,field,below,reedfolk,20,9,45.0,7.0,10,0,10,0,460,0,0,0,1
+combo,2,field,below,symmachy,20,7,35.0,8.0,11,0,18,0,483,0,6,0,15
+combo,2,field,cruths,all,80,52,65.0,7.0,10,1,22,0,1825,15,5,0,13
+combo,2,field,cruths,below,20,15,75.0,5.0,6,0,6,0,316,0,0,0,0
+combo,2,field,cruths,giantkin,20,13,65.0,7.0,11,0,11,0,513,0,0,0,0
+combo,2,field,cruths,reedfolk,20,18,90.0,6.0,9,0,10,0,405,0,0,0,0
+combo,2,field,cruths,symmachy,20,6,30.0,8.5,12,1,22,0,591,15,5,0,13
+combo,2,field,giantkin,all,80,37,46.25,8.0,12,0,14,0,1217,0,11,0,9
+combo,2,field,giantkin,below,20,7,35.0,8.0,10,0,10,0,240,0,0,0,0
+combo,2,field,giantkin,cruths,20,7,35.0,7.0,11,0,11,0,255,0,0,0,0
+combo,2,field,giantkin,reedfolk,20,16,80.0,10.0,12,0,13,0,362,0,0,0,0
+combo,2,field,giantkin,symmachy,20,7,35.0,8.0,11,0,14,0,360,0,11,0,9
+combo,2,field,reedfolk,all,80,27,33.75,8.0,12,0,15,0,1910,0,9,1,14
+combo,2,field,reedfolk,below,20,11,55.0,7.0,10,0,10,0,351,0,0,0,0
+combo,2,field,reedfolk,cruths,20,2,10.0,6.0,9,0,10,0,385,0,0,1,1
+combo,2,field,reedfolk,giantkin,20,4,20.0,10.0,12,0,13,0,561,0,0,0,0
+combo,2,field,reedfolk,symmachy,20,10,50.0,10.0,14,0,15,0,613,0,9,0,13
+combo,2,field,symmachy,all,80,50,62.5,8.5,14,1,22,0,1821,1,0,0,116
+combo,2,field,symmachy,below,20,13,65.0,8.0,11,0,18,0,382,0,0,0,40
+combo,2,field,symmachy,cruths,20,14,70.0,8.5,12,1,22,0,446,1,0,0,53
+combo,2,field,symmachy,giantkin,20,13,65.0,8.0,11,0,14,0,570,0,0,0,13
+combo,2,field,symmachy,reedfolk,20,10,50.0,10.0,14,0,15,0,423,0,0,0,10
+combo,2,narrow_ford,below,all,80,29,36.25,7.0,12,0,14,0,2029,1,11,0,22
+combo,2,narrow_ford,below,cruths,20,6,30.0,7.0,8,0,8,0,413,0,0,0,2
+combo,2,narrow_ford,below,giantkin,20,5,25.0,10.0,12,0,13,0,554,0,0,0,3
+combo,2,narrow_ford,below,reedfolk,20,8,40.0,7.0,9,0,10,0,451,0,0,0,0
+combo,2,narrow_ford,below,symmachy,20,10,50.0,8.5,12,0,14,0,611,1,11,0,17
+combo,2,narrow_ford,cruths,all,80,44,55.0,8.0,12,0,18,0,1950,1,8,0,6
+combo,2,narrow_ford,cruths,below,20,14,70.0,7.0,8,0,8,0,362,0,0,0,0
+combo,2,narrow_ford,cruths,giantkin,20,10,50.0,8.0,12,0,12,0,545,0,0,0,3
+combo,2,narrow_ford,cruths,reedfolk,20,10,50.0,8.0,10,0,11,0,444,0,0,0,1
+combo,2,narrow_ford,cruths,symmachy,20,10,50.0,9.5,15,0,18,0,599,1,8,0,2
+combo,2,narrow_ford,giantkin,all,80,40,50.0,10.0,13,0,19,0,1588,1,15,0,30
+combo,2,narrow_ford,giantkin,below,20,15,75.0,10.0,12,0,13,0,350,0,0,0,0
+combo,2,narrow_ford,giantkin,cruths,20,10,50.0,8.0,12,0,12,0,334,0,0,0,1
+combo,2,narrow_ford,giantkin,reedfolk,20,13,65.0,11.0,13,0,13,0,401,0,0,0,11
+combo,2,narrow_ford,giantkin,symmachy,20,2,10.0,11.0,17,0,19,0,503,1,15,0,18
+combo,2,narrow_ford,reedfolk,all,80,37,46.25,9.0,14,0,16,0,2196,1,7,0,15
+combo,2,narrow_ford,reedfolk,below,20,12,60.0,7.0,9,0,10,0,412,0,0,0,0
+combo,2,narrow_ford,reedfolk,cruths,20,10,50.0,8.0,10,0,11,0,453,0,0,0,0
+combo,2,narrow_ford,reedfolk,giantkin,20,7,35.0,11.0,13,0,13,0,593,0,0,0,1
+combo,2,narrow_ford,reedfolk,symmachy,20,8,40.0,12.0,15,0,16,0,738,1,7,0,14
+combo,2,narrow_ford,symmachy,all,80,50,62.5,10.5,15,0,19,0,2064,0,0,0,125
+combo,2,narrow_ford,symmachy,below,20,10,50.0,8.5,12,0,14,0,375,0,0,0,10
+combo,2,narrow_ford,symmachy,cruths,20,10,50.0,9.5,15,0,18,0,406,0,0,0,26
+combo,2,narrow_ford,symmachy,giantkin,20,18,90.0,11.0,17,0,19,0,815,0,0,0,78
+combo,2,narrow_ford,symmachy,reedfolk,20,12,60.0,12.0,15,0,16,0,468,0,0,0,11
+combo,2,open_flanks,below,all,80,52,65.0,6.0,11,0,12,0,1870,1,9,0,17
+combo,2,open_flanks,below,cruths,20,14,70.0,5.0,8,0,8,0,398,0,0,0,2
+combo,2,open_flanks,below,giantkin,20,18,90.0,6.0,11,0,12,0,505,0,0,0,0
+combo,2,open_flanks,below,reedfolk,20,8,40.0,6.0,9,0,9,0,396,0,0,0,2
+combo,2,open_flanks,below,symmachy,20,12,60.0,7.0,11,0,11,0,571,1,9,0,13
+combo,2,open_flanks,cruths,all,80,52,65.0,7.0,11,0,12,0,1764,2,9,0,7
+combo,2,open_flanks,cruths,below,20,6,30.0,5.0,8,0,8,0,300,0,0,0,1
+combo,2,open_flanks,cruths,giantkin,20,18,90.0,6.0,10,0,12,0,486,0,0,0,0
+combo,2,open_flanks,cruths,reedfolk,20,18,90.0,7.0,9,0,10,0,441,0,0,0,1
+combo,2,open_flanks,cruths,symmachy,20,10,50.0,9.0,12,0,12,0,537,2,9,0,5
+combo,2,open_flanks,giantkin,all,80,23,28.75,8.0,13,0,14,0,1285,0,8,0,7
+combo,2,open_flanks,giantkin,below,20,2,10.0,6.0,11,0,12,0,242,0,0,0,0
+combo,2,open_flanks,giantkin,cruths,20,2,10.0,6.0,10,0,12,0,235,0,0,0,0
+combo,2,open_flanks,giantkin,reedfolk,20,9,45.0,10.0,13,0,14,0,331,0,0,0,0
+combo,2,open_flanks,giantkin,symmachy,20,10,50.0,10.0,13,0,13,0,477,0,8,0,7
+combo,2,open_flanks,reedfolk,all,80,37,46.25,8.0,13,0,14,0,2045,0,6,0,15
+combo,2,open_flanks,reedfolk,below,20,12,60.0,6.0,9,0,9,0,376,0,0,0,1
+combo,2,open_flanks,reedfolk,cruths,20,2,10.0,7.0,9,0,10,0,372,0,0,0,5
+combo,2,open_flanks,reedfolk,giantkin,20,11,55.0,10.0,13,0,14,0,607,0,0,0,0
+combo,2,open_flanks,reedfolk,symmachy,20,12,60.0,9.5,13,0,13,0,690,0,6,0,9
+combo,2,open_flanks,symmachy,all,80,36,45.0,9.0,13,0,13,0,1723,0,0,0,34
+combo,2,open_flanks,symmachy,below,20,8,40.0,7.0,11,0,11,0,340,0,0,0,2
+combo,2,open_flanks,symmachy,cruths,20,10,50.0,9.0,12,0,12,0,355,0,0,0,1
+combo,2,open_flanks,symmachy,giantkin,20,10,50.0,10.0,13,0,13,0,626,0,0,0,25
+combo,2,open_flanks,symmachy,reedfolk,20,8,40.0,9.5,13,0,13,0,402,0,0,0,6
+confirm,2,all,below,all,800,339,42.38,8.0,13,0,17,222,24574,325,241,26,149
+confirm,2,all,below,cruths,200,57,28.5,7.0,9,0,12,53,4438,130,89,26,43
+confirm,2,all,below,giantkin,200,71,35.5,11.0,14,0,15,46,7964,0,0,0,1
+confirm,2,all,below,reedfolk,200,94,47.0,7.0,10,0,13,76,5648,165,44,0,29
+confirm,2,all,below,symmachy,200,117,58.5,8.0,13,0,17,47,6524,30,108,0,76
+confirm,2,all,cruths,all,800,557,69.62,7.0,13,0,19,0,26616,187,145,16,403
+confirm,2,all,cruths,below,200,143,71.5,7.0,9,0,12,0,5633,78,22,16,66
+confirm,2,all,cruths,giantkin,200,101,50.5,11.0,15,0,19,0,7780,0,0,0,76
+confirm,2,all,cruths,reedfolk,200,124,62.0,7.0,9,0,11,0,5904,97,28,0,35
+confirm,2,all,cruths,symmachy,200,189,94.5,6.5,13,0,18,0,7299,12,95,0,226
+confirm,2,all,giantkin,all,800,506,63.25,11.0,17,21,33,0,30625,319,259,82,2525
+confirm,2,all,giantkin,below,200,129,64.5,11.0,14,0,15,0,7193,105,41,71,354
+confirm,2,all,giantkin,cruths,200,99,49.5,11.0,15,0,19,0,6626,112,71,11,356
+confirm,2,all,giantkin,reedfolk,200,89,44.5,10.0,14,0,16,0,6504,74,45,0,252
+confirm,2,all,giantkin,symmachy,200,189,94.5,11.5,26,21,33,0,10302,28,102,0,1563
+confirm,2,all,reedfolk,all,800,435,54.38,8.0,13,0,18,0,26124,232,271,33,174
+confirm,2,all,reedfolk,below,200,106,53.0,7.0,10,0,13,0,5798,138,57,10,33
+confirm,2,all,reedfolk,cruths,200,76,38.0,7.0,9,0,11,0,4598,79,71,23,45
+confirm,2,all,reedfolk,giantkin,200,111,55.5,10.0,14,0,16,0,9030,0,0,0,3
+confirm,2,all,reedfolk,symmachy,200,142,71.0,8.0,12,0,18,0,6698,15,143,0,93
+confirm,2,all,symmachy,all,800,163,20.38,8.0,17,21,33,0,27410,339,122,70,1903
+confirm,2,all,symmachy,below,200,83,41.5,8.0,13,0,17,0,6275,140,47,19,190
+confirm,2,all,symmachy,cruths,200,11,5.5,6.5,13,0,18,0,4959,82,47,51,175
+confirm,2,all,symmachy,giantkin,200,11,5.5,11.5,26,21,33,0,9743,0,0,0,1400
+confirm,2,all,symmachy,reedfolk,200,58,29.0,8.0,12,0,18,0,6433,117,28,0,138
+confirm,2,open_flanks,below,all,800,339,42.38,8.0,13,0,17,222,24574,325,241,26,149
+confirm,2,open_flanks,below,cruths,200,57,28.5,7.0,9,0,12,53,4438,130,89,26,43
+confirm,2,open_flanks,below,giantkin,200,71,35.5,11.0,14,0,15,46,7964,0,0,0,1
+confirm,2,open_flanks,below,reedfolk,200,94,47.0,7.0,10,0,13,76,5648,165,44,0,29
+confirm,2,open_flanks,below,symmachy,200,117,58.5,8.0,13,0,17,47,6524,30,108,0,76
+confirm,2,open_flanks,cruths,all,800,557,69.62,7.0,13,0,19,0,26616,187,145,16,403
+confirm,2,open_flanks,cruths,below,200,143,71.5,7.0,9,0,12,0,5633,78,22,16,66
+confirm,2,open_flanks,cruths,giantkin,200,101,50.5,11.0,15,0,19,0,7780,0,0,0,76
+confirm,2,open_flanks,cruths,reedfolk,200,124,62.0,7.0,9,0,11,0,5904,97,28,0,35
+confirm,2,open_flanks,cruths,symmachy,200,189,94.5,6.5,13,0,18,0,7299,12,95,0,226
+confirm,2,open_flanks,giantkin,all,800,506,63.25,11.0,17,21,33,0,30625,319,259,82,2525
+confirm,2,open_flanks,giantkin,below,200,129,64.5,11.0,14,0,15,0,7193,105,41,71,354
+confirm,2,open_flanks,giantkin,cruths,200,99,49.5,11.0,15,0,19,0,6626,112,71,11,356
+confirm,2,open_flanks,giantkin,reedfolk,200,89,44.5,10.0,14,0,16,0,6504,74,45,0,252
+confirm,2,open_flanks,giantkin,symmachy,200,189,94.5,11.5,26,21,33,0,10302,28,102,0,1563
+confirm,2,open_flanks,reedfolk,all,800,435,54.38,8.0,13,0,18,0,26124,232,271,33,174
+confirm,2,open_flanks,reedfolk,below,200,106,53.0,7.0,10,0,13,0,5798,138,57,10,33
+confirm,2,open_flanks,reedfolk,cruths,200,76,38.0,7.0,9,0,11,0,4598,79,71,23,45
+confirm,2,open_flanks,reedfolk,giantkin,200,111,55.5,10.0,14,0,16,0,9030,0,0,0,3
+confirm,2,open_flanks,reedfolk,symmachy,200,142,71.0,8.0,12,0,18,0,6698,15,143,0,93
+confirm,2,open_flanks,symmachy,all,800,163,20.38,8.0,17,21,33,0,27410,339,122,70,1903
+confirm,2,open_flanks,symmachy,below,200,83,41.5,8.0,13,0,17,0,6275,140,47,19,190
+confirm,2,open_flanks,symmachy,cruths,200,11,5.5,6.5,13,0,18,0,4959,82,47,51,175
+confirm,2,open_flanks,symmachy,giantkin,200,11,5.5,11.5,26,21,33,0,9743,0,0,0,1400
+confirm,2,open_flanks,symmachy,reedfolk,200,58,29.0,8.0,12,0,18,0,6433,117,28,0,138
+crew,0,all,below,all,640,244,38.12,8.0,16,3,29,254,21568,284,196,32,558
+crew,0,all,below,cruths,160,62,38.75,7.0,10,0,16,44,4237,103,67,32,142
+crew,0,all,below,giantkin,160,38,23.75,11.5,19,2,21,56,6527,0,0,0,108
+crew,0,all,below,reedfolk,160,74,46.25,8.0,11,0,14,91,4912,143,39,0,123
+crew,0,all,below,symmachy,160,70,43.75,9.0,17,1,29,63,5892,38,90,0,185
+crew,0,all,cruths,all,160,98,61.25,7.0,10,0,16,0,4830,63,22,18,165
+crew,0,all,cruths,below,160,98,61.25,7.0,10,0,16,0,4830,63,22,18,165
+crew,0,all,giantkin,all,160,122,76.25,11.5,19,2,21,0,6951,114,41,45,1257
+crew,0,all,giantkin,below,160,122,76.25,11.5,19,2,21,0,6951,114,41,45,1257
+crew,0,all,reedfolk,all,160,86,53.75,8.0,11,0,14,0,5101,152,66,15,120
+crew,0,all,reedfolk,below,160,86,53.75,8.0,11,0,14,0,5101,152,66,15,120
+crew,0,all,symmachy,all,160,90,56.25,9.0,17,1,29,0,6196,139,53,24,660
+crew,0,all,symmachy,below,160,90,56.25,9.0,17,1,29,0,6196,139,53,24,660
+crew,0,broken_ground,below,all,160,54,33.75,10.0,19,2,21,79,5991,100,52,9,158
+crew,0,broken_ground,below,cruths,40,18,45.0,8.5,12,0,16,21,1296,38,21,9,41
+crew,0,broken_ground,below,giantkin,40,3,7.5,11.0,20,2,21,11,1648,0,0,0,28
+crew,0,broken_ground,below,reedfolk,40,17,42.5,9.0,11,0,13,29,1406,44,13,0,37
+crew,0,broken_ground,below,symmachy,40,16,40.0,11.0,19,0,20,18,1641,18,18,0,52
+crew,0,broken_ground,cruths,all,40,22,55.0,8.5,12,0,16,0,1383,23,6,3,57
+crew,0,broken_ground,cruths,below,40,22,55.0,8.5,12,0,16,0,1383,23,6,3,57
+crew,0,broken_ground,giantkin,all,40,37,92.5,11.0,20,2,21,0,2187,22,8,15,628
+crew,0,broken_ground,giantkin,below,40,37,92.5,11.0,20,2,21,0,2187,22,8,15,628
+crew,0,broken_ground,reedfolk,all,40,23,57.5,9.0,11,0,13,0,1414,40,16,3,34
+crew,0,broken_ground,reedfolk,below,40,23,57.5,9.0,11,0,13,0,1414,40,16,3,34
+crew,0,broken_ground,symmachy,all,40,24,60.0,11.0,19,0,20,0,1833,47,17,9,219
+crew,0,broken_ground,symmachy,below,40,24,60.0,11.0,19,0,20,0,1833,47,17,9,219
+crew,0,field,below,all,160,64,40.0,8.0,13,0,15,55,5063,52,48,8,252
+crew,0,field,below,cruths,40,14,35.0,6.0,8,0,10,11,929,22,18,8,63
+crew,0,field,below,giantkin,40,13,32.5,10.0,14,0,15,11,1555,0,0,0,53
+crew,0,field,below,reedfolk,40,14,35.0,7.0,10,0,12,20,1098,21,6,0,58
+crew,0,field,below,symmachy,40,23,57.5,9.0,13,0,15,13,1481,9,24,0,78
+crew,0,field,cruths,all,40,26,65.0,6.0,8,0,10,0,1084,19,7,6,66
+crew,0,field,cruths,below,40,26,65.0,6.0,8,0,10,0,1084,19,7,6,66
+crew,0,field,giantkin,all,40,27,67.5,10.0,14,0,15,0,1407,17,7,10,169
+crew,0,field,giantkin,below,40,27,67.5,10.0,14,0,15,0,1407,17,7,10,169
+crew,0,field,reedfolk,all,40,26,65.0,7.0,10,0,12,0,1114,34,14,8,33
+crew,0,field,reedfolk,below,40,26,65.0,7.0,10,0,12,0,1114,34,14,8,33
+crew,0,field,symmachy,all,40,17,42.5,9.0,13,0,15,0,1308,32,12,4,187
+crew,0,field,symmachy,below,40,17,42.5,9.0,13,0,15,0,1308,32,12,4,187
+crew,0,narrow_ford,below,all,160,48,30.0,9.0,15,1,29,57,5406,71,54,7,129
+crew,0,narrow_ford,below,cruths,40,14,35.0,8.0,10,0,11,8,1100,19,15,7,34
+crew,0,narrow_ford,below,giantkin,40,3,7.5,14.0,16,0,17,11,1665,0,0,0,27
+crew,0,narrow_ford,below,reedfolk,40,20,50.0,8.0,12,0,14,28,1235,46,13,0,25
+crew,0,narrow_ford,below,symmachy,40,11,27.5,9.5,16,1,29,10,1406,6,26,0,43
+crew,0,narrow_ford,cruths,all,40,26,65.0,8.0,10,0,11,0,1267,12,5,5,28
+crew,0,narrow_ford,cruths,below,40,26,65.0,8.0,10,0,11,0,1267,12,5,5,28
+crew,0,narrow_ford,giantkin,all,40,37,92.5,14.0,16,0,17,0,1959,37,14,12,397
+crew,0,narrow_ford,giantkin,below,40,37,92.5,14.0,16,0,17,0,1959,37,14,12,397
+crew,0,narrow_ford,reedfolk,all,40,20,50.0,8.0,12,0,14,0,1422,46,19,2,41
+crew,0,narrow_ford,reedfolk,below,40,20,50.0,8.0,12,0,14,0,1422,46,19,2,41
+crew,0,narrow_ford,symmachy,all,40,29,72.5,9.5,16,1,29,0,1710,33,15,7,208
+crew,0,narrow_ford,symmachy,below,40,29,72.5,9.5,16,1,29,0,1710,33,15,7,208
+crew,0,open_flanks,below,all,160,78,48.75,8.0,13,0,18,63,5108,61,42,8,19
+crew,0,open_flanks,below,cruths,40,16,40.0,6.0,9,0,9,4,912,24,13,8,4
+crew,0,open_flanks,below,giantkin,40,19,47.5,11.0,14,0,15,23,1659,0,0,0,0
+crew,0,open_flanks,below,reedfolk,40,23,57.5,7.0,10,0,11,14,1173,32,7,0,3
+crew,0,open_flanks,below,symmachy,40,20,50.0,8.0,15,0,18,22,1364,5,22,0,12
+crew,0,open_flanks,cruths,all,40,24,60.0,6.0,9,0,9,0,1096,9,4,4,14
+crew,0,open_flanks,cruths,below,40,24,60.0,6.0,9,0,9,0,1096,9,4,4,14
+crew,0,open_flanks,giantkin,all,40,21,52.5,11.0,14,0,15,0,1398,38,12,8,63
+crew,0,open_flanks,giantkin,below,40,21,52.5,11.0,14,0,15,0,1398,38,12,8,63
+crew,0,open_flanks,reedfolk,all,40,17,42.5,7.0,10,0,11,0,1151,32,17,2,12
+crew,0,open_flanks,reedfolk,below,40,17,42.5,7.0,10,0,11,0,1151,32,17,2,12
+crew,0,open_flanks,symmachy,all,40,20,50.0,8.0,15,0,18,0,1345,27,9,4,46
+crew,0,open_flanks,symmachy,below,40,20,50.0,8.0,15,0,18,0,1345,27,9,4,46
+crew,2,all,below,all,640,240,37.5,8.0,16,4,29,203,21533,288,195,32,553
+crew,2,all,below,cruths,160,62,38.75,7.0,10,0,16,38,4230,100,66,32,141
+crew,2,all,below,giantkin,160,37,23.12,11.0,18,2,21,46,6504,0,0,0,108
+crew,2,all,below,reedfolk,160,72,45.0,8.0,11,0,14,71,4902,149,39,0,121
+crew,2,all,below,symmachy,160,69,43.12,9.0,17,2,29,48,5897,39,90,0,183
+crew,2,all,cruths,all,640,344,53.75,8.0,16,6,25,0,22376,124,108,18,978
+crew,2,all,cruths,below,160,98,61.25,7.0,10,0,16,0,4822,62,22,18,165
+crew,2,all,cruths,giantkin,160,38,23.75,11.0,20,5,24,0,6503,0,0,0,292
+crew,2,all,cruths,reedfolk,160,98,61.25,7.0,10,0,13,0,5058,46,12,0,176
+crew,2,all,cruths,symmachy,160,110,68.75,8.0,17,1,25,0,5993,16,74,0,345
+crew,2,all,giantkin,all,640,456,71.25,12.0,21,33,42,0,28746,394,262,74,5121
+crew,2,all,giantkin,below,160,123,76.88,11.0,18,2,21,0,6922,108,41,45,1233
+crew,2,all,giantkin,cruths,160,122,76.25,11.0,20,5,24,0,6741,144,86,29,1141
+crew,2,all,giantkin,reedfolk,160,119,74.38,12.0,16,0,19,0,6668,117,54,0,975
+crew,2,all,giantkin,symmachy,160,92,57.5,14.0,26,26,42,0,8415,25,81,0,1772
+crew,2,all,reedfolk,all,640,291,45.47,9.0,15,1,25,0,22934,256,259,54,476
+crew,2,all,reedfolk,below,160,88,55.0,8.0,11,0,14,0,5103,139,69,14,121
+crew,2,all,reedfolk,cruths,160,62,38.75,7.0,10,0,13,0,4244,90,75,40,101
+crew,2,all,reedfolk,giantkin,160,41,25.62,12.0,16,0,19,0,7371,0,0,0,67
+crew,2,all,reedfolk,symmachy,160,100,62.5,9.0,15,1,25,0,6216,27,115,0,187
+crew,2,all,symmachy,all,640,269,42.03,10.0,20,30,42,0,27236,360,167,71,3693
+crew,2,all,symmachy,below,160,91,56.88,9.0,17,2,29,0,6215,133,54,23,660
+crew,2,all,symmachy,cruths,160,50,31.25,8.0,17,1,25,0,5416,130,75,48,634
+crew,2,all,symmachy,giantkin,160,68,42.5,14.0,26,26,42,0,9500,0,0,0,1782
+crew,2,all,symmachy,reedfolk,160,60,37.5,9.0,15,1,25,0,6105,97,38,0,617
+crew,2,broken_ground,below,all,160,51,31.88,9.5,19,3,22,61,5981,107,51,9,157
+crew,2,broken_ground,below,cruths,40,17,42.5,9.0,12,0,16,19,1292,37,21,9,40
+crew,2,broken_ground,below,giantkin,40,3,7.5,11.0,20,2,21,8,1635,0,0,0,28
+crew,2,broken_ground,below,reedfolk,40,16,40.0,9.0,12,0,14,23,1404,51,12,0,37
+crew,2,broken_ground,below,symmachy,40,15,37.5,11.5,19,1,22,11,1650,19,18,0,52
+crew,2,broken_ground,cruths,all,160,65,40.62,9.0,19,5,25,0,6108,47,33,3,351
+crew,2,broken_ground,cruths,below,40,23,57.5,9.0,12,0,16,0,1387,23,6,3,57
+crew,2,broken_ground,cruths,giantkin,40,2,5.0,11.0,21,4,24,0,1745,0,0,0,130
+crew,2,broken_ground,cruths,reedfolk,40,21,52.5,8.0,10,0,13,0,1350,21,7,0,61
+crew,2,broken_ground,cruths,symmachy,40,19,47.5,12.5,19,1,25,0,1626,3,20,0,103
+crew,2,broken_ground,giantkin,all,160,128,80.0,12.5,23,17,42,0,8549,96,74,29,2140
+crew,2,broken_ground,giantkin,below,40,37,92.5,11.0,20,2,21,0,2159,20,8,15,608
+crew,2,broken_ground,giantkin,cruths,40,38,95.0,11.0,21,4,24,0,2050,48,28,14,489
+crew,2,broken_ground,giantkin,reedfolk,40,31,77.5,12.0,16,0,19,0,1852,22,13,0,333
+crew,2,broken_ground,giantkin,symmachy,40,22,55.0,18.0,26,11,42,0,2488,6,25,0,710
+crew,2,broken_ground,reedfolk,all,160,75,46.88,9.0,16,1,25,0,6304,72,68,20,153
+crew,2,broken_ground,reedfolk,below,40,24,60.0,9.0,12,0,14,0,1417,36,16,3,35
+crew,2,broken_ground,reedfolk,cruths,40,19,47.5,8.0,10,0,13,0,1301,30,22,17,31
+crew,2,broken_ground,reedfolk,giantkin,40,9,22.5,12.0,16,0,19,0,1871,0,0,0,23
+crew,2,broken_ground,reedfolk,symmachy,40,23,57.5,10.0,18,1,25,0,1715,6,30,0,64
+crew,2,broken_ground,symmachy,all,160,81,50.62,12.0,24,14,42,0,8370,113,52,24,1401
+crew,2,broken_ground,symmachy,below,40,25,62.5,11.5,19,1,22,0,1846,43,17,9,218
+crew,2,broken_ground,symmachy,cruths,40,21,52.5,12.5,19,1,25,0,1897,35,21,15,296
+crew,2,broken_ground,symmachy,giantkin,40,18,45.0,18.0,26,11,42,0,2870,0,0,0,684
+crew,2,broken_ground,symmachy,reedfolk,40,17,42.5,10.0,18,1,25,0,1757,35,14,0,203
+crew,2,field,below,all,160,64,40.0,8.0,13,0,15,43,5057,50,47,8,248
+crew,2,field,below,cruths,40,15,37.5,6.0,8,0,10,8,926,20,17,8,63
+crew,2,field,below,giantkin,40,12,30.0,10.0,14,0,15,8,1549,0,0,0,53
+crew,2,field,below,reedfolk,40,14,35.0,7.0,10,0,12,16,1099,21,6,0,56
+crew,2,field,below,symmachy,40,23,57.5,9.0,13,0,15,11,1483,9,24,0,76
+crew,2,field,cruths,all,160,87,54.38,7.0,14,0,19,0,5160,27,26,6,350
+crew,2,field,cruths,below,40,25,62.5,6.0,8,0,10,0,1073,18,7,6,66
+crew,2,field,cruths,giantkin,40,11,27.5,10.0,15,0,17,0,1484,0,0,0,86
+crew,2,field,cruths,reedfolk,40,26,65.0,7.0,9,0,10,0,1179,5,1,0,65
+crew,2,field,cruths,symmachy,40,25,62.5,8.0,15,0,19,0,1424,4,18,0,133
+crew,2,field,giantkin,all,160,106,66.25,11.0,15,2,26,0,5867,91,62,16,687
+crew,2,field,giantkin,below,40,28,70.0,10.0,14,0,15,0,1409,15,7,10,168
+crew,2,field,giantkin,cruths,40,29,72.5,10.0,15,0,17,0,1393,38,21,6,149
+crew,2,field,giantkin,reedfolk,40,28,70.0,11.0,13,0,15,0,1425,32,14,0,173
+crew,2,field,giantkin,symmachy,40,21,52.5,11.0,18,2,26,0,1640,6,20,0,197
+crew,2,field,reedfolk,all,160,73,45.62,8.0,13,0,19,0,5278,63,67,13,149
+crew,2,field,reedfolk,below,40,26,65.0,7.0,10,0,12,0,1112,32,16,8,33
+crew,2,field,reedfolk,cruths,40,14,35.0,7.0,9,0,10,0,847,24,21,5,32
+crew,2,field,reedfolk,giantkin,40,12,30.0,11.0,13,0,15,0,1760,0,0,0,22
+crew,2,field,reedfolk,symmachy,40,21,52.5,10.0,15,0,19,0,1559,7,30,0,62
+crew,2,field,symmachy,all,160,70,43.75,10.0,15,2,26,0,6021,103,47,16,841
+crew,2,field,symmachy,below,40,17,42.5,9.0,13,0,15,0,1316,30,12,4,187
+crew,2,field,symmachy,cruths,40,15,37.5,8.0,15,0,19,0,1225,46,26,12,177
+crew,2,field,symmachy,giantkin,40,19,47.5,11.0,18,2,26,0,1966,0,0,0,250
+crew,2,field,symmachy,reedfolk,40,19,47.5,10.0,15,0,19,0,1514,27,9,0,227
+crew,2,narrow_ford,below,all,160,47,29.38,9.0,15,1,29,45,5400,70,55,7,129
+crew,2,narrow_ford,below,cruths,40,14,35.0,8.0,10,0,11,7,1100,19,15,7,34
+crew,2,narrow_ford,below,giantkin,40,3,7.5,14.0,16,0,17,9,1665,0,0,0,27
+crew,2,narrow_ford,below,reedfolk,40,19,47.5,8.0,12,0,14,20,1229,45,14,0,25
+crew,2,narrow_ford,below,symmachy,40,11,27.5,9.5,16,1,29,9,1406,6,26,0,43
+crew,2,narrow_ford,cruths,all,160,81,50.62,8.0,18,1,21,0,5760,34,27,5,196
+crew,2,narrow_ford,cruths,below,40,26,65.0,8.0,10,0,11,0,1266,12,5,5,28
+crew,2,narrow_ford,cruths,giantkin,40,8,20.0,14.0,20,1,21,0,1719,0,0,0,61
+crew,2,narrow_ford,cruths,reedfolk,40,20,50.0,8.0,9,0,10,0,1296,18,3,0,45
+crew,2,narrow_ford,cruths,symmachy,40,27,67.5,8.0,14,0,17,0,1479,4,19,0,62
+crew,2,narrow_ford,giantkin,all,160,117,73.12,14.0,21,10,34,0,8204,103,60,17,1845
+crew,2,narrow_ford,giantkin,below,40,37,92.5,14.0,16,0,17,0,1963,37,14,12,399
+crew,2,narrow_ford,giantkin,cruths,40,32,80.0,14.0,20,1,21,0,2006,28,18,5,456
+crew,2,narrow_ford,giantkin,reedfolk,40,38,95.0,14.0,16,0,18,0,2015,32,13,0,402
+crew,2,narrow_ford,giantkin,symmachy,40,10,25.0,17.0,26,9,34,0,2220,6,15,0,588
+crew,2,narrow_ford,reedfolk,all,160,69,43.12,9.0,15,0,18,0,6194,77,72,16,136
+crew,2,narrow_ford,reedfolk,below,40,21,52.5,8.0,12,0,14,0,1425,41,20,1,41
+crew,2,narrow_ford,reedfolk,cruths,40,20,50.0,8.0,9,0,10,0,1177,24,21,15,32
+crew,2,narrow_ford,reedfolk,giantkin,40,2,5.0,14.0,16,0,18,0,1933,0,0,0,22
+crew,2,narrow_ford,reedfolk,symmachy,40,26,65.0,9.0,15,0,15,0,1659,12,31,0,41
+crew,2,narrow_ford,symmachy,all,160,86,53.75,10.5,22,10,34,0,7329,84,44,19,1176
+crew,2,narrow_ford,symmachy,below,40,29,72.5,9.5,16,1,29,0,1710,32,15,7,208
+crew,2,narrow_ford,symmachy,cruths,40,13,32.5,8.0,14,0,17,0,1328,29,17,12,142
+crew,2,narrow_ford,symmachy,giantkin,40,30,75.0,17.0,26,9,34,0,2791,0,0,0,659
+crew,2,narrow_ford,symmachy,reedfolk,40,14,35.0,9.0,15,0,15,0,1500,23,12,0,167
+crew,2,open_flanks,below,all,160,78,48.75,8.0,13,0,18,54,5095,61,42,8,19
+crew,2,open_flanks,below,cruths,40,16,40.0,6.0,9,0,9,4,912,24,13,8,4
+crew,2,open_flanks,below,giantkin,40,19,47.5,10.5,14,0,15,21,1655,0,0,0,0
+crew,2,open_flanks,below,reedfolk,40,23,57.5,7.0,10,0,11,12,1170,32,7,0,3
+crew,2,open_flanks,below,symmachy,40,20,50.0,8.0,15,0,18,17,1358,5,22,0,12
+crew,2,open_flanks,cruths,all,160,111,69.38,7.0,12,0,16,0,5348,16,22,4,81
+crew,2,open_flanks,cruths,below,40,24,60.0,6.0,9,0,9,0,1096,9,4,4,14
+crew,2,open_flanks,cruths,giantkin,40,17,42.5,10.5,15,0,16,0,1555,0,0,0,15
+crew,2,open_flanks,cruths,reedfolk,40,31,77.5,7.0,8,0,9,0,1233,2,1,0,5
+crew,2,open_flanks,cruths,symmachy,40,39,97.5,7.0,12,0,13,0,1464,5,17,0,47
+crew,2,open_flanks,giantkin,all,160,105,65.62,11.0,16,4,27,0,6126,104,66,12,449
+crew,2,open_flanks,giantkin,below,40,21,52.5,10.5,14,0,15,0,1391,36,12,8,58
+crew,2,open_flanks,giantkin,cruths,40,23,57.5,10.5,15,0,16,0,1292,30,19,4,47
+crew,2,open_flanks,giantkin,reedfolk,40,22,55.0,12.0,14,0,16,0,1376,31,14,0,67
+crew,2,open_flanks,giantkin,symmachy,40,39,97.5,12.0,25,4,27,0,2067,7,21,0,277
+crew,2,open_flanks,reedfolk,all,160,74,46.25,8.0,13,0,16,0,5158,44,52,5,38
+crew,2,open_flanks,reedfolk,below,40,17,42.5,7.0,10,0,11,0,1149,30,17,2,12
+crew,2,open_flanks,reedfolk,cruths,40,9,22.5,7.0,8,0,9,0,919,12,11,3,6
+crew,2,open_flanks,reedfolk,giantkin,40,18,45.0,12.0,14,0,16,0,1807,0,0,0,0
+crew,2,open_flanks,reedfolk,symmachy,40,30,75.0,8.0,11,0,15,0,1283,2,24,0,20
+crew,2,open_flanks,symmachy,all,160,32,20.0,9.0,16,4,27,0,5516,60,24,12,275
+crew,2,open_flanks,symmachy,below,40,20,50.0,8.0,15,0,18,0,1343,28,10,3,47
+crew,2,open_flanks,symmachy,cruths,40,1,2.5,7.0,12,0,13,0,966,20,11,9,19
+crew,2,open_flanks,symmachy,giantkin,40,1,2.5,12.0,25,4,27,0,1873,0,0,0,189
+crew,2,open_flanks,symmachy,reedfolk,40,10,25.0,8.0,11,0,15,0,1334,12,3,0,20
+deploy,None,all,below,all,240,80,33.33,8.0,14,0,15,71,7585,51,68,5,46
+deploy,None,all,below,cruths,40,7,17.5,7.0,9,0,10,12,870,25,19,5,10
+deploy,None,all,below,giantkin,80,28,35.0,10.0,14,0,15,30,3098,0,0,0,2
+deploy,None,all,below,reedfolk,40,11,27.5,8.0,10,0,11,11,1097,20,3,0,2
+deploy,None,all,below,symmachy,80,34,42.5,7.0,13,0,15,18,2520,6,46,0,32
+deploy,None,all,cruths,all,120,86,71.67,7.0,13,0,17,0,3976,20,23,5,51
+deploy,None,all,cruths,below,40,33,82.5,7.0,9,0,10,0,1131,17,4,5,11
+deploy,None,all,cruths,giantkin,40,16,40.0,10.0,14,0,17,0,1498,0,0,0,9
+deploy,None,all,cruths,symmachy,40,37,92.5,6.0,10,0,11,0,1347,3,19,0,31
+deploy,None,all,giantkin,all,240,169,70.42,11.0,17,6,31,0,9765,91,73,16,967
+deploy,None,all,giantkin,below,80,52,65.0,10.0,14,0,15,0,2948,52,16,12,186
+deploy,None,all,giantkin,cruths,40,24,60.0,10.0,14,0,17,0,1341,21,12,4,83
+deploy,None,all,giantkin,reedfolk,40,15,37.5,10.0,14,0,15,0,1250,10,5,0,68
+deploy,None,all,giantkin,symmachy,80,78,97.5,12.0,22,6,31,0,4226,8,40,0,630
+deploy,None,all,reedfolk,all,120,84,70.0,8.0,13,0,15,0,4261,22,40,3,33
+deploy,None,all,reedfolk,below,40,29,72.5,8.0,10,0,11,0,1155,20,10,3,8
+deploy,None,all,reedfolk,giantkin,40,25,62.5,10.0,14,0,15,0,1811,0,0,0,2
+deploy,None,all,reedfolk,symmachy,40,30,75.0,8.0,11,0,12,0,1295,2,30,0,23
+deploy,None,all,symmachy,all,240,61,25.42,8.0,17,6,31,0,8556,107,46,19,557
+deploy,None,all,symmachy,below,80,46,57.5,7.0,13,0,15,0,2490,54,24,10,40
+deploy,None,all,symmachy,cruths,40,3,7.5,6.0,10,0,11,0,954,25,16,9,30
+deploy,None,all,symmachy,giantkin,80,2,2.5,12.0,22,6,31,0,3800,0,0,0,470
+deploy,None,all,symmachy,reedfolk,40,10,25.0,8.0,11,0,12,0,1312,28,6,0,17
+deploy,None,open_flanks,below,all,240,80,33.33,8.0,14,0,15,71,7585,51,68,5,46
+deploy,None,open_flanks,below,cruths,40,7,17.5,7.0,9,0,10,12,870,25,19,5,10
+deploy,None,open_flanks,below,giantkin,80,28,35.0,10.0,14,0,15,30,3098,0,0,0,2
+deploy,None,open_flanks,below,reedfolk,40,11,27.5,8.0,10,0,11,11,1097,20,3,0,2
+deploy,None,open_flanks,below,symmachy,80,34,42.5,7.0,13,0,15,18,2520,6,46,0,32
+deploy,None,open_flanks,cruths,all,120,86,71.67,7.0,13,0,17,0,3976,20,23,5,51
+deploy,None,open_flanks,cruths,below,40,33,82.5,7.0,9,0,10,0,1131,17,4,5,11
+deploy,None,open_flanks,cruths,giantkin,40,16,40.0,10.0,14,0,17,0,1498,0,0,0,9
+deploy,None,open_flanks,cruths,symmachy,40,37,92.5,6.0,10,0,11,0,1347,3,19,0,31
+deploy,None,open_flanks,giantkin,all,240,169,70.42,11.0,17,6,31,0,9765,91,73,16,967
+deploy,None,open_flanks,giantkin,below,80,52,65.0,10.0,14,0,15,0,2948,52,16,12,186
+deploy,None,open_flanks,giantkin,cruths,40,24,60.0,10.0,14,0,17,0,1341,21,12,4,83
+deploy,None,open_flanks,giantkin,reedfolk,40,15,37.5,10.0,14,0,15,0,1250,10,5,0,68
+deploy,None,open_flanks,giantkin,symmachy,80,78,97.5,12.0,22,6,31,0,4226,8,40,0,630
+deploy,None,open_flanks,reedfolk,all,120,84,70.0,8.0,13,0,15,0,4261,22,40,3,33
+deploy,None,open_flanks,reedfolk,below,40,29,72.5,8.0,10,0,11,0,1155,20,10,3,8
+deploy,None,open_flanks,reedfolk,giantkin,40,25,62.5,10.0,14,0,15,0,1811,0,0,0,2
+deploy,None,open_flanks,reedfolk,symmachy,40,30,75.0,8.0,11,0,12,0,1295,2,30,0,23
+deploy,None,open_flanks,symmachy,all,240,61,25.42,8.0,17,6,31,0,8556,107,46,19,557
+deploy,None,open_flanks,symmachy,below,80,46,57.5,7.0,13,0,15,0,2490,54,24,10,40
+deploy,None,open_flanks,symmachy,cruths,40,3,7.5,6.0,10,0,11,0,954,25,16,9,30
+deploy,None,open_flanks,symmachy,giantkin,80,2,2.5,12.0,22,6,31,0,3800,0,0,0,470
+deploy,None,open_flanks,symmachy,reedfolk,40,10,25.0,8.0,11,0,12,0,1312,28,6,0,17
+deploy,"[0, 3]",all,below,all,240,95,39.58,8.0,14,0,16,64,7916,44,63,14,45
+deploy,"[0, 3]",all,below,cruths,40,8,20.0,6.0,9,0,12,9,969,22,15,14,10
+deploy,"[0, 3]",all,below,giantkin,80,35,43.75,10.0,14,0,14,27,3239,0,0,0,0
+deploy,"[0, 3]",all,below,reedfolk,40,13,32.5,8.0,10,0,12,8,1134,16,6,0,4
+deploy,"[0, 3]",all,below,symmachy,80,39,48.75,8.0,15,0,16,20,2574,6,42,0,31
+deploy,"[0, 3]",all,cruths,all,120,83,69.17,7.0,14,1,21,0,4178,18,21,4,87
+deploy,"[0, 3]",all,cruths,below,40,32,80.0,6.0,9,0,12,0,1164,13,3,4,5
+deploy,"[0, 3]",all,cruths,giantkin,40,18,45.0,11.0,14,0,15,0,1590,0,0,0,21
+deploy,"[0, 3]",all,cruths,symmachy,40,33,82.5,6.0,12,1,21,0,1424,5,18,0,61
+deploy,"[0, 3]",all,giantkin,all,240,159,66.25,11.0,18,11,27,0,9553,111,95,20,1030
+deploy,"[0, 3]",all,giantkin,below,80,45,56.25,10.0,14,0,14,0,2740,60,23,17,160
+deploy,"[0, 3]",all,giantkin,cruths,40,22,55.0,11.0,14,0,15,0,1300,26,17,3,62
+deploy,"[0, 3]",all,giantkin,reedfolk,40,16,40.0,10.5,14,0,15,0,1287,19,10,0,64
+deploy,"[0, 3]",all,giantkin,symmachy,80,76,95.0,12.0,26,11,27,0,4226,6,45,0,744
+deploy,"[0, 3]",all,reedfolk,all,120,73,60.83,8.0,13,0,15,0,4293,23,37,4,32
+deploy,"[0, 3]",all,reedfolk,below,40,27,67.5,8.0,10,0,12,0,1219,19,10,4,7
+deploy,"[0, 3]",all,reedfolk,giantkin,40,24,60.0,10.5,14,0,15,0,1809,0,0,0,1
+deploy,"[0, 3]",all,reedfolk,symmachy,40,22,55.0,8.5,11,0,13,0,1265,4,27,0,24
+deploy,"[0, 3]",all,symmachy,all,240,70,29.17,9.0,19,12,27,0,8906,106,39,20,620
+deploy,"[0, 3]",all,symmachy,below,80,41,51.25,8.0,15,0,16,0,2616,62,20,10,102
+deploy,"[0, 3]",all,symmachy,cruths,40,7,17.5,6.0,12,1,21,0,1077,25,14,10,62
+deploy,"[0, 3]",all,symmachy,giantkin,80,4,5.0,12.0,26,11,27,0,3836,0,0,0,433
+deploy,"[0, 3]",all,symmachy,reedfolk,40,18,45.0,8.5,11,0,13,0,1377,19,5,0,23
+deploy,"[0, 3]",open_flanks,below,all,240,95,39.58,8.0,14,0,16,64,7916,44,63,14,45
+deploy,"[0, 3]",open_flanks,below,cruths,40,8,20.0,6.0,9,0,12,9,969,22,15,14,10
+deploy,"[0, 3]",open_flanks,below,giantkin,80,35,43.75,10.0,14,0,14,27,3239,0,0,0,0
+deploy,"[0, 3]",open_flanks,below,reedfolk,40,13,32.5,8.0,10,0,12,8,1134,16,6,0,4
+deploy,"[0, 3]",open_flanks,below,symmachy,80,39,48.75,8.0,15,0,16,20,2574,6,42,0,31
+deploy,"[0, 3]",open_flanks,cruths,all,120,83,69.17,7.0,14,1,21,0,4178,18,21,4,87
+deploy,"[0, 3]",open_flanks,cruths,below,40,32,80.0,6.0,9,0,12,0,1164,13,3,4,5
+deploy,"[0, 3]",open_flanks,cruths,giantkin,40,18,45.0,11.0,14,0,15,0,1590,0,0,0,21
+deploy,"[0, 3]",open_flanks,cruths,symmachy,40,33,82.5,6.0,12,1,21,0,1424,5,18,0,61
+deploy,"[0, 3]",open_flanks,giantkin,all,240,159,66.25,11.0,18,11,27,0,9553,111,95,20,1030
+deploy,"[0, 3]",open_flanks,giantkin,below,80,45,56.25,10.0,14,0,14,0,2740,60,23,17,160
+deploy,"[0, 3]",open_flanks,giantkin,cruths,40,22,55.0,11.0,14,0,15,0,1300,26,17,3,62
+deploy,"[0, 3]",open_flanks,giantkin,reedfolk,40,16,40.0,10.5,14,0,15,0,1287,19,10,0,64
+deploy,"[0, 3]",open_flanks,giantkin,symmachy,80,76,95.0,12.0,26,11,27,0,4226,6,45,0,744
+deploy,"[0, 3]",open_flanks,reedfolk,all,120,73,60.83,8.0,13,0,15,0,4293,23,37,4,32
+deploy,"[0, 3]",open_flanks,reedfolk,below,40,27,67.5,8.0,10,0,12,0,1219,19,10,4,7
+deploy,"[0, 3]",open_flanks,reedfolk,giantkin,40,24,60.0,10.5,14,0,15,0,1809,0,0,0,1
+deploy,"[0, 3]",open_flanks,reedfolk,symmachy,40,22,55.0,8.5,11,0,13,0,1265,4,27,0,24
+deploy,"[0, 3]",open_flanks,symmachy,all,240,70,29.17,9.0,19,12,27,0,8906,106,39,20,620
+deploy,"[0, 3]",open_flanks,symmachy,below,80,41,51.25,8.0,15,0,16,0,2616,62,20,10,102
+deploy,"[0, 3]",open_flanks,symmachy,cruths,40,7,17.5,6.0,12,1,21,0,1077,25,14,10,62
+deploy,"[0, 3]",open_flanks,symmachy,giantkin,80,4,5.0,12.0,26,11,27,0,3836,0,0,0,433
+deploy,"[0, 3]",open_flanks,symmachy,reedfolk,40,18,45.0,8.5,11,0,13,0,1377,19,5,0,23
+deploy,"[1, 4]",all,below,all,240,82,34.17,8.0,14,0,18,56,7618,77,79,10,57
+deploy,"[1, 4]",all,below,cruths,40,8,20.0,7.0,10,0,10,4,891,32,18,10,15
+deploy,"[1, 4]",all,below,giantkin,80,22,27.5,11.0,14,0,16,19,3072,0,0,0,1
+deploy,"[1, 4]",all,below,reedfolk,40,14,35.0,7.0,10,0,10,11,1106,34,12,0,7
+deploy,"[1, 4]",all,below,symmachy,80,38,47.5,8.0,14,0,18,22,2549,11,49,0,34
+deploy,"[1, 4]",all,cruths,all,120,81,67.5,8.0,14,0,19,0,4150,6,16,1,65
+deploy,"[1, 4]",all,cruths,below,40,32,80.0,7.0,10,0,10,0,1170,4,3,1,13
+deploy,"[1, 4]",all,cruths,giantkin,40,12,30.0,11.0,17,0,19,0,1584,0,0,0,20
+deploy,"[1, 4]",all,cruths,symmachy,40,37,92.5,6.0,10,0,11,0,1396,2,13,0,32
+deploy,"[1, 4]",all,giantkin,all,240,180,75.0,11.0,18,7,32,0,10263,91,96,17,1206
+deploy,"[1, 4]",all,giantkin,below,80,58,72.5,11.0,14,0,16,0,3089,45,21,15,229
+deploy,"[1, 4]",all,giantkin,cruths,40,28,70.0,11.0,17,0,19,0,1501,30,16,2,130
+deploy,"[1, 4]",all,giantkin,reedfolk,40,25,62.5,11.0,14,0,15,0,1502,9,6,0,96
+deploy,"[1, 4]",all,giantkin,symmachy,80,69,86.25,11.5,26,7,32,0,4171,7,53,0,751
+deploy,"[1, 4]",all,reedfolk,all,120,74,61.67,8.0,14,0,17,0,4441,22,40,4,33
+deploy,"[1, 4]",all,reedfolk,below,40,26,65.0,7.0,10,0,10,0,1258,20,9,4,6
+deploy,"[1, 4]",all,reedfolk,giantkin,40,15,37.5,11.0,14,0,15,0,1821,0,0,0,1
+deploy,"[1, 4]",all,reedfolk,symmachy,40,33,82.5,8.0,12,0,17,0,1362,2,31,0,26
+deploy,"[1, 4]",all,symmachy,all,240,63,26.25,8.0,17,7,32,0,8643,86,41,22,449
+deploy,"[1, 4]",all,symmachy,below,80,42,52.5,8.0,14,0,18,0,2628,49,19,14,107
+deploy,"[1, 4]",all,symmachy,cruths,40,3,7.5,6.0,10,0,11,0,932,20,13,8,19
+deploy,"[1, 4]",all,symmachy,giantkin,80,11,13.75,11.5,26,7,32,0,3832,0,0,0,311
+deploy,"[1, 4]",all,symmachy,reedfolk,40,7,17.5,8.0,12,0,17,0,1251,17,9,0,12
+deploy,"[1, 4]",open_flanks,below,all,240,82,34.17,8.0,14,0,18,56,7618,77,79,10,57
+deploy,"[1, 4]",open_flanks,below,cruths,40,8,20.0,7.0,10,0,10,4,891,32,18,10,15
+deploy,"[1, 4]",open_flanks,below,giantkin,80,22,27.5,11.0,14,0,16,19,3072,0,0,0,1
+deploy,"[1, 4]",open_flanks,below,reedfolk,40,14,35.0,7.0,10,0,10,11,1106,34,12,0,7
+deploy,"[1, 4]",open_flanks,below,symmachy,80,38,47.5,8.0,14,0,18,22,2549,11,49,0,34
+deploy,"[1, 4]",open_flanks,cruths,all,120,81,67.5,8.0,14,0,19,0,4150,6,16,1,65
+deploy,"[1, 4]",open_flanks,cruths,below,40,32,80.0,7.0,10,0,10,0,1170,4,3,1,13
+deploy,"[1, 4]",open_flanks,cruths,giantkin,40,12,30.0,11.0,17,0,19,0,1584,0,0,0,20
+deploy,"[1, 4]",open_flanks,cruths,symmachy,40,37,92.5,6.0,10,0,11,0,1396,2,13,0,32
+deploy,"[1, 4]",open_flanks,giantkin,all,240,180,75.0,11.0,18,7,32,0,10263,91,96,17,1206
+deploy,"[1, 4]",open_flanks,giantkin,below,80,58,72.5,11.0,14,0,16,0,3089,45,21,15,229
+deploy,"[1, 4]",open_flanks,giantkin,cruths,40,28,70.0,11.0,17,0,19,0,1501,30,16,2,130
+deploy,"[1, 4]",open_flanks,giantkin,reedfolk,40,25,62.5,11.0,14,0,15,0,1502,9,6,0,96
+deploy,"[1, 4]",open_flanks,giantkin,symmachy,80,69,86.25,11.5,26,7,32,0,4171,7,53,0,751
+deploy,"[1, 4]",open_flanks,reedfolk,all,120,74,61.67,8.0,14,0,17,0,4441,22,40,4,33
+deploy,"[1, 4]",open_flanks,reedfolk,below,40,26,65.0,7.0,10,0,10,0,1258,20,9,4,6
+deploy,"[1, 4]",open_flanks,reedfolk,giantkin,40,15,37.5,11.0,14,0,15,0,1821,0,0,0,1
+deploy,"[1, 4]",open_flanks,reedfolk,symmachy,40,33,82.5,8.0,12,0,17,0,1362,2,31,0,26
+deploy,"[1, 4]",open_flanks,symmachy,all,240,63,26.25,8.0,17,7,32,0,8643,86,41,22,449
+deploy,"[1, 4]",open_flanks,symmachy,below,80,42,52.5,8.0,14,0,18,0,2628,49,19,14,107
+deploy,"[1, 4]",open_flanks,symmachy,cruths,40,3,7.5,6.0,10,0,11,0,932,20,13,8,19
+deploy,"[1, 4]",open_flanks,symmachy,giantkin,80,11,13.75,11.5,26,7,32,0,3832,0,0,0,311
+deploy,"[1, 4]",open_flanks,symmachy,reedfolk,40,7,17.5,8.0,12,0,17,0,1251,17,9,0,12
+deploy,"[2, 4]",all,below,all,240,108,45.0,8.0,14,0,19,65,7787,50,62,2,47
+deploy,"[2, 4]",all,below,cruths,40,12,30.0,7.0,10,0,10,12,898,22,16,2,12
+deploy,"[2, 4]",all,below,giantkin,80,28,35.0,11.0,14,0,15,21,3117,0,0,0,3
+deploy,"[2, 4]",all,below,reedfolk,40,16,40.0,7.5,10,0,11,10,1079,13,5,0,2
+deploy,"[2, 4]",all,below,symmachy,80,52,65.0,8.0,13,0,19,22,2693,15,41,0,30
+deploy,"[2, 4]",all,cruths,all,120,87,72.5,8.0,14,1,22,0,4183,29,28,3,81
+deploy,"[2, 4]",all,cruths,below,40,28,70.0,7.0,10,0,10,0,1130,18,4,3,8
+deploy,"[2, 4]",all,cruths,giantkin,40,25,62.5,11.0,14,0,16,0,1548,0,0,0,12
+deploy,"[2, 4]",all,cruths,symmachy,40,34,85.0,7.0,15,1,22,0,1505,11,24,0,61
+deploy,"[2, 4]",all,giantkin,all,240,156,65.0,11.0,19,11,33,0,9705,88,79,16,980
+deploy,"[2, 4]",all,giantkin,below,80,52,65.0,11.0,14,0,15,0,2935,43,17,14,205
+deploy,"[2, 4]",all,giantkin,cruths,40,15,37.5,11.0,14,0,16,0,1293,21,14,2,74
+deploy,"[2, 4]",all,giantkin,reedfolk,40,18,45.0,11.5,14,0,16,0,1276,13,8,0,37
+deploy,"[2, 4]",all,giantkin,symmachy,80,71,88.75,12.0,26,11,33,0,4201,11,40,0,664
+deploy,"[2, 4]",all,reedfolk,all,120,79,65.83,8.0,14,0,16,0,4282,20,40,6,34
+deploy,"[2, 4]",all,reedfolk,below,40,24,60.0,7.5,10,0,11,0,1151,19,11,6,10
+deploy,"[2, 4]",all,reedfolk,giantkin,40,22,55.0,11.5,14,0,16,0,1770,0,0,0,0
+deploy,"[2, 4]",all,reedfolk,symmachy,40,33,82.5,8.0,11,0,13,0,1361,1,29,0,24
+deploy,"[2, 4]",all,symmachy,all,240,50,20.83,9.0,19,12,33,0,8655,87,40,20,672
+deploy,"[2, 4]",all,symmachy,below,80,28,35.0,8.0,13,0,19,0,2461,55,22,13,66
+deploy,"[2, 4]",all,symmachy,cruths,40,6,15.0,7.0,15,1,22,0,1144,17,13,7,95
+deploy,"[2, 4]",all,symmachy,giantkin,80,9,11.25,12.0,26,11,33,0,3851,0,0,0,471
+deploy,"[2, 4]",all,symmachy,reedfolk,40,7,17.5,8.0,11,0,13,0,1199,15,5,0,40
+deploy,"[2, 4]",open_flanks,below,all,240,108,45.0,8.0,14,0,19,65,7787,50,62,2,47
+deploy,"[2, 4]",open_flanks,below,cruths,40,12,30.0,7.0,10,0,10,12,898,22,16,2,12
+deploy,"[2, 4]",open_flanks,below,giantkin,80,28,35.0,11.0,14,0,15,21,3117,0,0,0,3
+deploy,"[2, 4]",open_flanks,below,reedfolk,40,16,40.0,7.5,10,0,11,10,1079,13,5,0,2
+deploy,"[2, 4]",open_flanks,below,symmachy,80,52,65.0,8.0,13,0,19,22,2693,15,41,0,30
+deploy,"[2, 4]",open_flanks,cruths,all,120,87,72.5,8.0,14,1,22,0,4183,29,28,3,81
+deploy,"[2, 4]",open_flanks,cruths,below,40,28,70.0,7.0,10,0,10,0,1130,18,4,3,8
+deploy,"[2, 4]",open_flanks,cruths,giantkin,40,25,62.5,11.0,14,0,16,0,1548,0,0,0,12
+deploy,"[2, 4]",open_flanks,cruths,symmachy,40,34,85.0,7.0,15,1,22,0,1505,11,24,0,61
+deploy,"[2, 4]",open_flanks,giantkin,all,240,156,65.0,11.0,19,11,33,0,9705,88,79,16,980
+deploy,"[2, 4]",open_flanks,giantkin,below,80,52,65.0,11.0,14,0,15,0,2935,43,17,14,205
+deploy,"[2, 4]",open_flanks,giantkin,cruths,40,15,37.5,11.0,14,0,16,0,1293,21,14,2,74
+deploy,"[2, 4]",open_flanks,giantkin,reedfolk,40,18,45.0,11.5,14,0,16,0,1276,13,8,0,37
+deploy,"[2, 4]",open_flanks,giantkin,symmachy,80,71,88.75,12.0,26,11,33,0,4201,11,40,0,664
+deploy,"[2, 4]",open_flanks,reedfolk,all,120,79,65.83,8.0,14,0,16,0,4282,20,40,6,34
+deploy,"[2, 4]",open_flanks,reedfolk,below,40,24,60.0,7.5,10,0,11,0,1151,19,11,6,10
+deploy,"[2, 4]",open_flanks,reedfolk,giantkin,40,22,55.0,11.5,14,0,16,0,1770,0,0,0,0
+deploy,"[2, 4]",open_flanks,reedfolk,symmachy,40,33,82.5,8.0,11,0,13,0,1361,1,29,0,24
+deploy,"[2, 4]",open_flanks,symmachy,all,240,50,20.83,9.0,19,12,33,0,8655,87,40,20,672
+deploy,"[2, 4]",open_flanks,symmachy,below,80,28,35.0,8.0,13,0,19,0,2461,55,22,13,66
+deploy,"[2, 4]",open_flanks,symmachy,cruths,40,6,15.0,7.0,15,1,22,0,1144,17,13,7,95
+deploy,"[2, 4]",open_flanks,symmachy,giantkin,80,9,11.25,12.0,26,11,33,0,3851,0,0,0,471
+deploy,"[2, 4]",open_flanks,symmachy,reedfolk,40,7,17.5,8.0,11,0,13,0,1199,15,5,0,40
+deploy,"[5, 6]",all,below,all,240,93,38.75,8.0,14,0,19,65,7653,78,71,12,48
+deploy,"[5, 6]",all,below,cruths,40,12,30.0,7.0,9,0,10,16,893,27,17,12,9
+deploy,"[5, 6]",all,below,giantkin,80,24,30.0,10.5,14,0,16,18,3034,0,0,0,1
+deploy,"[5, 6]",all,below,reedfolk,40,19,47.5,8.0,10,0,11,16,1123,39,12,0,10
+deploy,"[5, 6]",all,below,symmachy,80,38,47.5,8.0,13,0,19,15,2603,12,42,0,28
+deploy,"[5, 6]",all,cruths,all,120,69,57.5,8.0,13,0,15,0,4062,16,25,3,56
+deploy,"[5, 6]",all,cruths,below,40,28,70.0,7.0,9,0,10,0,1151,13,3,3,11
+deploy,"[5, 6]",all,cruths,giantkin,40,5,12.5,11.0,14,0,15,0,1423,0,0,0,11
+deploy,"[5, 6]",all,cruths,symmachy,40,36,90.0,7.0,11,0,12,0,1488,3,22,0,34
+deploy,"[5, 6]",all,giantkin,all,240,189,78.75,11.0,19,8,30,0,10094,83,79,14,1014
+deploy,"[5, 6]",all,giantkin,below,80,56,70.0,10.5,14,0,16,0,2919,45,19,12,155
+deploy,"[5, 6]",all,giantkin,cruths,40,35,87.5,11.0,14,0,15,0,1448,20,10,2,53
+deploy,"[5, 6]",all,giantkin,reedfolk,40,22,55.0,11.0,14,0,15,0,1382,10,8,0,51
+deploy,"[5, 6]",all,giantkin,symmachy,80,76,95.0,12.0,25,8,30,0,4345,8,42,0,755
+deploy,"[5, 6]",all,reedfolk,all,120,67,55.83,9.0,13,0,15,0,4333,31,35,5,22
+deploy,"[5, 6]",all,reedfolk,below,40,21,52.5,8.0,10,0,11,0,1208,22,9,5,4
+deploy,"[5, 6]",all,reedfolk,giantkin,40,18,45.0,11.0,14,0,15,0,1765,0,0,0,0
+deploy,"[5, 6]",all,reedfolk,symmachy,40,28,70.0,8.5,12,0,13,0,1360,9,26,0,18
+deploy,"[5, 6]",all,symmachy,all,240,62,25.83,9.0,19,8,30,0,8781,71,33,27,646
+deploy,"[5, 6]",all,symmachy,below,80,42,52.5,8.0,13,0,19,0,2530,44,17,12,80
+deploy,"[5, 6]",all,symmachy,cruths,40,4,10.0,7.0,11,0,12,0,1047,18,13,15,35
+deploy,"[5, 6]",all,symmachy,giantkin,80,4,5.0,12.0,25,8,30,0,3882,0,0,0,489
+deploy,"[5, 6]",all,symmachy,reedfolk,40,12,30.0,8.5,12,0,13,0,1322,9,3,0,42
+deploy,"[5, 6]",open_flanks,below,all,240,93,38.75,8.0,14,0,19,65,7653,78,71,12,48
+deploy,"[5, 6]",open_flanks,below,cruths,40,12,30.0,7.0,9,0,10,16,893,27,17,12,9
+deploy,"[5, 6]",open_flanks,below,giantkin,80,24,30.0,10.5,14,0,16,18,3034,0,0,0,1
+deploy,"[5, 6]",open_flanks,below,reedfolk,40,19,47.5,8.0,10,0,11,16,1123,39,12,0,10
+deploy,"[5, 6]",open_flanks,below,symmachy,80,38,47.5,8.0,13,0,19,15,2603,12,42,0,28
+deploy,"[5, 6]",open_flanks,cruths,all,120,69,57.5,8.0,13,0,15,0,4062,16,25,3,56
+deploy,"[5, 6]",open_flanks,cruths,below,40,28,70.0,7.0,9,0,10,0,1151,13,3,3,11
+deploy,"[5, 6]",open_flanks,cruths,giantkin,40,5,12.5,11.0,14,0,15,0,1423,0,0,0,11
+deploy,"[5, 6]",open_flanks,cruths,symmachy,40,36,90.0,7.0,11,0,12,0,1488,3,22,0,34
+deploy,"[5, 6]",open_flanks,giantkin,all,240,189,78.75,11.0,19,8,30,0,10094,83,79,14,1014
+deploy,"[5, 6]",open_flanks,giantkin,below,80,56,70.0,10.5,14,0,16,0,2919,45,19,12,155
+deploy,"[5, 6]",open_flanks,giantkin,cruths,40,35,87.5,11.0,14,0,15,0,1448,20,10,2,53
+deploy,"[5, 6]",open_flanks,giantkin,reedfolk,40,22,55.0,11.0,14,0,15,0,1382,10,8,0,51
+deploy,"[5, 6]",open_flanks,giantkin,symmachy,80,76,95.0,12.0,25,8,30,0,4345,8,42,0,755
+deploy,"[5, 6]",open_flanks,reedfolk,all,120,67,55.83,9.0,13,0,15,0,4333,31,35,5,22
+deploy,"[5, 6]",open_flanks,reedfolk,below,40,21,52.5,8.0,10,0,11,0,1208,22,9,5,4
+deploy,"[5, 6]",open_flanks,reedfolk,giantkin,40,18,45.0,11.0,14,0,15,0,1765,0,0,0,0
+deploy,"[5, 6]",open_flanks,reedfolk,symmachy,40,28,70.0,8.5,12,0,13,0,1360,9,26,0,18
+deploy,"[5, 6]",open_flanks,symmachy,all,240,62,25.83,9.0,19,8,30,0,8781,71,33,27,646
+deploy,"[5, 6]",open_flanks,symmachy,below,80,42,52.5,8.0,13,0,19,0,2530,44,17,12,80
+deploy,"[5, 6]",open_flanks,symmachy,cruths,40,4,10.0,7.0,11,0,12,0,1047,18,13,15,35
+deploy,"[5, 6]",open_flanks,symmachy,giantkin,80,4,5.0,12.0,25,8,30,0,3882,0,0,0,489
+deploy,"[5, 6]",open_flanks,symmachy,reedfolk,40,12,30.0,8.5,12,0,13,0,1322,9,3,0,42
+focused,2,all,below,all,320,169,52.81,8.0,12,0,15,0,6344,0,35,0,52
+focused,2,all,below,cruths,80,51,63.75,7.0,9,0,11,0,1289,0,0,0,5
+focused,2,all,below,giantkin,80,14,17.5,10.0,13,0,14,0,2136,0,0,0,16
+focused,2,all,below,reedfolk,80,57,71.25,8.0,12,0,15,0,1608,0,0,0,3
+focused,2,all,below,symmachy,80,47,58.75,8.0,12,0,14,0,1311,0,35,0,28
+focused,2,all,cruths,all,320,167,52.19,6.0,10,0,12,0,5685,0,20,0,28
+focused,2,all,cruths,below,80,29,36.25,7.0,9,0,11,0,1518,0,0,0,2
+focused,2,all,cruths,giantkin,80,16,20.0,9.0,11,0,12,0,1791,0,0,0,0
+focused,2,all,cruths,reedfolk,80,79,98.75,5.0,7,0,11,0,1262,0,0,0,4
+focused,2,all,cruths,symmachy,80,43,53.75,5.0,7,0,9,0,1114,0,20,0,22
+focused,2,all,giantkin,all,320,201,62.81,9.0,13,0,17,0,5463,0,25,0,33
+focused,2,all,giantkin,below,80,66,82.5,10.0,13,0,14,0,1643,0,0,0,5
+focused,2,all,giantkin,cruths,80,64,80.0,9.0,11,0,12,0,1203,0,0,0,3
+focused,2,all,giantkin,reedfolk,80,38,47.5,10.5,14,0,17,0,1507,0,0,0,5
+focused,2,all,giantkin,symmachy,80,33,41.25,7.0,11,0,16,0,1110,0,25,0,20
+focused,2,all,reedfolk,all,320,120,37.5,7.0,13,0,17,0,6102,0,5,0,17
+focused,2,all,reedfolk,below,80,23,28.75,8.0,12,0,15,0,1655,0,0,0,3
+focused,2,all,reedfolk,cruths,80,1,1.25,5.0,7,0,11,0,987,0,0,0,6
+focused,2,all,reedfolk,giantkin,80,42,52.5,10.5,14,0,17,0,2091,0,0,0,6
+focused,2,all,reedfolk,symmachy,80,54,67.5,6.0,10,0,13,0,1369,0,5,0,2
+focused,2,all,symmachy,all,320,143,44.69,6.0,11,0,16,0,7195,0,0,0,44
+focused,2,all,symmachy,below,80,33,41.25,8.0,12,0,14,0,2045,0,0,0,19
+focused,2,all,symmachy,cruths,80,37,46.25,5.0,7,0,9,0,1188,0,0,0,8
+focused,2,all,symmachy,giantkin,80,47,58.75,7.0,11,0,16,0,2282,0,0,0,11
+focused,2,all,symmachy,reedfolk,80,26,32.5,6.0,10,0,13,0,1680,0,0,0,6
+focused,2,broken_ground,below,all,80,40,50.0,8.0,12,0,15,0,1701,0,11,0,31
+focused,2,broken_ground,below,cruths,20,7,35.0,7.5,10,0,11,0,339,0,0,0,4
+focused,2,broken_ground,below,giantkin,20,1,5.0,9.5,13,0,13,0,537,0,0,0,13
+focused,2,broken_ground,below,reedfolk,20,18,90.0,7.5,12,0,15,0,473,0,0,0,2
+focused,2,broken_ground,below,symmachy,20,14,70.0,8.0,12,0,12,0,352,0,11,0,12
+focused,2,broken_ground,cruths,all,80,48,60.0,7.0,10,0,11,0,1498,0,6,0,12
+focused,2,broken_ground,cruths,below,20,13,65.0,7.5,10,0,11,0,403,0,0,0,1
+focused,2,broken_ground,cruths,giantkin,20,6,30.0,8.5,10,0,10,0,465,0,0,0,0
+focused,2,broken_ground,cruths,reedfolk,20,19,95.0,5.0,6,0,11,0,327,0,0,0,4
+focused,2,broken_ground,cruths,symmachy,20,10,50.0,5.0,8,0,8,0,303,0,6,0,7
+focused,2,broken_ground,giantkin,all,80,54,67.5,9.0,13,0,17,0,1517,0,5,0,15
+focused,2,broken_ground,giantkin,below,20,19,95.0,9.5,13,0,13,0,481,0,0,0,2
+focused,2,broken_ground,giantkin,cruths,20,14,70.0,8.5,10,0,10,0,312,0,0,0,3
+focused,2,broken_ground,giantkin,reedfolk,20,20,100.0,11.5,15,0,17,0,470,0,0,0,4
+focused,2,broken_ground,giantkin,symmachy,20,1,5.0,6.0,7,0,10,0,254,0,5,0,6
+focused,2,broken_ground,reedfolk,all,80,8,10.0,7.0,13,0,17,0,1454,0,0,0,12
+focused,2,broken_ground,reedfolk,below,20,2,10.0,7.5,12,0,15,0,385,0,0,0,3
+focused,2,broken_ground,reedfolk,cruths,20,1,5.0,5.0,6,0,11,0,260,0,0,0,6
+focused,2,broken_ground,reedfolk,giantkin,20,0,0.0,11.5,15,0,17,0,509,0,0,0,3
+focused,2,broken_ground,reedfolk,symmachy,20,5,25.0,6.0,9,0,10,0,300,0,0,0,0
+focused,2,broken_ground,symmachy,all,80,50,62.5,6.0,10,0,12,0,1853,0,0,0,40
+focused,2,broken_ground,symmachy,below,20,6,30.0,8.0,12,0,12,0,529,0,0,0,16
+focused,2,broken_ground,symmachy,cruths,20,10,50.0,5.0,8,0,8,0,358,0,0,0,8
+focused,2,broken_ground,symmachy,giantkin,20,19,95.0,6.0,7,0,10,0,516,0,0,0,10
+focused,2,broken_ground,symmachy,reedfolk,20,15,75.0,6.0,9,0,10,0,450,0,0,0,6
+focused,2,field,below,all,80,45,56.25,8.0,12,0,14,0,1495,0,9,0,5
+focused,2,field,below,cruths,20,15,75.0,7.0,8,0,9,0,294,0,0,0,0
+focused,2,field,below,giantkin,20,6,30.0,10.0,12,0,12,0,528,0,0,0,0
+focused,2,field,below,reedfolk,20,13,65.0,7.0,11,0,12,0,359,0,0,0,1
+focused,2,field,below,symmachy,20,11,55.0,7.0,11,0,14,0,314,0,9,0,4
+focused,2,field,cruths,all,80,37,46.25,6.0,9,0,10,0,1385,0,5,0,4
+focused,2,field,cruths,below,20,5,25.0,7.0,8,0,9,0,374,0,0,0,0
+focused,2,field,cruths,giantkin,20,4,20.0,9.0,10,0,10,0,441,0,0,0,0
+focused,2,field,cruths,reedfolk,20,20,100.0,5.0,7,0,7,0,319,0,0,0,0
+focused,2,field,cruths,symmachy,20,8,40.0,4.0,7,0,7,0,251,0,5,0,4
+focused,2,field,giantkin,all,80,54,67.5,10.0,13,0,15,0,1247,0,7,0,7
+focused,2,field,giantkin,below,20,14,70.0,10.0,12,0,12,0,345,0,0,0,0
+focused,2,field,giantkin,cruths,20,16,80.0,9.0,10,0,10,0,272,0,0,0,0
+focused,2,field,giantkin,reedfolk,20,9,45.0,11.5,14,0,15,0,341,0,0,0,1
+focused,2,field,giantkin,symmachy,20,15,75.0,9.0,11,0,11,0,289,0,7,0,6
+focused,2,field,reedfolk,all,80,37,46.25,7.0,13,0,15,0,1567,0,2,0,3
+focused,2,field,reedfolk,below,20,7,35.0,7.0,11,0,12,0,418,0,0,0,0
+focused,2,field,reedfolk,cruths,20,0,0.0,5.0,7,0,7,0,253,0,0,0,0
+focused,2,field,reedfolk,giantkin,20,11,55.0,11.5,14,0,15,0,539,0,0,0,1
+focused,2,field,reedfolk,symmachy,20,19,95.0,6.5,9,0,9,0,357,0,2,0,2
+focused,2,field,symmachy,all,80,27,33.75,7.0,10,0,14,0,1771,0,0,0,0
+focused,2,field,symmachy,below,20,9,45.0,7.0,11,0,14,0,514,0,0,0,0
+focused,2,field,symmachy,cruths,20,12,60.0,4.0,7,0,7,0,272,0,0,0,0
+focused,2,field,symmachy,giantkin,20,5,25.0,9.0,11,0,11,0,585,0,0,0,0
+focused,2,field,symmachy,reedfolk,20,1,5.0,6.5,9,0,9,0,400,0,0,0,0
+focused,2,narrow_ford,below,all,80,42,52.5,8.0,12,0,14,0,1604,0,6,0,5
+focused,2,narrow_ford,below,cruths,20,16,80.0,8.0,9,0,9,0,331,0,0,0,0
+focused,2,narrow_ford,below,giantkin,20,3,15.0,11.0,13,0,14,0,532,0,0,0,3
+focused,2,narrow_ford,below,reedfolk,20,11,55.0,8.0,12,0,12,0,411,0,0,0,0
+focused,2,narrow_ford,below,symmachy,20,12,60.0,7.5,11,0,11,0,330,0,6,0,2
+focused,2,narrow_ford,cruths,all,80,37,46.25,7.0,10,0,12,0,1461,0,5,0,7
+focused,2,narrow_ford,cruths,below,20,4,20.0,8.0,9,0,9,0,392,0,0,0,1
+focused,2,narrow_ford,cruths,giantkin,20,3,15.0,9.5,11,0,12,0,458,0,0,0,0
+focused,2,narrow_ford,cruths,reedfolk,20,20,100.0,5.0,7,0,7,0,326,0,0,0,0
+focused,2,narrow_ford,cruths,symmachy,20,10,50.0,4.5,7,0,9,0,285,0,5,0,6
+focused,2,narrow_ford,giantkin,all,80,42,52.5,10.0,13,0,14,0,1376,0,7,0,7
+focused,2,narrow_ford,giantkin,below,20,17,85.0,11.0,13,0,14,0,410,0,0,0,3
+focused,2,narrow_ford,giantkin,cruths,20,17,85.0,9.5,11,0,12,0,344,0,0,0,0
+focused,2,narrow_ford,giantkin,reedfolk,20,6,30.0,10.5,14,0,14,0,367,0,0,0,0
+focused,2,narrow_ford,giantkin,symmachy,20,2,10.0,6.0,9,0,13,0,255,0,7,0,4
+focused,2,narrow_ford,reedfolk,all,80,34,42.5,8.0,13,0,14,0,1598,0,1,0,2
+focused,2,narrow_ford,reedfolk,below,20,9,45.0,8.0,12,0,12,0,456,0,0,0,0
+focused,2,narrow_ford,reedfolk,cruths,20,0,0.0,5.0,7,0,7,0,246,0,0,0,0
+focused,2,narrow_ford,reedfolk,giantkin,20,14,70.0,10.5,14,0,14,0,531,0,0,0,2
+focused,2,narrow_ford,reedfolk,symmachy,20,11,55.0,7.0,12,0,13,0,365,0,1,0,0
+focused,2,narrow_ford,symmachy,all,80,45,56.25,6.0,11,0,13,0,1765,0,0,0,4
+focused,2,narrow_ford,symmachy,below,20,8,40.0,7.5,11,0,11,0,485,0,0,0,3
+focused,2,narrow_ford,symmachy,cruths,20,10,50.0,4.5,7,0,9,0,292,0,0,0,0
+focused,2,narrow_ford,symmachy,giantkin,20,18,90.0,6.0,9,0,13,0,542,0,0,0,1
+focused,2,narrow_ford,symmachy,reedfolk,20,9,45.0,7.0,12,0,13,0,446,0,0,0,0
+focused,2,open_flanks,below,all,80,42,52.5,8.0,12,0,14,0,1544,0,9,0,11
+focused,2,open_flanks,below,cruths,20,13,65.0,7.0,9,0,11,0,325,0,0,0,1
+focused,2,open_flanks,below,giantkin,20,4,20.0,10.5,14,0,14,0,539,0,0,0,0
+focused,2,open_flanks,below,reedfolk,20,15,75.0,7.5,11,0,11,0,365,0,0,0,0
+focused,2,open_flanks,below,symmachy,20,10,50.0,8.0,12,0,14,0,315,0,9,0,10
+focused,2,open_flanks,cruths,all,80,45,56.25,6.0,10,0,11,0,1341,0,4,0,5
+focused,2,open_flanks,cruths,below,20,7,35.0,7.0,9,0,11,0,349,0,0,0,0
+focused,2,open_flanks,cruths,giantkin,20,3,15.0,8.0,11,0,11,0,427,0,0,0,0
+focused,2,open_flanks,cruths,reedfolk,20,20,100.0,5.0,6,0,7,0,290,0,0,0,0
+focused,2,open_flanks,cruths,symmachy,20,15,75.0,4.0,7,0,8,0,275,0,4,0,5
+focused,2,open_flanks,giantkin,all,80,51,63.75,10.0,14,0,16,0,1323,0,6,0,4
+focused,2,open_flanks,giantkin,below,20,16,80.0,10.5,14,0,14,0,407,0,0,0,0
+focused,2,open_flanks,giantkin,cruths,20,17,85.0,8.0,11,0,11,0,275,0,0,0,0
+focused,2,open_flanks,giantkin,reedfolk,20,3,15.0,10.0,14,0,15,0,329,0,0,0,0
+focused,2,open_flanks,giantkin,symmachy,20,15,75.0,10.0,12,0,16,0,312,0,6,0,4
+focused,2,open_flanks,reedfolk,all,80,41,51.25,7.0,12,0,15,0,1483,0,2,0,0
+focused,2,open_flanks,reedfolk,below,20,5,25.0,7.5,11,0,11,0,396,0,0,0,0
+focused,2,open_flanks,reedfolk,cruths,20,0,0.0,5.0,6,0,7,0,228,0,0,0,0
+focused,2,open_flanks,reedfolk,giantkin,20,17,85.0,10.0,14,0,15,0,512,0,0,0,0
+focused,2,open_flanks,reedfolk,symmachy,20,19,95.0,6.0,9,0,9,0,347,0,2,0,0
+focused,2,open_flanks,symmachy,all,80,21,26.25,7.0,11,0,16,0,1806,0,0,0,0
+focused,2,open_flanks,symmachy,below,20,10,50.0,8.0,12,0,14,0,517,0,0,0,0
+focused,2,open_flanks,symmachy,cruths,20,5,25.0,4.0,7,0,8,0,266,0,0,0,0
+focused,2,open_flanks,symmachy,giantkin,20,5,25.0,10.0,12,0,16,0,639,0,0,0,0
+focused,2,open_flanks,symmachy,reedfolk,20,1,5.0,6.0,9,0,9,0,384,0,0,0,0
+max,continuous,all,below,all,640,281,43.91,8.0,15,5,26,430,21721,195,132,5,591
+max,continuous,all,below,cruths,160,41,25.62,6.0,9,0,15,48,3981,96,0,5,117
+max,continuous,all,below,giantkin,160,47,29.38,11.0,16,3,21,99,6535,0,0,0,129
+max,continuous,all,below,reedfolk,160,98,61.25,8.0,10,0,13,129,4691,82,28,0,135
+max,continuous,all,below,symmachy,160,95,59.38,9.0,17,2,26,154,6514,17,104,0,210
+max,continuous,all,cruths,all,640,424,66.25,7.0,13,0,20,484,20236,141,133,13,668
+max,continuous,all,cruths,below,160,119,74.38,6.0,9,0,15,121,4446,73,20,13,127
+max,continuous,all,cruths,giantkin,160,60,37.5,9.0,17,0,20,121,5969,0,0,0,218
+max,continuous,all,cruths,reedfolk,160,133,83.12,6.0,10,0,12,130,4501,63,18,0,146
+max,continuous,all,cruths,symmachy,160,112,70.0,7.0,14,0,19,112,5320,5,95,0,177
+max,continuous,all,giantkin,all,320,213,66.56,10.0,17,3,21,0,11559,272,33,37,1880
+max,continuous,all,giantkin,below,160,113,70.62,11.0,16,3,21,0,6085,158,33,33,1068
+max,continuous,all,giantkin,cruths,160,100,62.5,9.0,17,0,20,0,5474,114,0,4,812
+max,continuous,all,reedfolk,all,320,89,27.81,7.0,10,0,13,0,9520,279,34,29,159
+max,continuous,all,reedfolk,below,160,62,38.75,8.0,10,0,13,0,5230,163,34,23,88
+max,continuous,all,reedfolk,cruths,160,27,16.88,6.0,10,0,12,0,4290,116,0,6,71
+max,continuous,all,symmachy,all,320,113,35.31,8.0,15,2,26,0,9923,392,59,51,923
+max,continuous,all,symmachy,below,160,65,40.62,9.0,17,2,26,0,5485,266,59,32,588
+max,continuous,all,symmachy,cruths,160,48,30.0,7.0,14,0,19,0,4438,126,0,19,335
+max,continuous,broken_ground,below,all,160,74,46.25,9.0,18,4,26,109,5891,70,29,2,166
+max,continuous,broken_ground,below,cruths,40,17,42.5,7.0,11,0,15,17,1183,38,0,2,31
+max,continuous,broken_ground,below,giantkin,40,8,20.0,11.0,21,3,21,26,1689,0,0,0,39
+max,continuous,broken_ground,below,reedfolk,40,24,60.0,8.5,10,0,13,40,1291,24,8,0,37
+max,continuous,broken_ground,below,symmachy,40,25,62.5,9.0,17,1,26,26,1728,8,21,0,59
+max,continuous,broken_ground,cruths,all,160,84,52.5,8.0,15,0,20,136,5602,65,42,7,287
+max,continuous,broken_ground,cruths,below,40,23,57.5,7.0,11,0,15,42,1223,29,9,7,60
+max,continuous,broken_ground,cruths,giantkin,40,5,12.5,10.0,19,0,20,33,1615,0,0,0,101
+max,continuous,broken_ground,cruths,reedfolk,40,36,90.0,7.0,10,0,12,38,1281,35,7,0,56
+max,continuous,broken_ground,cruths,symmachy,40,20,50.0,8.0,17,0,19,23,1483,1,26,0,70
+max,continuous,broken_ground,giantkin,all,80,67,83.75,10.0,19,3,21,0,3513,72,8,13,823
+max,continuous,broken_ground,giantkin,below,40,32,80.0,11.0,21,3,21,0,1779,42,8,9,471
+max,continuous,broken_ground,giantkin,cruths,40,35,87.5,10.0,19,0,20,0,1734,30,0,4,352
+max,continuous,broken_ground,reedfolk,all,80,20,25.0,8.0,10,0,13,0,2663,79,9,11,53
+max,continuous,broken_ground,reedfolk,below,40,16,40.0,8.5,10,0,13,0,1403,45,9,6,29
+max,continuous,broken_ground,reedfolk,cruths,40,4,10.0,7.0,10,0,12,0,1260,34,0,5,24
+max,continuous,broken_ground,symmachy,all,80,35,43.75,8.0,17,1,26,0,2896,92,19,12,308
+max,continuous,broken_ground,symmachy,below,40,15,37.5,9.0,17,1,26,0,1436,68,19,6,156
+max,continuous,broken_ground,symmachy,cruths,40,20,50.0,8.0,17,0,19,0,1460,24,0,6,152
+max,continuous,field,below,all,160,56,35.0,8.0,13,1,21,103,5151,31,29,1,264
+max,continuous,field,below,cruths,40,3,7.5,5.0,7,0,9,8,834,16,0,1,59
+max,continuous,field,below,giantkin,40,11,27.5,10.0,13,0,14,23,1571,0,0,0,51
+max,continuous,field,below,reedfolk,40,20,50.0,7.0,9,0,10,21,1071,14,6,0,59
+max,continuous,field,below,symmachy,40,22,55.0,10.0,16,1,21,51,1675,1,23,0,95
+max,continuous,field,cruths,all,160,113,70.62,6.0,10,0,13,127,4619,17,25,3,190
+max,continuous,field,cruths,below,40,37,92.5,5.0,7,0,9,23,1018,11,2,3,35
+max,continuous,field,cruths,giantkin,40,16,40.0,8.0,10,0,12,40,1364,0,0,0,56
+max,continuous,field,cruths,reedfolk,40,36,90.0,5.0,8,0,10,28,1024,5,1,0,50
+max,continuous,field,cruths,symmachy,40,24,60.0,7.0,10,0,13,36,1213,1,22,0,49
+max,continuous,field,giantkin,all,80,53,66.25,9.0,12,0,14,0,2378,83,12,8,255
+max,continuous,field,giantkin,below,40,29,72.5,10.0,13,0,14,0,1266,46,12,8,144
+max,continuous,field,giantkin,cruths,40,24,60.0,8.0,10,0,12,0,1112,37,0,0,111
+max,continuous,field,reedfolk,all,80,24,30.0,6.0,9,0,10,0,2127,52,8,3,61
+max,continuous,field,reedfolk,below,40,20,50.0,7.0,9,0,10,0,1227,30,8,3,30
+max,continuous,field,reedfolk,cruths,40,4,10.0,5.0,8,0,10,0,900,22,0,0,31
+max,continuous,field,symmachy,all,80,34,42.5,8.0,14,1,21,0,2408,116,11,21,351
+max,continuous,field,symmachy,below,40,18,45.0,10.0,16,1,21,0,1427,73,11,15,258
+max,continuous,field,symmachy,cruths,40,16,40.0,7.0,10,0,13,0,981,43,0,6,93
+max,continuous,narrow_ford,below,all,160,76,47.5,8.0,15,0,19,116,5555,55,40,0,145
+max,continuous,narrow_ford,below,cruths,40,16,40.0,6.0,9,0,10,11,1050,29,0,0,25
+max,continuous,narrow_ford,below,giantkin,40,11,27.5,13.0,16,0,16,21,1753,0,0,0,39
+max,continuous,narrow_ford,below,reedfolk,40,23,57.5,8.0,10,0,11,43,1175,21,10,0,36
+max,continuous,narrow_ford,below,symmachy,40,26,65.0,9.0,15,0,19,41,1577,5,30,0,45
+max,continuous,narrow_ford,cruths,all,160,100,62.5,7.0,16,0,20,126,5219,34,39,1,145
+max,continuous,narrow_ford,cruths,below,40,24,60.0,6.0,9,0,10,34,1132,18,7,1,25
+max,continuous,narrow_ford,cruths,giantkin,40,16,40.0,11.0,18,0,20,19,1584,0,0,0,52
+max,continuous,narrow_ford,cruths,reedfolk,40,30,75.0,6.5,9,0,9,42,1154,15,6,0,36
+max,continuous,narrow_ford,cruths,symmachy,40,30,75.0,7.0,13,0,16,31,1349,1,26,0,32
+max,continuous,narrow_ford,giantkin,all,80,53,66.25,12.0,17,0,20,0,3107,53,7,9,665
+max,continuous,narrow_ford,giantkin,below,40,29,72.5,13.0,16,0,16,0,1672,34,7,9,388
+max,continuous,narrow_ford,giantkin,cruths,40,24,60.0,11.0,18,0,20,0,1435,19,0,0,277
+max,continuous,narrow_ford,reedfolk,all,80,27,33.75,7.0,10,0,11,0,2533,94,10,8,39
+max,continuous,narrow_ford,reedfolk,below,40,17,42.5,8.0,10,0,11,0,1426,55,10,8,26
+max,continuous,narrow_ford,reedfolk,cruths,40,10,25.0,6.5,9,0,9,0,1107,39,0,0,13
+max,continuous,narrow_ford,symmachy,all,80,24,30.0,8.0,15,0,19,0,2494,98,16,12,239
+max,continuous,narrow_ford,symmachy,below,40,14,35.0,9.0,15,0,19,0,1418,67,16,7,161
+max,continuous,narrow_ford,symmachy,cruths,40,10,25.0,7.0,13,0,16,0,1076,31,0,5,78
+max,continuous,open_flanks,below,all,160,75,46.88,8.0,13,0,15,102,5124,39,34,2,16
+max,continuous,open_flanks,below,cruths,40,5,12.5,6.0,9,0,10,12,914,13,0,2,2
+max,continuous,open_flanks,below,giantkin,40,17,42.5,10.0,13,0,14,29,1522,0,0,0,0
+max,continuous,open_flanks,below,reedfolk,40,31,77.5,7.0,9,0,10,25,1154,23,4,0,3
+max,continuous,open_flanks,below,symmachy,40,22,55.0,9.0,14,0,15,36,1534,3,30,0,11
+max,continuous,open_flanks,cruths,all,160,127,79.38,6.0,11,0,18,95,4796,25,27,2,46
+max,continuous,open_flanks,cruths,below,40,35,87.5,6.0,9,0,10,22,1073,15,2,2,7
+max,continuous,open_flanks,cruths,giantkin,40,23,57.5,9.0,12,0,18,29,1406,0,0,0,9
+max,continuous,open_flanks,cruths,reedfolk,40,31,77.5,6.0,9,0,11,22,1042,8,4,0,4
+max,continuous,open_flanks,cruths,symmachy,40,38,95.0,6.0,11,0,11,22,1275,2,21,0,26
+max,continuous,open_flanks,giantkin,all,80,40,50.0,10.0,13,0,18,0,2561,64,6,7,137
+max,continuous,open_flanks,giantkin,below,40,23,57.5,10.0,13,0,14,0,1368,36,6,7,65
+max,continuous,open_flanks,giantkin,cruths,40,17,42.5,9.0,12,0,18,0,1193,28,0,0,72
+max,continuous,open_flanks,reedfolk,all,80,18,22.5,7.0,9,0,11,0,2197,54,7,7,6
+max,continuous,open_flanks,reedfolk,below,40,9,22.5,7.0,9,0,10,0,1174,33,7,6,3
+max,continuous,open_flanks,reedfolk,cruths,40,9,22.5,6.0,9,0,11,0,1023,21,0,1,3
+max,continuous,open_flanks,symmachy,all,80,20,25.0,7.0,13,0,15,0,2125,86,13,6,25
+max,continuous,open_flanks,symmachy,below,40,18,45.0,9.0,14,0,15,0,1204,58,13,4,13
+max,continuous,open_flanks,symmachy,cruths,40,2,5.0,6.0,11,0,11,0,921,28,0,2,12
+max,cooldown,all,below,all,640,274,42.81,8.0,15,5,26,306,21775,182,130,5,595
+max,cooldown,all,below,cruths,160,43,26.88,6.0,9,0,12,39,3969,77,0,5,117
+max,cooldown,all,below,giantkin,160,46,28.75,11.0,16,2,21,77,6547,0,0,0,128
+max,cooldown,all,below,reedfolk,160,93,58.12,8.0,10,0,13,88,4696,85,28,0,135
+max,cooldown,all,below,symmachy,160,92,57.5,9.0,17,3,26,102,6563,20,102,0,215
+max,cooldown,all,cruths,all,640,415,64.84,7.0,13,0,20,357,20233,140,132,13,681
+max,cooldown,all,cruths,below,160,117,73.12,6.0,9,0,12,87,4414,67,17,13,128
+max,cooldown,all,cruths,giantkin,160,58,36.25,9.0,17,0,20,88,5967,0,0,0,222
+max,cooldown,all,cruths,reedfolk,160,129,80.62,7.0,10,0,11,102,4520,70,19,0,150
+max,cooldown,all,cruths,symmachy,160,111,69.38,7.0,13,0,19,80,5332,3,96,0,181
+max,cooldown,all,giantkin,all,320,216,67.5,10.0,17,2,21,0,11574,236,35,41,1881
+max,cooldown,all,giantkin,below,160,114,71.25,11.0,16,2,21,0,6094,145,35,36,1054
+max,cooldown,all,giantkin,cruths,160,102,63.75,9.0,17,0,20,0,5480,91,0,5,827
+max,cooldown,all,reedfolk,all,320,98,30.62,7.0,10,0,13,0,9597,252,37,29,157
+max,cooldown,all,reedfolk,below,160,67,41.88,8.0,10,0,13,0,5268,149,37,22,87
+max,cooldown,all,reedfolk,cruths,160,31,19.38,7.0,10,0,11,0,4329,103,0,7,70
+max,cooldown,all,symmachy,all,320,117,36.56,8.0,15,3,26,0,9982,342,61,49,950
+max,cooldown,all,symmachy,below,160,68,42.5,9.0,17,3,26,0,5525,238,61,30,607
+max,cooldown,all,symmachy,cruths,160,49,30.62,7.0,13,0,19,0,4457,104,0,19,343
+max,cooldown,broken_ground,below,all,160,74,46.25,9.0,18,4,26,80,5914,65,29,2,164
+max,cooldown,broken_ground,below,cruths,40,17,42.5,7.0,9,0,12,14,1173,30,0,2,31
+max,cooldown,broken_ground,below,giantkin,40,8,20.0,11.5,19,2,21,17,1694,0,0,0,38
+max,cooldown,broken_ground,below,reedfolk,40,24,60.0,9.0,12,0,13,27,1308,27,8,0,34
+max,cooldown,broken_ground,below,symmachy,40,25,62.5,9.0,18,2,26,22,1739,8,21,0,61
+max,cooldown,broken_ground,cruths,all,160,80,50.0,8.0,15,0,20,94,5581,65,41,7,286
+max,cooldown,broken_ground,cruths,below,40,23,57.5,7.0,9,0,12,24,1203,25,7,7,58
+max,cooldown,broken_ground,cruths,giantkin,40,5,12.5,10.0,19,0,20,22,1606,0,0,0,103
+max,cooldown,broken_ground,cruths,reedfolk,40,33,82.5,8.0,10,0,11,31,1282,39,8,0,54
+max,cooldown,broken_ground,cruths,symmachy,40,19,47.5,8.0,17,0,19,17,1490,1,26,0,71
+max,cooldown,broken_ground,giantkin,all,80,67,83.75,10.5,19,2,21,0,3520,63,9,16,819
+max,cooldown,broken_ground,giantkin,below,40,32,80.0,11.5,19,2,21,0,1791,38,9,11,469
+max,cooldown,broken_ground,giantkin,cruths,40,35,87.5,10.0,19,0,20,0,1729,25,0,5,350
+max,cooldown,broken_ground,reedfolk,all,80,23,28.75,8.0,11,0,13,0,2695,71,11,11,53
+max,cooldown,broken_ground,reedfolk,below,40,16,40.0,9.0,12,0,13,0,1425,41,11,6,30
+max,cooldown,broken_ground,reedfolk,cruths,40,7,17.5,8.0,10,0,11,0,1270,30,0,5,23
+max,cooldown,broken_ground,symmachy,all,80,36,45.0,8.5,18,2,26,0,2915,89,21,13,317
+max,cooldown,broken_ground,symmachy,below,40,15,37.5,9.0,18,2,26,0,1448,66,21,7,161
+max,cooldown,broken_ground,symmachy,cruths,40,21,52.5,8.0,17,0,19,0,1467,23,0,6,156
+max,cooldown,field,below,all,160,53,33.12,8.0,13,1,21,72,5172,33,29,1,270
+max,cooldown,field,below,cruths,40,3,7.5,5.0,7,0,9,7,834,15,0,1,59
+max,cooldown,field,below,giantkin,40,11,27.5,10.0,13,0,14,20,1578,0,0,0,51
+max,cooldown,field,below,reedfolk,40,19,47.5,7.0,9,0,9,18,1060,14,6,0,59
+max,cooldown,field,below,symmachy,40,20,50.0,10.0,18,1,21,27,1700,4,23,0,101
+max,cooldown,field,cruths,all,160,113,70.62,6.0,10,0,14,87,4633,16,26,3,194
+max,cooldown,field,cruths,below,40,37,92.5,5.0,7,0,9,21,1019,10,2,3,35
+max,cooldown,field,cruths,giantkin,40,17,42.5,8.0,12,0,14,26,1374,0,0,0,57
+max,cooldown,field,cruths,reedfolk,40,35,87.5,5.0,8,0,10,18,1023,5,1,0,51
+max,cooldown,field,cruths,symmachy,40,24,60.0,7.0,11,0,12,22,1217,1,23,0,51
+max,cooldown,field,giantkin,all,80,52,65.0,9.0,12,0,14,0,2378,68,13,8,256
+max,cooldown,field,giantkin,below,40,29,72.5,10.0,13,0,14,0,1255,44,13,8,132
+max,cooldown,field,giantkin,cruths,40,23,57.5,8.0,12,0,14,0,1123,24,0,0,124
+max,cooldown,field,reedfolk,all,80,26,32.5,6.0,9,0,10,0,2123,47,8,3,61
+max,cooldown,field,reedfolk,below,40,21,52.5,7.0,9,0,9,0,1225,28,8,3,30
+max,cooldown,field,reedfolk,cruths,40,5,12.5,5.0,8,0,10,0,898,19,0,0,31
+max,cooldown,field,symmachy,all,80,36,45.0,8.0,15,1,21,0,2445,83,10,20,371
+max,cooldown,field,symmachy,below,40,20,50.0,10.0,18,1,21,0,1452,54,10,14,273
+max,cooldown,field,symmachy,cruths,40,16,40.0,7.0,11,0,12,0,993,29,0,6,98
+max,cooldown,narrow_ford,below,all,160,74,46.25,8.0,15,0,19,78,5557,48,38,0,145
+max,cooldown,narrow_ford,below,cruths,40,18,45.0,6.0,8,0,9,9,1055,23,0,0,25
+max,cooldown,narrow_ford,below,giantkin,40,11,27.5,13.0,16,0,16,20,1750,0,0,0,39
+max,cooldown,narrow_ford,below,reedfolk,40,19,47.5,8.0,10,0,11,23,1166,20,10,0,39
+max,cooldown,narrow_ford,below,symmachy,40,26,65.0,9.0,15,0,19,26,1586,5,28,0,42
+max,cooldown,narrow_ford,cruths,all,160,97,60.62,7.0,16,0,20,94,5221,33,38,1,150
+max,cooldown,narrow_ford,cruths,below,40,22,55.0,6.0,8,0,9,25,1119,17,6,1,27
+max,cooldown,narrow_ford,cruths,giantkin,40,15,37.5,10.5,17,0,20,15,1583,0,0,0,53
+max,cooldown,narrow_ford,cruths,reedfolk,40,30,75.0,7.0,9,0,11,31,1164,16,6,0,38
+max,cooldown,narrow_ford,cruths,symmachy,40,30,75.0,7.0,13,0,16,23,1355,0,26,0,32
+max,cooldown,narrow_ford,giantkin,all,80,54,67.5,12.0,17,0,20,0,3109,48,7,9,671
+max,cooldown,narrow_ford,giantkin,below,40,29,72.5,13.0,16,0,16,0,1669,33,7,9,388
+max,cooldown,narrow_ford,giantkin,cruths,40,25,62.5,10.5,17,0,20,0,1440,15,0,0,283
+max,cooldown,narrow_ford,reedfolk,all,80,31,38.75,7.0,10,0,11,0,2571,81,10,8,37
+max,cooldown,narrow_ford,reedfolk,below,40,21,52.5,8.0,10,0,11,0,1439,47,10,8,24
+max,cooldown,narrow_ford,reedfolk,cruths,40,10,25.0,7.0,9,0,11,0,1132,34,0,0,13
+max,cooldown,narrow_ford,symmachy,all,80,24,30.0,8.0,15,0,19,0,2495,90,17,10,237
+max,cooldown,narrow_ford,symmachy,below,40,14,35.0,9.0,15,0,19,0,1415,64,17,5,160
+max,cooldown,narrow_ford,symmachy,cruths,40,10,25.0,7.0,13,0,16,0,1080,26,0,5,77
+max,cooldown,open_flanks,below,all,160,73,45.62,8.0,13,0,15,76,5132,36,34,2,16
+max,cooldown,open_flanks,below,cruths,40,5,12.5,6.0,8,0,9,9,907,9,0,2,2
+max,cooldown,open_flanks,below,giantkin,40,16,40.0,10.0,13,0,14,20,1525,0,0,0,0
+max,cooldown,open_flanks,below,reedfolk,40,31,77.5,7.0,10,0,10,20,1162,24,4,0,3
+max,cooldown,open_flanks,below,symmachy,40,21,52.5,9.0,14,0,15,27,1538,3,30,0,11
+max,cooldown,open_flanks,cruths,all,160,125,78.12,6.0,11,0,18,82,4798,26,27,2,51
+max,cooldown,open_flanks,cruths,below,40,35,87.5,6.0,8,0,9,17,1073,15,2,2,8
+max,cooldown,open_flanks,cruths,giantkin,40,21,52.5,9.0,12,0,18,25,1404,0,0,0,9
+max,cooldown,open_flanks,cruths,reedfolk,40,31,77.5,6.0,9,0,11,22,1051,10,4,0,7
+max,cooldown,open_flanks,cruths,symmachy,40,38,95.0,6.0,11,0,11,18,1270,1,21,0,27
+max,cooldown,open_flanks,giantkin,all,80,43,53.75,9.5,13,0,18,0,2567,57,6,8,135
+max,cooldown,open_flanks,giantkin,below,40,24,60.0,10.0,13,0,14,0,1379,30,6,8,65
+max,cooldown,open_flanks,giantkin,cruths,40,19,47.5,9.0,12,0,18,0,1188,27,0,0,70
+max,cooldown,open_flanks,reedfolk,all,80,18,22.5,7.0,10,0,11,0,2208,53,8,7,6
+max,cooldown,open_flanks,reedfolk,below,40,9,22.5,7.0,10,0,10,0,1179,33,8,5,3
+max,cooldown,open_flanks,reedfolk,cruths,40,9,22.5,6.0,9,0,11,0,1029,20,0,2,3
+max,cooldown,open_flanks,symmachy,all,80,21,26.25,7.0,13,0,15,0,2127,80,13,6,25
+max,cooldown,open_flanks,symmachy,below,40,19,47.5,9.0,14,0,15,0,1210,54,13,4,13
+max,cooldown,open_flanks,symmachy,cruths,40,2,5.0,6.0,11,0,11,0,917,26,0,2,12
+max,short,all,below,all,640,280,43.75,8.0,15,5,26,406,21764,181,132,3,582
+max,short,all,below,cruths,160,42,26.25,6.0,9,0,12,44,4007,73,0,3,117
+max,short,all,below,giantkin,160,47,29.38,11.0,16,2,21,99,6547,0,0,0,128
+max,short,all,below,reedfolk,160,99,61.88,8.0,10,0,13,131,4705,90,28,0,133
+max,short,all,below,symmachy,160,92,57.5,9.0,17,3,26,132,6505,18,104,0,204
+max,short,all,cruths,all,640,419,65.47,7.0,13,0,20,463,20171,120,129,14,662
+max,short,all,cruths,below,160,118,73.75,6.0,9,0,12,115,4428,51,18,14,121
+max,short,all,cruths,giantkin,160,60,37.5,9.0,17,0,20,126,5975,0,0,0,218
+max,short,all,cruths,reedfolk,160,128,80.0,6.0,9,0,11,120,4465,65,17,0,144
+max,short,all,cruths,symmachy,160,113,70.62,7.0,13,0,19,102,5303,4,94,0,179
+max,short,all,giantkin,all,320,213,66.56,10.0,17,2,21,0,11555,208,33,37,1865
+max,short,all,giantkin,below,160,113,70.62,11.0,16,2,21,0,6082,124,33,33,1050
+max,short,all,giantkin,cruths,160,100,62.5,9.0,17,0,20,0,5473,84,0,4,815
+max,short,all,reedfolk,all,320,93,29.06,7.0,10,0,13,0,9502,211,34,34,161
+max,short,all,reedfolk,below,160,61,38.12,8.0,10,0,13,0,5242,137,34,25,89
+max,short,all,reedfolk,cruths,160,32,20.0,6.0,9,0,11,0,4260,74,0,9,72
+max,short,all,symmachy,all,320,115,35.94,8.0,15,3,26,0,9896,280,60,49,914
+max,short,all,symmachy,below,160,68,42.5,9.0,17,3,26,0,5480,199,60,31,583
+max,short,all,symmachy,cruths,160,47,29.38,7.0,13,0,19,0,4416,81,0,18,331
+max,short,broken_ground,below,all,160,74,46.25,9.0,18,4,26,109,5891,63,29,2,162
+max,short,broken_ground,below,cruths,40,17,42.5,7.0,10,0,12,18,1188,28,0,2,32
+max,short,broken_ground,below,giantkin,40,9,22.5,11.0,19,2,21,25,1681,0,0,0,38
+max,short,broken_ground,below,reedfolk,40,24,60.0,8.5,11,0,13,41,1292,25,8,0,35
+max,short,broken_ground,below,symmachy,40,24,60.0,9.0,18,2,26,25,1730,10,21,0,57
+max,short,broken_ground,cruths,all,160,79,49.38,8.0,15,0,20,130,5572,57,41,7,277
+max,short,broken_ground,cruths,below,40,23,57.5,7.0,10,0,12,38,1214,19,7,7,53
+max,short,broken_ground,cruths,giantkin,40,4,10.0,10.0,19,0,20,35,1618,0,0,0,101
+max,short,broken_ground,cruths,reedfolk,40,32,80.0,7.0,10,0,11,36,1254,37,8,0,54
+max,short,broken_ground,cruths,symmachy,40,20,50.0,8.0,18,0,19,21,1486,1,26,0,69
+max,short,broken_ground,giantkin,all,80,67,83.75,10.0,19,2,21,0,3497,57,8,13,807
+max,short,broken_ground,giantkin,below,40,31,77.5,11.0,19,2,21,0,1757,33,8,9,454
+max,short,broken_ground,giantkin,cruths,40,36,90.0,10.0,19,0,20,0,1740,24,0,4,353
+max,short,broken_ground,reedfolk,all,80,24,30.0,8.0,11,0,13,0,2666,66,9,12,54
+max,short,broken_ground,reedfolk,below,40,16,40.0,8.5,11,0,13,0,1417,41,9,6,28
+max,short,broken_ground,reedfolk,cruths,40,8,20.0,7.0,10,0,11,0,1249,25,0,6,26
+max,short,broken_ground,symmachy,all,80,36,45.0,8.0,18,2,26,0,2911,71,20,11,321
+max,short,broken_ground,symmachy,below,40,16,40.0,9.0,18,2,26,0,1441,55,20,5,165
+max,short,broken_ground,symmachy,cruths,40,20,50.0,8.0,18,0,19,0,1470,16,0,6,156
+max,short,field,below,all,160,56,35.0,8.0,13,1,21,92,5131,27,29,1,261
+max,short,field,below,cruths,40,4,10.0,5.0,7,0,9,10,845,13,0,1,59
+max,short,field,below,giantkin,40,11,27.5,10.5,13,0,14,23,1574,0,0,0,51
+max,short,field,below,reedfolk,40,20,50.0,7.0,9,0,9,22,1058,13,5,0,59
+max,short,field,below,symmachy,40,21,52.5,10.0,15,1,21,37,1654,1,24,0,92
+max,short,field,cruths,all,160,115,71.88,6.0,10,0,13,124,4629,17,24,2,192
+max,short,field,cruths,below,40,36,90.0,5.0,7,0,9,24,1018,10,2,2,34
+max,short,field,cruths,giantkin,40,17,42.5,8.0,11,0,12,43,1367,0,0,0,56
+max,short,field,cruths,reedfolk,40,36,90.0,5.0,8,0,8,25,1028,5,1,0,50
+max,short,field,cruths,symmachy,40,26,65.0,6.5,11,0,13,32,1216,2,21,0,52
+max,short,field,giantkin,all,80,52,65.0,9.0,12,0,14,0,2373,65,12,7,257
+max,short,field,giantkin,below,40,29,72.5,10.5,13,0,14,0,1267,37,12,7,144
+max,short,field,giantkin,cruths,40,23,57.5,8.0,11,0,12,0,1106,28,0,0,113
+max,short,field,reedfolk,all,80,24,30.0,6.0,8,0,9,0,2108,35,7,4,61
+max,short,field,reedfolk,below,40,20,50.0,7.0,9,0,9,0,1221,23,7,4,30
+max,short,field,reedfolk,cruths,40,4,10.0,5.0,8,0,8,0,887,12,0,0,31
+max,short,field,symmachy,all,80,33,41.25,8.0,13,1,21,0,2384,68,11,21,340
+max,short,field,symmachy,below,40,19,47.5,10.0,15,1,21,0,1406,44,11,16,244
+max,short,field,symmachy,cruths,40,14,35.0,6.5,11,0,13,0,978,24,0,5,96
+max,short,narrow_ford,below,all,160,75,46.88,8.5,15,0,19,108,5581,53,39,0,142
+max,short,narrow_ford,below,cruths,40,16,40.0,6.0,9,0,10,9,1065,23,0,0,24
+max,short,narrow_ford,below,giantkin,40,11,27.5,13.5,16,0,16,21,1754,0,0,0,39
+max,short,narrow_ford,below,reedfolk,40,23,57.5,8.0,11,0,12,43,1190,27,10,0,36
+max,short,narrow_ford,below,symmachy,40,25,62.5,9.0,15,0,19,35,1572,3,29,0,43
+max,short,narrow_ford,cruths,all,160,98,61.25,7.0,16,0,20,123,5193,32,38,3,146
+max,short,narrow_ford,cruths,below,40,24,60.0,6.0,9,0,10,36,1132,14,7,3,26
+max,short,narrow_ford,cruths,giantkin,40,16,40.0,11.0,18,0,20,19,1584,0,0,0,52
+max,short,narrow_ford,cruths,reedfolk,40,29,72.5,6.5,9,0,9,41,1145,18,5,0,36
+max,short,narrow_ford,cruths,symmachy,40,29,72.5,7.0,12,0,14,27,1332,0,26,0,32
+max,short,narrow_ford,giantkin,all,80,53,66.25,12.0,17,0,20,0,3107,37,7,9,663
+max,short,narrow_ford,giantkin,below,40,29,72.5,13.5,16,0,16,0,1672,25,7,9,386
+max,short,narrow_ford,giantkin,cruths,40,24,60.0,11.0,18,0,20,0,1435,12,0,0,277
+max,short,narrow_ford,reedfolk,all,80,28,35.0,7.0,10,0,12,0,2543,70,11,11,40
+max,short,narrow_ford,reedfolk,below,40,17,42.5,8.0,11,0,12,0,1439,45,11,9,27
+max,short,narrow_ford,reedfolk,cruths,40,11,27.5,6.5,9,0,9,0,1104,25,0,2,13
+max,short,narrow_ford,symmachy,all,80,26,32.5,8.0,14,0,19,0,2460,72,16,11,227
+max,short,narrow_ford,symmachy,below,40,15,37.5,9.0,15,0,19,0,1409,51,16,6,160
+max,short,narrow_ford,symmachy,cruths,40,11,27.5,7.0,12,0,14,0,1051,21,0,5,67
+max,short,open_flanks,below,all,160,75,46.88,8.0,13,0,17,97,5161,38,35,0,17
+max,short,open_flanks,below,cruths,40,5,12.5,6.0,8,0,9,7,909,9,0,0,2
+max,short,open_flanks,below,giantkin,40,16,40.0,10.0,13,0,14,30,1538,0,0,0,0
+max,short,open_flanks,below,reedfolk,40,32,80.0,7.0,9,0,10,25,1165,25,5,0,3
+max,short,open_flanks,below,symmachy,40,22,55.0,9.0,14,0,17,35,1549,4,30,0,12
+max,short,open_flanks,cruths,all,160,127,79.38,6.0,11,0,18,86,4777,14,26,2,47
+max,short,open_flanks,cruths,below,40,35,87.5,6.0,8,0,9,17,1064,8,2,2,8
+max,short,open_flanks,cruths,giantkin,40,23,57.5,9.0,12,0,18,29,1406,0,0,0,9
+max,short,open_flanks,cruths,reedfolk,40,31,77.5,6.0,9,0,11,18,1038,5,3,0,4
+max,short,open_flanks,cruths,symmachy,40,38,95.0,6.0,11,0,11,22,1269,1,21,0,26
+max,short,open_flanks,giantkin,all,80,41,51.25,10.0,13,0,18,0,2578,49,6,8,138
+max,short,open_flanks,giantkin,below,40,24,60.0,10.0,13,0,14,0,1386,29,6,8,66
+max,short,open_flanks,giantkin,cruths,40,17,42.5,9.0,12,0,18,0,1192,20,0,0,72
+max,short,open_flanks,reedfolk,all,80,17,21.25,7.0,9,0,11,0,2185,40,7,7,6
+max,short,open_flanks,reedfolk,below,40,8,20.0,7.0,9,0,10,0,1165,28,7,6,4
+max,short,open_flanks,reedfolk,cruths,40,9,22.5,6.0,9,0,11,0,1020,12,0,1,2
+max,short,open_flanks,symmachy,all,80,20,25.0,7.0,13,0,17,0,2141,69,13,6,26
+max,short,open_flanks,symmachy,below,40,18,45.0,9.0,14,0,17,0,1224,49,13,4,14
+max,short,open_flanks,symmachy,cruths,40,2,5.0,6.0,11,0,11,0,917,20,0,2,12
+shop,2,all,below,all,1280,686,53.59,6.0,11,1,28,34,27541,32,26,13,305
+shop,2,all,below,cruths,320,177,55.31,5.0,8,0,11,10,5505,23,3,3,46
+shop,2,all,below,giantkin,320,186,58.12,8.0,13,1,28,10,8653,0,0,5,102
+shop,2,all,below,reedfolk,320,152,47.5,6.0,10,0,16,10,6617,6,6,1,81
+shop,2,all,below,symmachy,320,171,53.44,6.0,11,0,19,4,6766,3,17,4,76
+shop,2,all,cruths,all,1280,629,49.14,6.0,11,3,24,72,26472,38,33,46,325
+shop,2,all,cruths,below,320,143,44.69,5.0,8,0,11,12,5658,26,14,32,72
+shop,2,all,cruths,giantkin,320,168,52.5,8.0,12,3,24,24,8133,0,0,7,91
+shop,2,all,cruths,reedfolk,320,133,41.56,6.0,10,0,15,19,6240,5,2,5,86
+shop,2,all,cruths,symmachy,320,185,57.81,6.0,11,0,15,17,6441,7,17,2,76
+shop,2,all,giantkin,all,1280,544,42.5,8.0,14,7,28,0,23734,72,44,36,1533
+shop,2,all,giantkin,below,320,134,41.88,8.0,13,1,28,0,5586,21,13,30,381
+shop,2,all,giantkin,cruths,320,152,47.5,8.0,12,3,24,0,5370,38,4,0,346
+shop,2,all,giantkin,reedfolk,320,146,45.62,9.0,15,1,23,0,6518,8,8,5,433
+shop,2,all,giantkin,symmachy,320,112,35.0,8.0,13,2,22,0,6260,5,19,1,373
+shop,2,all,reedfolk,all,1280,702,54.84,7.0,13,1,23,0,30379,54,35,36,255
+shop,2,all,reedfolk,below,320,168,52.5,6.0,10,0,16,0,6502,18,12,21,43
+shop,2,all,reedfolk,cruths,320,187,58.44,6.0,10,0,15,0,6273,30,4,3,65
+shop,2,all,reedfolk,giantkin,320,174,54.38,9.0,15,1,23,0,9736,0,0,7,73
+shop,2,all,reedfolk,symmachy,320,173,54.06,7.0,13,0,17,0,7868,6,19,5,74
+shop,2,all,symmachy,all,1280,639,49.92,7.0,12,2,22,0,26088,51,24,40,898
+shop,2,all,symmachy,below,320,149,46.56,6.0,11,0,19,0,5878,17,15,27,177
+shop,2,all,symmachy,cruths,320,135,42.19,6.0,11,0,15,0,5115,25,5,3,141
+shop,2,all,symmachy,giantkin,320,208,65.0,8.0,13,2,22,0,8607,0,0,7,349
+shop,2,all,symmachy,reedfolk,320,147,45.94,7.0,13,0,17,0,6488,9,4,3,231
+shop,2,broken_ground,below,all,320,160,50.0,7.0,12,1,28,7,7481,7,5,2,145
+shop,2,broken_ground,below,cruths,80,50,62.5,6.0,10,0,11,4,1555,6,2,0,24
+shop,2,broken_ground,below,giantkin,80,38,47.5,8.0,14,1,28,2,2313,0,0,1,47
+shop,2,broken_ground,below,reedfolk,80,35,43.75,7.0,11,0,14,1,1801,0,0,0,41
+shop,2,broken_ground,below,symmachy,80,37,46.25,7.0,11,0,16,0,1812,1,3,1,33
+shop,2,broken_ground,cruths,all,320,127,39.69,7.0,11,3,24,21,7112,17,12,14,129
+shop,2,broken_ground,cruths,below,80,30,37.5,6.0,10,0,11,2,1541,11,6,10,26
+shop,2,broken_ground,cruths,giantkin,80,19,23.75,8.0,17,3,24,5,2059,0,0,2,36
+shop,2,broken_ground,cruths,reedfolk,80,36,45.0,7.0,11,0,15,8,1768,3,0,2,33
+shop,2,broken_ground,cruths,symmachy,80,42,52.5,7.0,11,0,13,6,1744,3,6,0,34
+shop,2,broken_ground,giantkin,all,320,192,60.0,8.5,16,7,28,0,7041,21,16,13,703
+shop,2,broken_ground,giantkin,below,80,42,52.5,8.0,14,1,28,0,1660,4,4,12,190
+shop,2,broken_ground,giantkin,cruths,80,61,76.25,8.0,17,3,24,0,1672,10,2,0,197
+shop,2,broken_ground,giantkin,reedfolk,80,53,66.25,9.0,16,1,23,0,1901,3,3,1,167
+shop,2,broken_ground,giantkin,symmachy,80,36,45.0,9.0,15,2,22,0,1808,4,7,0,149
+shop,2,broken_ground,reedfolk,all,320,157,49.06,7.5,15,1,23,0,8204,19,11,11,110
+shop,2,broken_ground,reedfolk,below,80,45,56.25,7.0,11,0,14,0,1800,7,6,6,19
+shop,2,broken_ground,reedfolk,cruths,80,44,55.0,7.0,11,0,15,0,1741,12,1,0,33
+shop,2,broken_ground,reedfolk,giantkin,80,27,33.75,9.0,16,1,23,0,2559,0,0,3,35
+shop,2,broken_ground,reedfolk,symmachy,80,41,51.25,8.0,13,0,15,0,2104,0,4,2,23
+shop,2,broken_ground,symmachy,all,320,164,51.25,8.0,13,2,22,0,7254,18,6,13,355
+shop,2,broken_ground,symmachy,below,80,43,53.75,7.0,11,0,16,0,1666,2,3,11,64
+shop,2,broken_ground,symmachy,cruths,80,38,47.5,7.0,11,0,13,0,1440,9,2,0,59
+shop,2,broken_ground,symmachy,giantkin,80,44,55.0,9.0,15,2,22,0,2300,0,0,1,147
+shop,2,broken_ground,symmachy,reedfolk,80,39,48.75,8.0,13,0,15,0,1848,7,1,1,85
+shop,2,field,below,all,320,187,58.44,6.0,11,0,19,10,6373,7,4,4,63
+shop,2,field,below,cruths,80,44,55.0,5.0,7,0,9,1,1217,6,0,2,8
+shop,2,field,below,giantkin,80,55,68.75,7.0,12,0,12,4,2011,0,0,1,23
+shop,2,field,below,reedfolk,80,41,51.25,6.0,9,0,11,4,1526,0,0,0,11
+shop,2,field,below,symmachy,80,47,58.75,6.0,11,0,19,1,1619,1,4,1,21
+shop,2,field,cruths,all,320,172,53.75,6.0,10,0,13,16,6092,10,11,7,83
+shop,2,field,cruths,below,80,36,45.0,5.0,7,0,9,3,1264,7,5,5,18
+shop,2,field,cruths,giantkin,80,50,62.5,7.0,11,0,13,6,1906,0,0,1,21
+shop,2,field,cruths,reedfolk,80,36,45.0,6.0,9,0,12,3,1469,0,1,1,24
+shop,2,field,cruths,symmachy,80,50,62.5,5.0,9,0,13,4,1453,3,5,0,20
+shop,2,field,giantkin,all,320,108,33.75,8.0,12,0,18,0,5003,18,11,8,234
+shop,2,field,giantkin,below,80,25,31.25,7.0,12,0,12,0,1155,7,3,5,54
+shop,2,field,giantkin,cruths,80,30,37.5,7.0,11,0,13,0,1098,8,0,0,37
+shop,2,field,giantkin,reedfolk,80,30,37.5,8.0,14,0,18,0,1406,3,3,2,83
+shop,2,field,giantkin,symmachy,80,23,28.75,8.0,11,0,13,0,1344,0,5,1,60
+shop,2,field,reedfolk,all,320,181,56.56,7.0,12,0,18,0,7076,14,6,8,58
+shop,2,field,reedfolk,below,80,39,48.75,6.0,9,0,11,0,1485,5,0,6,8
+shop,2,field,reedfolk,cruths,80,44,55.0,6.0,9,0,12,0,1457,6,2,0,13
+shop,2,field,reedfolk,giantkin,80,50,62.5,8.0,14,0,18,0,2304,0,0,1,16
+shop,2,field,reedfolk,symmachy,80,48,60.0,7.0,12,0,16,0,1830,3,4,1,21
+shop,2,field,symmachy,all,320,152,47.5,6.0,11,0,19,0,5930,11,5,9,232
+shop,2,field,symmachy,below,80,33,41.25,6.0,11,0,19,0,1340,5,4,6,65
+shop,2,field,symmachy,cruths,80,30,37.5,5.0,9,0,13,0,1124,4,0,1,33
+shop,2,field,symmachy,giantkin,80,57,71.25,8.0,11,0,13,0,1978,0,0,2,65
+shop,2,field,symmachy,reedfolk,80,32,40.0,7.0,12,0,16,0,1488,2,1,0,69
+shop,2,narrow_ford,below,all,320,168,52.5,7.0,12,0,18,7,7175,9,9,3,72
+shop,2,narrow_ford,below,cruths,80,42,52.5,6.0,9,0,11,2,1437,5,1,1,11
+shop,2,narrow_ford,below,giantkin,80,43,53.75,8.5,15,0,18,2,2284,0,0,1,25
+shop,2,narrow_ford,below,reedfolk,80,41,51.25,6.0,11,0,16,3,1724,3,3,0,24
+shop,2,narrow_ford,below,symmachy,80,42,52.5,6.0,11,0,12,0,1730,1,5,1,12
+shop,2,narrow_ford,cruths,all,320,157,49.06,7.0,11,0,18,20,6969,5,8,12,79
+shop,2,narrow_ford,cruths,below,80,38,47.5,6.0,9,0,11,3,1491,4,3,9,19
+shop,2,narrow_ford,cruths,giantkin,80,48,60.0,9.0,12,0,18,6,2189,0,0,2,26
+shop,2,narrow_ford,cruths,reedfolk,80,28,35.0,7.0,10,0,12,6,1613,0,0,1,22
+shop,2,narrow_ford,cruths,symmachy,80,43,53.75,6.0,11,0,15,5,1676,1,5,0,12
+shop,2,narrow_ford,giantkin,all,320,129,40.31,9.0,15,0,19,0,6357,13,11,8,520
+shop,2,narrow_ford,giantkin,below,80,37,46.25,8.5,15,0,18,0,1507,2,3,8,121
+shop,2,narrow_ford,giantkin,cruths,80,32,40.0,9.0,12,0,18,0,1410,9,1,0,86
+shop,2,narrow_ford,giantkin,reedfolk,80,35,43.75,10.0,16,0,19,0,1757,1,1,0,169
+shop,2,narrow_ford,giantkin,symmachy,80,25,31.25,9.0,13,0,19,0,1683,1,6,0,144
+shop,2,narrow_ford,reedfolk,all,320,173,54.06,7.0,14,0,19,0,7911,13,9,7,62
+shop,2,narrow_ford,reedfolk,below,80,39,48.75,6.0,11,0,16,0,1674,3,3,3,11
+shop,2,narrow_ford,reedfolk,cruths,80,52,65.0,7.0,10,0,12,0,1637,9,0,2,12
+shop,2,narrow_ford,reedfolk,giantkin,80,45,56.25,10.0,16,0,19,0,2557,0,0,1,19
+shop,2,narrow_ford,reedfolk,symmachy,80,37,46.25,7.0,14,0,17,0,2043,1,6,1,20
+shop,2,narrow_ford,symmachy,all,320,173,54.06,7.0,13,0,19,0,6890,13,8,8,243
+shop,2,narrow_ford,symmachy,below,80,38,47.5,6.0,11,0,12,0,1553,5,6,3,34
+shop,2,narrow_ford,symmachy,cruths,80,37,46.25,6.0,11,0,15,0,1324,8,1,1,40
+shop,2,narrow_ford,symmachy,giantkin,80,55,68.75,9.0,13,0,19,0,2296,0,0,3,102
+shop,2,narrow_ford,symmachy,reedfolk,80,43,53.75,7.0,14,0,17,0,1717,0,1,1,67
+shop,2,open_flanks,below,all,320,171,53.44,6.0,11,0,15,10,6512,9,8,4,25
+shop,2,open_flanks,below,cruths,80,41,51.25,5.0,8,0,9,3,1296,6,0,0,3
+shop,2,open_flanks,below,giantkin,80,50,62.5,7.0,12,0,15,2,2045,0,0,2,7
+shop,2,open_flanks,below,reedfolk,80,35,43.75,6.5,9,0,10,2,1566,3,3,1,5
+shop,2,open_flanks,below,symmachy,80,45,56.25,6.0,11,0,13,3,1605,0,5,1,10
+shop,2,open_flanks,cruths,all,320,173,54.06,6.0,10,0,16,15,6299,6,2,13,34
+shop,2,open_flanks,cruths,below,80,39,48.75,5.0,8,0,9,4,1362,4,0,8,9
+shop,2,open_flanks,cruths,giantkin,80,51,63.75,7.0,13,0,16,7,1979,0,0,2,8
+shop,2,open_flanks,cruths,reedfolk,80,33,41.25,6.0,8,0,11,2,1390,2,1,1,7
+shop,2,open_flanks,cruths,symmachy,80,50,62.5,6.0,10,0,12,2,1568,0,1,2,10
+shop,2,open_flanks,giantkin,all,320,115,35.94,8.0,13,0,16,0,5333,20,6,7,76
+shop,2,open_flanks,giantkin,below,80,30,37.5,7.0,12,0,15,0,1264,8,3,5,16
+shop,2,open_flanks,giantkin,cruths,80,29,36.25,7.0,13,0,16,0,1190,11,1,0,26
+shop,2,open_flanks,giantkin,reedfolk,80,28,35.0,9.0,13,0,16,0,1454,1,1,2,14
+shop,2,open_flanks,giantkin,symmachy,80,28,35.0,8.0,11,0,13,0,1425,0,1,0,20
+shop,2,open_flanks,reedfolk,all,320,191,59.69,7.0,12,0,16,0,7188,8,9,10,25
+shop,2,open_flanks,reedfolk,below,80,45,56.25,6.5,9,0,10,0,1543,3,3,6,5
+shop,2,open_flanks,reedfolk,cruths,80,47,58.75,6.0,8,0,11,0,1438,3,1,1,7
+shop,2,open_flanks,reedfolk,giantkin,80,52,65.0,9.0,13,0,16,0,2316,0,0,2,3
+shop,2,open_flanks,reedfolk,symmachy,80,47,58.75,6.0,12,0,14,0,1891,2,5,1,10
+shop,2,open_flanks,symmachy,all,320,150,46.88,7.0,11,0,14,0,6014,9,5,10,68
+shop,2,open_flanks,symmachy,below,80,35,43.75,6.0,11,0,13,0,1319,5,2,7,14
+shop,2,open_flanks,symmachy,cruths,80,30,37.5,6.0,10,0,12,0,1227,4,2,1,9
+shop,2,open_flanks,symmachy,giantkin,80,52,65.0,8.0,11,0,13,0,2033,0,0,1,35
+shop,2,open_flanks,symmachy,reedfolk,80,33,41.25,6.0,12,0,14,0,1435,0,1,1,10
+veteran,0,all,below,all,640,216,33.75,9.0,16,8,28,348,21868,302,137,10,528
+veteran,0,all,below,cruths,160,63,39.38,7.0,9,0,11,95,4206,178,0,10,92
+veteran,0,all,below,giantkin,160,25,15.62,13.0,19,5,27,59,6784,0,0,0,117
+veteran,0,all,below,reedfolk,160,72,45.0,8.0,11,0,13,97,5000,104,38,0,115
+veteran,0,all,below,symmachy,160,56,35.0,9.0,17,3,28,97,5878,20,99,0,204
+veteran,0,all,cruths,all,640,316,49.38,8.0,16,4,27,613,21329,213,116,21,663
+veteran,0,all,cruths,below,160,97,60.62,7.0,9,0,11,153,4694,135,20,21,105
+veteran,0,all,cruths,giantkin,160,31,19.38,10.0,18,2,27,170,6122,0,0,0,230
+veteran,0,all,cruths,reedfolk,160,91,56.88,7.0,10,0,13,141,4690,71,18,0,99
+veteran,0,all,cruths,symmachy,160,97,60.62,8.0,16,2,24,149,5823,7,78,0,229
+veteran,0,all,giantkin,all,320,264,82.5,11.0,19,7,27,0,13553,334,45,65,2342
+veteran,0,all,giantkin,below,160,135,84.38,13.0,19,5,27,0,7225,151,45,60,1351
+veteran,0,all,giantkin,cruths,160,129,80.62,10.0,18,2,27,0,6328,183,0,5,991
+veteran,0,all,reedfolk,all,320,157,49.06,7.0,11,0,13,0,9872,326,50,32,165
+veteran,0,all,reedfolk,below,160,88,55.0,8.0,11,0,13,0,5359,176,50,19,102
+veteran,0,all,reedfolk,cruths,160,69,43.12,7.0,10,0,13,0,4513,150,0,13,63
+veteran,0,all,symmachy,all,320,167,52.19,9.0,17,5,28,0,11417,329,44,45,1208
+veteran,0,all,symmachy,below,160,104,65.0,9.0,17,3,28,0,6220,190,44,25,681
+veteran,0,all,symmachy,cruths,160,63,39.38,8.0,16,2,24,0,5197,139,0,20,527
+veteran,0,broken_ground,below,all,160,57,35.62,9.0,19,6,28,101,6063,95,30,5,139
+veteran,0,broken_ground,below,cruths,40,22,55.0,7.5,10,0,11,40,1243,54,0,5,19
+veteran,0,broken_ground,below,giantkin,40,0,0.0,15.0,21,5,27,15,1712,0,0,0,29
+veteran,0,broken_ground,below,reedfolk,40,20,50.0,9.0,11,0,13,22,1421,32,9,0,31
+veteran,0,broken_ground,below,symmachy,40,15,37.5,11.0,18,1,28,24,1687,9,21,0,60
+veteran,0,broken_ground,cruths,all,160,51,31.88,8.0,16,3,24,147,5698,82,35,4,290
+veteran,0,broken_ground,cruths,below,40,18,45.0,7.5,10,0,11,44,1275,52,11,4,39
+veteran,0,broken_ground,cruths,giantkin,40,0,0.0,9.0,18,1,21,37,1572,0,0,0,112
+veteran,0,broken_ground,cruths,reedfolk,40,17,42.5,7.0,10,0,13,30,1221,25,5,0,33
+veteran,0,broken_ground,cruths,symmachy,40,16,40.0,11.5,17,2,24,36,1630,5,19,0,106
+veteran,0,broken_ground,giantkin,all,80,80,100.0,11.0,21,6,27,0,4272,70,5,17,1139
+veteran,0,broken_ground,giantkin,below,40,40,100.0,15.0,21,5,27,0,2352,33,5,13,741
+veteran,0,broken_ground,giantkin,cruths,40,40,100.0,9.0,18,1,21,0,1920,37,0,4,398
+veteran,0,broken_ground,reedfolk,all,80,43,53.75,8.0,11,0,13,0,2718,68,15,9,45
+veteran,0,broken_ground,reedfolk,below,40,20,50.0,9.0,11,0,13,0,1424,42,15,3,28
+veteran,0,broken_ground,reedfolk,cruths,40,23,57.5,7.0,10,0,13,0,1294,26,0,6,17
+veteran,0,broken_ground,symmachy,all,80,49,61.25,11.0,18,3,28,0,3551,85,13,15,439
+veteran,0,broken_ground,symmachy,below,40,25,62.5,11.0,18,1,28,0,1784,54,13,8,214
+veteran,0,broken_ground,symmachy,cruths,40,24,60.0,11.5,17,2,24,0,1767,31,0,7,225
+veteran,0,field,below,all,160,51,31.88,8.0,14,1,22,85,5124,66,33,1,243
+veteran,0,field,below,cruths,40,10,25.0,6.0,8,0,9,15,923,40,0,1,53
+veteran,0,field,below,giantkin,40,12,30.0,11.0,14,0,15,19,1648,0,0,0,53
+veteran,0,field,below,reedfolk,40,16,40.0,8.0,10,0,12,25,1178,21,9,0,55
+veteran,0,field,below,symmachy,40,13,32.5,8.0,16,1,22,26,1375,5,24,0,82
+veteran,0,field,cruths,all,160,88,55.0,7.0,12,0,19,176,4981,42,25,6,187
+veteran,0,field,cruths,below,40,30,75.0,6.0,8,0,9,35,1099,28,3,6,36
+veteran,0,field,cruths,giantkin,40,9,22.5,9.0,12,0,14,69,1397,0,0,0,50
+veteran,0,field,cruths,reedfolk,40,29,72.5,6.0,9,0,11,32,1164,13,4,0,35
+veteran,0,field,cruths,symmachy,40,20,50.0,8.0,14,0,19,40,1321,1,18,0,66
+veteran,0,field,giantkin,all,80,59,73.75,10.0,14,0,15,0,2670,118,15,15,291
+veteran,0,field,giantkin,below,40,28,70.0,11.0,14,0,15,0,1443,45,15,14,181
+veteran,0,field,giantkin,cruths,40,31,77.5,9.0,12,0,14,0,1227,73,0,1,110
+veteran,0,field,reedfolk,all,80,35,43.75,7.0,10,0,12,0,2147,80,10,12,51
+veteran,0,field,reedfolk,below,40,24,60.0,8.0,10,0,12,0,1202,46,10,10,30
+veteran,0,field,reedfolk,cruths,40,11,27.5,6.0,9,0,11,0,945,34,0,2,21
+veteran,0,field,symmachy,all,80,47,58.75,8.0,16,1,22,0,2544,89,10,10,357
+veteran,0,field,symmachy,below,40,27,67.5,8.0,16,1,22,0,1424,49,10,3,212
+veteran,0,field,symmachy,cruths,40,20,50.0,8.0,14,0,19,0,1120,40,0,7,145
+veteran,0,narrow_ford,below,all,160,50,31.25,9.0,16,0,20,88,5562,73,37,2,127
+veteran,0,narrow_ford,below,cruths,40,21,52.5,7.0,9,0,10,21,1105,48,0,2,20
+veteran,0,narrow_ford,below,giantkin,40,2,5.0,14.0,16,0,17,7,1740,0,0,0,35
+veteran,0,narrow_ford,below,reedfolk,40,15,37.5,9.0,11,0,12,33,1287,22,11,0,25
+veteran,0,narrow_ford,below,symmachy,40,12,30.0,9.0,16,0,20,27,1430,3,26,0,47
+veteran,0,narrow_ford,cruths,all,160,69,43.12,8.0,18,1,27,178,5489,42,30,5,150
+veteran,0,narrow_ford,cruths,below,40,19,47.5,7.0,9,0,10,40,1200,23,2,5,22
+veteran,0,narrow_ford,cruths,giantkin,40,5,12.5,13.0,19,1,27,43,1603,0,0,0,59
+veteran,0,narrow_ford,cruths,reedfolk,40,21,52.5,7.0,11,0,11,57,1194,18,5,0,27
+veteran,0,narrow_ford,cruths,symmachy,40,24,60.0,10.0,16,0,20,38,1492,1,23,0,42
+veteran,0,narrow_ford,giantkin,all,80,73,91.25,14.0,19,1,27,0,3795,87,17,15,780
+veteran,0,narrow_ford,giantkin,below,40,38,95.0,14.0,16,0,17,0,1963,39,17,15,387
+veteran,0,narrow_ford,giantkin,cruths,40,35,87.5,13.0,19,1,27,0,1832,48,0,0,393
+veteran,0,narrow_ford,reedfolk,all,80,44,55.0,8.0,11,0,12,0,2798,116,14,7,58
+veteran,0,narrow_ford,reedfolk,below,40,25,62.5,9.0,11,0,12,0,1519,57,14,3,34
+veteran,0,narrow_ford,reedfolk,cruths,40,19,47.5,7.0,11,0,11,0,1279,59,0,4,24
+veteran,0,narrow_ford,symmachy,all,80,44,55.0,9.0,16,0,20,0,2985,86,12,9,321
+veteran,0,narrow_ford,symmachy,below,40,28,70.0,9.0,16,0,20,0,1594,53,12,5,179
+veteran,0,narrow_ford,symmachy,cruths,40,16,40.0,10.0,16,0,20,0,1391,33,0,4,142
+veteran,0,open_flanks,below,all,160,58,36.25,8.0,14,1,25,74,5119,68,37,2,19
+veteran,0,open_flanks,below,cruths,40,10,25.0,7.0,9,0,11,19,935,36,0,2,0
+veteran,0,open_flanks,below,giantkin,40,11,27.5,12.0,15,0,15,18,1684,0,0,0,0
+veteran,0,open_flanks,below,reedfolk,40,21,52.5,7.5,11,0,13,17,1114,29,9,0,4
+veteran,0,open_flanks,below,symmachy,40,16,40.0,8.0,14,1,25,20,1386,3,28,0,15
+veteran,0,open_flanks,cruths,all,160,108,67.5,7.0,14,0,17,112,5161,47,26,6,36
+veteran,0,open_flanks,cruths,below,40,30,75.0,7.0,9,0,11,34,1120,32,4,6,8
+veteran,0,open_flanks,cruths,giantkin,40,17,42.5,11.0,15,0,17,21,1550,0,0,0,9
+veteran,0,open_flanks,cruths,reedfolk,40,24,60.0,6.0,9,0,10,22,1111,15,4,0,4
+veteran,0,open_flanks,cruths,symmachy,40,37,92.5,6.0,11,0,15,35,1380,0,18,0,15
+veteran,0,open_flanks,giantkin,all,80,52,65.0,11.0,15,0,17,0,2816,59,8,18,132
+veteran,0,open_flanks,giantkin,below,40,29,72.5,12.0,15,0,15,0,1467,34,8,18,42
+veteran,0,open_flanks,giantkin,cruths,40,23,57.5,11.0,15,0,17,0,1349,25,0,0,90
+veteran,0,open_flanks,reedfolk,all,80,35,43.75,7.0,10,0,13,0,2209,62,11,4,11
+veteran,0,open_flanks,reedfolk,below,40,19,47.5,7.5,11,0,13,0,1214,31,11,3,10
+veteran,0,open_flanks,reedfolk,cruths,40,16,40.0,6.0,9,0,10,0,995,31,0,1,1
+veteran,0,open_flanks,symmachy,all,80,27,33.75,7.0,14,1,25,0,2337,69,9,11,91
+veteran,0,open_flanks,symmachy,below,40,24,60.0,8.0,14,1,25,0,1418,34,9,9,76
+veteran,0,open_flanks,symmachy,cruths,40,3,7.5,6.0,11,0,15,0,919,35,0,2,15
+veteran,2,all,below,all,640,219,34.22,9.0,16,8,28,257,21831,259,136,9,539
+veteran,2,all,below,cruths,160,69,43.12,7.0,9,0,12,69,4215,135,0,9,93
+veteran,2,all,below,giantkin,160,26,16.25,12.0,18,4,27,42,6744,0,0,0,117
+veteran,2,all,below,reedfolk,160,69,43.12,8.0,11,0,13,78,4983,104,37,0,115
+veteran,2,all,below,symmachy,160,55,34.38,9.0,17,4,28,68,5889,20,99,0,214
+veteran,2,all,cruths,all,640,301,47.03,8.0,15,2,23,407,21206,175,114,24,683
+veteran,2,all,cruths,below,160,91,56.88,7.0,9,0,12,106,4655,105,19,24,115
+veteran,2,all,cruths,giantkin,160,28,17.5,10.0,18,1,21,94,6102,0,0,0,232
+veteran,2,all,cruths,reedfolk,160,87,54.38,7.0,10,0,12,102,4666,63,16,0,105
+veteran,2,all,cruths,symmachy,160,95,59.38,8.0,16,1,23,105,5783,7,79,0,231
+veteran,2,all,giantkin,all,640,472,73.75,12.0,20,32,40,0,28699,366,158,63,5339
+veteran,2,all,giantkin,below,160,134,83.75,12.0,18,4,27,0,7176,138,44,58,1327
+veteran,2,all,giantkin,cruths,160,132,82.5,10.0,18,1,21,0,6333,121,0,5,967
+veteran,2,all,giantkin,reedfolk,160,123,76.88,12.0,16,1,21,0,6705,88,40,0,1119
+veteran,2,all,giantkin,symmachy,160,83,51.88,13.0,28,26,40,0,8485,19,74,0,1926
+veteran,2,all,reedfolk,all,640,299,46.72,9.0,15,3,23,0,23666,312,163,33,404
+veteran,2,all,reedfolk,below,160,91,56.88,8.0,11,0,13,0,5369,160,49,21,98
+veteran,2,all,reedfolk,cruths,160,73,45.62,7.0,10,0,12,0,4503,128,0,12,63
+veteran,2,all,reedfolk,giantkin,160,37,23.12,12.0,16,1,21,0,7339,0,0,0,63
+veteran,2,all,reedfolk,symmachy,160,98,61.25,9.0,16,2,23,0,6455,24,114,0,180
+veteran,2,all,symmachy,all,640,309,48.28,10.0,21,33,40,0,26408,389,79,45,3294
+veteran,2,all,symmachy,below,160,105,65.62,9.0,17,4,28,0,6248,165,45,25,712
+veteran,2,all,symmachy,cruths,160,65,40.62,8.0,16,1,23,0,5137,109,0,20,488
+veteran,2,all,symmachy,giantkin,160,77,48.12,13.0,28,26,40,0,9284,0,0,0,1545
+veteran,2,all,symmachy,reedfolk,160,62,38.75,9.0,16,2,23,0,5739,115,34,0,549
+veteran,2,broken_ground,below,all,160,59,36.88,9.0,18,5,28,69,6032,78,30,3,140
+veteran,2,broken_ground,below,cruths,40,24,60.0,7.0,10,0,12,26,1248,37,0,3,20
+veteran,2,broken_ground,below,giantkin,40,0,0.0,13.0,21,4,27,7,1675,0,0,0,29
+veteran,2,broken_ground,below,reedfolk,40,20,50.0,9.0,11,0,13,18,1422,32,9,0,31
+veteran,2,broken_ground,below,symmachy,40,15,37.5,11.0,18,1,28,18,1687,9,21,0,60
+veteran,2,broken_ground,cruths,all,160,47,29.38,8.0,16,2,23,104,5656,62,31,5,293
+veteran,2,broken_ground,cruths,below,40,16,40.0,7.0,10,0,12,30,1255,37,8,5,40
+veteran,2,broken_ground,cruths,giantkin,40,1,2.5,9.0,18,1,21,25,1562,0,0,0,107
+veteran,2,broken_ground,cruths,reedfolk,40,16,40.0,7.0,9,0,11,23,1211,20,4,0,33
+veteran,2,broken_ground,cruths,symmachy,40,14,35.0,11.5,17,1,23,26,1628,5,19,0,113
+veteran,2,broken_ground,giantkin,all,160,133,83.12,12.0,26,17,40,0,8697,87,32,17,2314
+veteran,2,broken_ground,giantkin,below,40,40,100.0,13.0,21,4,27,0,2296,25,5,13,702
+veteran,2,broken_ground,giantkin,cruths,40,39,97.5,9.0,18,1,21,0,1893,29,0,4,381
+veteran,2,broken_ground,giantkin,reedfolk,40,37,92.5,12.0,19,1,21,0,2009,28,10,0,450
+veteran,2,broken_ground,giantkin,symmachy,40,17,42.5,15.5,29,11,40,0,2499,5,17,0,781
+veteran,2,broken_ground,reedfolk,all,160,69,43.12,9.0,17,3,23,0,6223,76,42,9,117
+veteran,2,broken_ground,reedfolk,below,40,20,50.0,9.0,11,0,13,0,1424,40,15,3,28
+veteran,2,broken_ground,reedfolk,cruths,40,24,60.0,7.0,9,0,11,0,1283,24,0,6,17
+veteran,2,broken_ground,reedfolk,giantkin,40,3,7.5,12.0,19,1,21,0,1794,0,0,0,23
+veteran,2,broken_ground,reedfolk,symmachy,40,22,55.0,10.0,18,2,23,0,1722,12,27,0,49
+veteran,2,broken_ground,symmachy,all,160,92,57.5,12.0,26,15,40,0,7957,114,19,14,1199
+veteran,2,broken_ground,symmachy,below,40,25,62.5,11.0,18,1,28,0,1779,47,13,8,212
+veteran,2,broken_ground,symmachy,cruths,40,26,65.0,11.5,17,1,23,0,1758,33,0,6,202
+veteran,2,broken_ground,symmachy,giantkin,40,23,57.5,15.5,29,11,40,0,2729,0,0,0,577
+veteran,2,broken_ground,symmachy,reedfolk,40,18,45.0,10.0,18,2,23,0,1691,34,6,0,208
+veteran,2,field,below,all,160,50,31.25,8.0,14,2,26,65,5140,52,32,2,252
+veteran,2,field,below,cruths,40,11,27.5,6.0,8,0,9,13,930,28,0,2,53
+veteran,2,field,below,giantkin,40,12,30.0,11.0,14,0,15,14,1651,0,0,0,53
+veteran,2,field,below,reedfolk,40,14,35.0,7.5,10,0,12,20,1166,20,8,0,54
+veteran,2,field,below,symmachy,40,13,32.5,8.0,17,2,26,18,1393,4,24,0,92
+veteran,2,field,cruths,all,160,84,52.5,7.0,12,0,19,111,4991,41,25,6,187
+veteran,2,field,cruths,below,40,29,72.5,6.0,8,0,9,24,1104,26,3,6,37
+veteran,2,field,cruths,giantkin,40,6,15.0,10.0,12,0,15,36,1414,0,0,0,54
+veteran,2,field,cruths,reedfolk,40,28,70.0,6.5,9,0,11,24,1164,13,4,0,37
+veteran,2,field,cruths,symmachy,40,21,52.5,8.0,13,0,19,27,1309,2,18,0,59
+veteran,2,field,giantkin,all,160,113,70.62,11.0,15,1,25,0,5808,114,40,13,708
+veteran,2,field,giantkin,below,40,28,70.0,11.0,14,0,15,0,1433,44,15,12,177
+veteran,2,field,giantkin,cruths,40,34,85.0,10.0,12,0,15,0,1286,48,0,1,125
+veteran,2,field,giantkin,reedfolk,40,32,80.0,11.0,15,0,16,0,1424,16,8,0,176
+veteran,2,field,giantkin,symmachy,40,19,47.5,11.0,17,1,25,0,1665,6,17,0,230
+veteran,2,field,reedfolk,all,160,68,42.5,8.0,13,0,18,0,5542,73,37,11,121
+veteran,2,field,reedfolk,below,40,26,65.0,7.5,10,0,12,0,1206,42,10,9,29
+veteran,2,field,reedfolk,cruths,40,12,30.0,6.5,9,0,11,0,957,28,0,2,21
+veteran,2,field,reedfolk,giantkin,40,8,20.0,11.0,15,0,16,0,1831,0,0,0,22
+veteran,2,field,reedfolk,symmachy,40,22,55.0,8.0,14,0,18,0,1548,3,27,0,49
+veteran,2,field,symmachy,all,160,85,53.12,9.0,17,3,26,0,5811,90,19,10,745
+veteran,2,field,symmachy,below,40,27,67.5,8.0,17,2,26,0,1443,43,10,3,229
+veteran,2,field,symmachy,cruths,40,19,47.5,8.0,13,0,19,0,1100,27,0,7,136
+veteran,2,field,symmachy,giantkin,40,21,52.5,11.0,17,1,25,0,1915,0,0,0,227
+veteran,2,field,symmachy,reedfolk,40,18,45.0,8.0,14,0,18,0,1353,20,9,0,153
+veteran,2,narrow_ford,below,all,160,48,30.0,9.0,16,0,20,68,5539,68,37,2,127
+veteran,2,narrow_ford,below,cruths,40,21,52.5,7.0,9,0,10,17,1103,42,0,2,20
+veteran,2,narrow_ford,below,giantkin,40,2,5.0,14.0,16,0,17,8,1735,0,0,0,35
+veteran,2,narrow_ford,below,reedfolk,40,14,35.0,9.0,11,0,12,26,1275,22,11,0,26
+veteran,2,narrow_ford,below,symmachy,40,11,27.5,9.0,16,0,20,17,1426,4,26,0,46
+veteran,2,narrow_ford,cruths,all,160,66,41.25,8.0,18,0,20,109,5422,36,32,6,163
+veteran,2,narrow_ford,cruths,below,40,19,47.5,7.0,9,0,10,30,1197,20,4,6,30
+veteran,2,narrow_ford,cruths,giantkin,40,4,10.0,12.5,19,0,19,18,1575,0,0,0,60
+veteran,2,narrow_ford,cruths,reedfolk,40,20,50.0,7.0,11,0,12,35,1181,16,4,0,31
+veteran,2,narrow_ford,cruths,symmachy,40,23,57.5,9.0,16,0,20,26,1469,0,24,0,42
+veteran,2,narrow_ford,giantkin,all,160,122,76.25,14.0,19,8,34,0,7888,90,45,15,1716
+veteran,2,narrow_ford,giantkin,below,40,38,95.0,14.0,16,0,17,0,1959,40,16,15,386
+veteran,2,narrow_ford,giantkin,cruths,40,36,90.0,12.5,19,0,19,0,1804,24,0,0,371
+veteran,2,narrow_ford,giantkin,reedfolk,40,36,90.0,14.0,15,0,16,0,1994,21,10,0,439
+veteran,2,narrow_ford,giantkin,symmachy,40,12,30.0,15.0,28,8,34,0,2131,5,19,0,520
+veteran,2,narrow_ford,reedfolk,all,160,79,49.38,9.5,15,0,17,0,6472,100,42,8,135
+veteran,2,narrow_ford,reedfolk,below,40,26,65.0,9.0,11,0,12,0,1516,47,13,5,31
+veteran,2,narrow_ford,reedfolk,cruths,40,20,50.0,7.0,11,0,12,0,1270,47,0,3,24
+veteran,2,narrow_ford,reedfolk,giantkin,40,4,10.0,14.0,15,0,16,0,1906,0,0,0,18
+veteran,2,narrow_ford,reedfolk,symmachy,40,29,72.5,10.0,14,0,17,0,1780,6,29,0,62
+veteran,2,narrow_ford,symmachy,all,160,85,53.12,11.0,20,8,34,0,7028,114,24,9,1029
+veteran,2,narrow_ford,symmachy,below,40,29,72.5,9.0,16,0,20,0,1602,45,12,5,192
+veteran,2,narrow_ford,symmachy,cruths,40,17,42.5,9.0,16,0,20,0,1369,23,0,4,135
+veteran,2,narrow_ford,symmachy,giantkin,40,28,70.0,15.0,28,8,34,0,2602,0,0,0,532
+veteran,2,narrow_ford,symmachy,reedfolk,40,11,27.5,10.0,14,0,17,0,1455,46,12,0,170
+veteran,2,open_flanks,below,all,160,62,38.75,8.0,14,1,25,55,5120,61,37,2,20
+veteran,2,open_flanks,below,cruths,40,13,32.5,7.0,9,0,10,13,934,28,0,2,0
+veteran,2,open_flanks,below,giantkin,40,12,30.0,12.0,15,0,15,13,1683,0,0,0,0
+veteran,2,open_flanks,below,reedfolk,40,21,52.5,8.0,11,0,13,14,1120,30,9,0,4
+veteran,2,open_flanks,below,symmachy,40,16,40.0,8.0,14,1,25,15,1383,3,28,0,16
+veteran,2,open_flanks,cruths,all,160,104,65.0,7.0,14,0,17,83,5137,36,26,7,40
+veteran,2,open_flanks,cruths,below,40,27,67.5,7.0,9,0,10,22,1099,22,4,7,8
+veteran,2,open_flanks,cruths,giantkin,40,17,42.5,10.5,15,0,17,15,1551,0,0,0,11
+veteran,2,open_flanks,cruths,reedfolk,40,23,57.5,6.0,9,0,10,20,1110,14,4,0,4
+veteran,2,open_flanks,cruths,symmachy,40,37,92.5,6.0,10,0,15,26,1377,0,18,0,17
+veteran,2,open_flanks,giantkin,all,160,104,65.0,11.5,18,6,32,0,6306,75,41,18,601
+veteran,2,open_flanks,giantkin,below,40,28,70.0,12.0,15,0,15,0,1488,29,8,18,62
+veteran,2,open_flanks,giantkin,cruths,40,23,57.5,10.5,15,0,17,0,1350,20,0,0,90
+veteran,2,open_flanks,giantkin,reedfolk,40,18,45.0,10.0,14,0,16,0,1278,23,12,0,54
+veteran,2,open_flanks,giantkin,symmachy,40,35,87.5,13.0,26,6,32,0,2190,3,21,0,395
+veteran,2,open_flanks,reedfolk,all,160,83,51.88,8.0,13,0,16,0,5429,63,42,5,31
+veteran,2,open_flanks,reedfolk,below,40,19,47.5,8.0,11,0,13,0,1223,31,11,4,10
+veteran,2,open_flanks,reedfolk,cruths,40,17,42.5,6.0,9,0,10,0,993,29,0,1,1
+veteran,2,open_flanks,reedfolk,giantkin,40,22,55.0,10.0,14,0,16,0,1808,0,0,0,0
+veteran,2,open_flanks,reedfolk,symmachy,40,25,62.5,8.0,12,0,14,0,1405,3,31,0,20
+veteran,2,open_flanks,symmachy,all,160,47,29.38,8.0,20,7,32,0,5612,71,17,12,321
+veteran,2,open_flanks,symmachy,below,40,24,60.0,8.0,14,1,25,0,1424,30,10,9,79
+veteran,2,open_flanks,symmachy,cruths,40,3,7.5,6.0,10,0,15,0,910,26,0,3,15
+veteran,2,open_flanks,symmachy,giantkin,40,5,12.5,13.0,26,6,32,0,2038,0,0,0,209
+veteran,2,open_flanks,symmachy,reedfolk,40,15,37.5,8.0,12,0,14,0,1240,15,7,0,18

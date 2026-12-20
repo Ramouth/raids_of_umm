@@ -40,6 +40,7 @@ add_library(umm_combat_core STATIC
     "${UMM_ROOT}/src/adventure/Scenario.cpp"
     "${UMM_ROOT}/src/adventure/Condition.cpp"
     "${UMM_ROOT}/src/adventure/Rivals.cpp"
+    "${UMM_ROOT}/src/adventure/SideAI.cpp"
     "${UMM_ROOT}/src/adventure/Specials.cpp"
     "${UMM_ROOT}/src/adventure/SessionSave.cpp"
     "${UMM_ROOT}/src/adventure/CampaignState.cpp"
@@ -88,6 +89,36 @@ target_compile_options(battle_sim PRIVATE -O2)
 
 add_executable(demo_bot demo_bot.cpp)
 target_link_libraries(demo_bot PRIVATE umm_combat_core)
+
+# The map skirmish's balance bench: SideAI against itself (see skirmish_sim.cpp).
+# Like battle_sim it compiles its own optimised copy of the rules.
+add_executable(skirmish_sim skirmish_sim.cpp
+    "${UMM_ROOT}/src/combat/CombatEngine.cpp"
+    "${UMM_ROOT}/src/combat/Ability.cpp"
+    "${UMM_ROOT}/src/combat/ArmySpec.cpp"
+    "${UMM_ROOT}/src/combat/Skirmish.cpp"
+    "${UMM_ROOT}/src/combat/BattleLab.cpp"
+    "${UMM_ROOT}/src/combat/CombatAI.cpp"
+    "${UMM_ROOT}/src/combat/CombatLayout.cpp"
+    "${UMM_ROOT}/src/combat/CombatTips.cpp"
+    "${UMM_ROOT}/src/core/ResourceManager.cpp"
+    "${UMM_ROOT}/src/core/TurnManager.cpp"
+    "${UMM_ROOT}/src/hero/Hero.cpp"
+    "${UMM_ROOT}/src/hex/HexGrid.cpp"
+    "${UMM_ROOT}/src/world/WorldMap.cpp"
+    "${UMM_ROOT}/src/world/WorldDef.cpp"
+    "${UMM_ROOT}/src/adventure/AdventureSession.cpp"
+    "${UMM_ROOT}/src/adventure/Scenario.cpp"
+    "${UMM_ROOT}/src/adventure/Condition.cpp"
+    "${UMM_ROOT}/src/adventure/Rivals.cpp"
+    "${UMM_ROOT}/src/adventure/SideAI.cpp"
+    "${UMM_ROOT}/src/adventure/Specials.cpp"
+    "${UMM_ROOT}/src/adventure/SessionSave.cpp"
+    "${UMM_ROOT}/src/adventure/CampaignState.cpp"
+    "${UMM_ROOT}/src/adventure/StoryObjectives.cpp")
+target_include_directories(skirmish_sim PRIVATE "${UMM_ROOT}/src" "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(skirmish_sim PRIVATE nlohmann_json::nlohmann_json)
+target_compile_options(skirmish_sim PRIVATE -O2)
 
 # Adventure regressions use the same native core as the playable Godot demo.
 add_executable(adventure_regression_tests

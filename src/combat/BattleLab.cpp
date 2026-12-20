@@ -1,3 +1,4 @@
+#include "Skirmish.h"
 #include "BattleLab.h"
 #include "CombatAI.h"
 #include "CombatEngine.h"
@@ -105,7 +106,7 @@ AbilityTally BattleLab::abilityUse(const ResourceManager& resources, const ArmyS
                 const AbilityDef* def = actor.abilities[k];
                 if (def->kind != AbilityDef::Kind::Active) continue;
                 ++tally.byId[def->id].turns;
-                if (actor.cooldowns[k] > 0) { reason[def->id] = &AbilityUse::onCooldown; continue; }
+                if (actor.cooldowns[k] > 0 || actor.spent[k]) { reason[def->id] = &AbilityUse::onCooldown; continue; }
                 if (!engine.abilityBlocked(def->id).empty()) { reason[def->id] = &AbilityUse::engaged; continue; }
                 if (engine.abilityTargets(def->id).empty()) { reason[def->id] = &AbilityUse::noTarget; continue; }
                 if (!haveScores) { scored = CombatAI::scoreActions(engine); haveScores = true; }
@@ -134,7 +135,7 @@ ArmySpec BattleLab::withExtraGold(const ResourceManager& resources, const ArmySp
     double total = 0;
     auto price = [&](const ArmyPiece& p) {
         const UnitType* u = p.special() ? nullptr : resources.unit(p.id);
-        return u ? u->cost[Resource::Gold] : 0;
+        return u ? Skirmish::stackCost(*u, 1) : 0;
     };
     for (const auto& p : base.pieces) total += double(price(p)) * p.count;
     int used = 0;
@@ -198,8 +199,8 @@ WorthResult BattleLab::worth(const ResourceManager& resources, const ArmySpec& b
     }
     int cheapest = 0;   // a gap below one of the cheapest troops cannot be told apart
     for (const auto& p : base.pieces)
-        if (const UnitType* u = p.special() ? nullptr : resources.unit(p.id); u && u->cost[Resource::Gold] > 0)
-            cheapest = cheapest ? std::min(cheapest, u->cost[Resource::Gold]) : u->cost[Resource::Gold];
+        if (const UnitType* u = p.special() ? nullptr : resources.unit(p.id); u && Skirmish::stackCost(*u, 1) > 0)
+            cheapest = cheapest ? std::min(cheapest, Skirmish::stackCost(*u, 1)) : Skirmish::stackCost(*u, 1);
     for (int step = 0; step < 12 && hi - lo > std::max(1, cheapest); ++step) {
         const int mid = (lo + hi) / 2;
         const double midRate = rate(mid, &spent);

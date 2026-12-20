@@ -35,6 +35,19 @@ constexpr double kFreed            = 0.5;   // × its threat: a shooter or chara
 constexpr double kFreedPartly      = 0.15;  // …while another enemy still stands next to it
 constexpr double kOutOfReach       = 0.3;   // × its threat: a melee stack that can strike nothing this turn
 constexpr double kLaneShut         = 0.4;   // × its threat: a melee stack walled off from our shooters and characters
+// Combos: what friends make of a setup.
+constexpr double kFollowUp         = 0.5;   // × a friend's strike a setup newly enables (it had other targets anyway)
+constexpr double kReachDenied      = 0.5;   // × the strike a slowed enemy can no longer walk to (it finds another use)
+constexpr int    kFollowUpTurns    = 2;     // a debuff counts the strikes of at most this many friend turns
+// Control (conditions, marks, zones), in the same currency.
+constexpr double kWeakenedShare    = 0.5;   // weakened: half its damage
+constexpr double kZoneInWay        = 0.35;  // chance an enemy walks into a zone that lies on its way (it routes round if it can)
+constexpr double kSelfSlowed       = 0.15;  // × own threat: the actor slowed / dazed by a zone it walks into
+constexpr double kSelfDazed        = 0.25;
+// Encounter powers: once per battle, so a use must beat a reserve: this share of a
+// typical enemy stack's threat in round one, fading to nothing by round kHoldRounds.
+constexpr double kEncounterHold    = 0.6;
+constexpr int    kHoldRounds       = 4;
 
 constexpr int kFar   = INT_MAX / 4;
 
@@ -59,11 +72,20 @@ struct Ctx {
     double              patience = 1;            // weight of plans vs acting now
     bool                shooter = false;         // actor can shoot this turn
 
+    bool                active = true;           // the actor is the active stack (not a friend weighing a free step)
+    bool                zonesHurt = false;       // some enemy zone sets off for our side
+
     explicit Ctx(const CombatEngine& e)
         : eng(e), actor(e.activeUnit()), side(actor.isPlayer),
           own(side ? e.playerArmy().stacks : e.enemyArmy().stacks),
           foes(side ? e.enemyArmy().stacks : e.playerArmy().stacks),
           actorIdx(e.currentTurn().stackIndex) {}
+    // A friend of the active stack, as if it were acting (a free step).
+    Ctx(const CombatEngine& e, bool s, int index)
+        : eng(e), actor((s ? e.playerArmy() : e.enemyArmy()).stacks[index]), side(s),
+          own(s ? e.playerArmy().stacks : e.enemyArmy().stacks),
+          foes(s ? e.enemyArmy().stacks : e.playerArmy().stacks),
+          actorIdx(index), active(false) {}
     int cellIndex(HexCoord h) const { return eng.map().index(h); }
 };
 
@@ -132,7 +154,7 @@ bool strikesFirst(const Ctx& c, int i) {
 // Can foe e strike a stack standing on h before that stack acts again?
 // Move-and-attack: any melee foe within its move range + 1 (ignoring blockers).
 bool canReach(const CombatUnit& e, HexCoord h) {
-    return e.pos.distanceTo(h) - 1 <= e.effectiveMove();
+    return e.pos.distanceTo(h) - 1 <= e.strikeMove();   // dazed / immobilized: only from where it stands
 }
 
 // Net expected loss of ending our turn on h: strikes from melee foes that act
@@ -189,11 +211,20 @@ double survivesVolley(const Ctx& c, HexCoord h) {
     return left < kLethalVolley ? left : 1.0;   // only a crippling volley changes the plan
 }
 
-// Value of attacking foe i next turn from hex h (melee), or of shooting it.
-double futureAttackValue(const Ctx& c, int i, HexCoord h, bool shot) {
-    const CombatUnit& e = c.foes[i];
+// The actor standing on h, with the auras it would stand in there.
+CombatUnit actorAt(const Ctx& c, HexCoord h) {
     CombatUnit me = c.actor;
     me.pos = h;
+    const StatMods aura = c.eng.aurasAt(c.side, c.actorIdx, h);
+    me.auraBonus = aura.defense; me.auraAttack = aura.attack;
+    me.auraSpeed = aura.speed;   me.auraDamagePct = aura.damagePct;
+    return me;
+}
+
+// Value of attacking foe i next turn from where `me` stands (melee), or of shooting it.
+double futureAttackValue(const Ctx& c, int i, const CombatUnit& me, bool shot) {
+    const CombatUnit& e = c.foes[i];
+    const HexCoord h = me.pos;
     const bool pinned = !shot && pinnedFrom(c, i, h);
     DamageRange dmg = shot ? CombatEngine::damageRange(me, e, pinned) : CombatEngine::meleeRange(me, e, pinned);
     if (shot && !c.eng.hasLineOfSight(h, e.pos, &c.actor)) {   // a blocked shot loses half
@@ -208,8 +239,10 @@ double futureAttackValue(const Ctx& c, int i, HexCoord h, bool shot) {
     return std::max(v, 0.15 * killValue(c, i, dmg));
 }
 
-// Best discounted attack the actor sets up by ending its turn on h.
+// Best discounted attack the actor sets up by ending its turn on h (struck
+// with the auras it stands in there).
 double positionValue(const Ctx& c, HexCoord h) {
+    const CombatUnit me = actorAt(c, h);
     const int idx = c.cellIndex(h);
     const int range = std::max(1, c.actor.effectiveMove());
     double best = 0, second = 0;
@@ -224,13 +257,13 @@ double positionValue(const Ctx& c, HexCoord h) {
             const bool chaser = !(e.type->isRanged() && e.shotsLeft > 0) && strikesFirst(c, i)
                                 && e.pos.distanceTo(h) - 1 <= e.effectiveMove();
             const bool shot = e.pos.distanceTo(h) > 1 && !chaser;
-            v = futureAttackValue(c, i, h, shot) * kNextTurn;
+            v = futureAttackValue(c, i, me, shot) * kNextTurn;
         } else {
             const int d = idx >= 0 ? c.reach[i][idx] : kFar;
             if (d >= kFar) continue;
             // Move-and-attack: anything within one move is struck next turn.
             const int turns = d <= range ? 0 : (d - range + range - 1) / range;
-            v = futureAttackValue(c, i, h, false) * kNextTurn * std::pow(kPerExtraTurn, turns);
+            v = futureAttackValue(c, i, me, false) * kNextTurn * std::pow(kPerExtraTurn, turns);
             v /= 1.0 + kClaimPenalty * c.claims[i];
         }
         if (v > best) { second = best; best = v; }
@@ -338,8 +371,9 @@ void prepare(Ctx& c) {
     // shoot on their own turn anyway), so a walk is charged only for the volley
     // it draws beyond the cheapest way of closing in — the AI picks *how* to
     // approach, never *whether* to.
+    c.zonesHurt = c.eng.zonesAgainst(c.side);
     double floor = -1;
-    for (const HexCoord& h : c.eng.reachableTiles()) {
+    for (const HexCoord& h : c.active ? c.eng.reachableTiles() : std::vector<HexCoord>{}) {
         bool closes = false;   // closer to at least one living foe
         for (const auto& e : c.foes)
             closes |= !e.isDead() && e.pos.distanceTo(h) < e.pos.distanceTo(c.actor.pos);
@@ -371,11 +405,19 @@ bool worthShielding(const CombatUnit& u) {
     return !u.isDead() && (u.isSpecialCharacter || (u.type->isRanged() && u.shotsLeft > 0));
 }
 
+bool shootsNow(const CombatUnit& u) { return !u.isDead() && u.type->isRanged() && u.shotsLeft > 0; }
+
 // What the actor's auras are worth with it standing on h.
 double auraValueAt(const Ctx& c, HexCoord h) {
     double v = 0;
     for (const AbilityDef* a : c.actor.abilities) {
         if (a->kind != AbilityDef::Kind::Aura) continue;
+        const AuraSummary summary = auraSummary(*a, c.actor.scLevel);
+        if (summary.mods.doubleStrikePct > 0) {
+            for (size_t j = 0; j < c.own.size(); ++j)
+                if (int(j) != c.actorIdx && !c.own[j].isDead() && c.own[j].pos.distanceTo(h) <= summary.radius)
+                    v += summary.mods.doubleStrikePct / 100.0 * c.allyThreat[j];
+        }
         for (const AbilityEffect& e : a->effects) {
             if (e.type != AbilityEffect::Type::Aura || c.actor.scLevel < e.minLevel) continue;
             if (e.foes) {
@@ -391,21 +433,431 @@ double auraValueAt(const Ctx& c, HexCoord h) {
     return v;
 }
 
-// A status effect of `def` aimed at `target` (the engine's rule for who it lands on).
-double statusValue(const Ctx& c, const AbilityDef& def, const AbilityEffect& e, HexCoord target) {
-    using T = AbilityDef::Target;
-    const bool onFoes = def.target == T::Enemy || (def.target == T::None && e.foes);
-    const auto& stacks = onFoes ? c.foes : c.own;
+// What the auras around h keep giving the actor while it stands there: its
+// friends' (never its own) and the enemy's defence and speed, per turn, in its
+// own threat (the currency of auraValueAt, seen from the friend's side).
+// Attack and damage count only through the strikes made from there: the
+// attack preview and positionValue.
+double zoneCost(const Ctx& c, HexCoord h);
+
+double standValue(const Ctx& c, HexCoord h) {
+    StatMods held = c.eng.aurasAt(c.side, c.actorIdx, h);
+    held.attack = 0;
+    held.damagePct = 0;
+    double v = modsValue(held, c.ownThreat);
+    if (c.zonesHurt) v -= zoneCost(c, h);   // enemy zones on the way there, and under it at its next turn
+    return v;
+}
+
+// What zones would take from the actor: their damage, and what their conditions cost it.
+double hazardLoss(const Ctx& c, const CombatEngine::Hazard& z) {
+    if (!z.triggers) return 0;
+    double v = lossValue(c, z.damage);
+    if ((z.conditions & kPoisoned) && !c.actor.hasCondition(kPoisoned))
+        v += c.ownThreat * std::min(1.0, double(kPoisonDamage * kPoisonTurns) / c.actor.totalHp());
+    if (z.conditions & kWeakened) v += kWeakenedShare * c.ownThreat;
+    if (z.conditions & kSlowed)   v += kSelfSlowed * c.ownThreat;
+    if (z.conditions & kDazed)    v += kSelfDazed * c.ownThreat;
+    return v;
+}
+
+// Enemy zones the actor would set off walking to h (the way the engine routes it,
+// round them where it can) and starting its next turn there.
+double zoneCost(const Ctx& c, HexCoord h) {
     double v = 0;
-    for (int i = 0; i < (int)stacks.size(); ++i) {
-        const CombatUnit& u = stacks[i];
-        if (u.isDead() || u.hasStatus(def.id)) continue;   // already under it: nothing gained
-        const bool hit = (def.target != T::None && u.pos == target) || (e.radius > 0 && u.pos.distanceTo(target) <= e.radius);
-        if (!hit) continue;
-        const double perTurn = modsValue(e.mods, onFoes ? c.foeThreat[i] : c.allyThreat[i]);
-        v += (onFoes ? -perTurn : perTurn) * overTurns(e.rounds);
+    if (h != c.actor.pos)
+        v += hazardLoss(c, c.active ? c.eng.walkHazard(h) : c.eng.hazardAlong(c.side, c.actor.pos, {h}));
+    v += kNextTurn * hazardLoss(c, c.eng.hazardAt(c.side, h));
+    return v;
+}
+
+// ── Combos: what friends make of a setup ──────────────────────────────────────
+
+// Does our stack j act before foe i's next turn? (The actor's next turn is next round.)
+bool actsBefore(const Ctx& c, int j, int i) {
+    const auto& order = c.eng.turnOrder();
+    int sj = -1, si = -1;
+    for (int k = c.eng.turnIndex() + 1; k < (int)order.size(); ++k) {
+        if (order[k].isPlayer == c.side && order[k].stackIndex == j) sj = k;
+        if (order[k].isPlayer != c.side && order[k].stackIndex == i) si = k;
+    }
+    if (sj >= 0) return si < 0 || sj < si;
+    if (si >= 0) return false;
+    // Both next round, in the order the engine will build (CombatEngine::buildQueue).
+    const int js = c.own[j].initiativeScore(), is = c.foes[i].initiativeScore();
+    return js > is || (js == is && c.eng.tiesGoToPlayer(c.eng.roundNumber() + 1) == c.side);
+}
+
+// Has our stack j still a turn this round?
+bool actsThisRound(const Ctx& c, int j) {
+    if (j == c.actorIdx) return true;
+    const auto& order = c.eng.turnOrder();
+    for (int k = c.eng.turnIndex() + 1; k < (int)order.size(); ++k)
+        if (order[k].isPlayer == c.side && order[k].stackIndex == j) return true;
+    return false;
+}
+
+// Can a stack on `from`, walking at most `move` hexes, stand next to `to`?
+// Hexes held now block (and the actor's, unless `from` is it); `freed` counts
+// as open, `taken` as held.
+bool reachesNextTo(const Ctx& c, HexCoord from, int move, HexCoord to,
+                   const HexCoord* freed = nullptr, const HexCoord* taken = nullptr) {
+    if (from.distanceTo(to) == 1) return true;
+    if (from.distanceTo(to) - 1 > move) return false;
+    std::vector<int> steps(c.eng.map().cellCount(), -1);
+    std::queue<HexCoord> frontier;
+    const int start = c.cellIndex(from);
+    if (start < 0) return false;
+    steps[start] = 0;
+    frontier.push(from);
+    while (!frontier.empty()) {
+        const HexCoord h = frontier.front(); frontier.pop();
+        const int d = steps[c.cellIndex(h)];
+        if (d >= move) continue;
+        for (int dir = 0; dir < 6; ++dir) {
+            const HexCoord n = h.neighbor(dir);
+            const int k = c.cellIndex(n);
+            if (k < 0 || steps[k] >= 0 || n == to) continue;
+            const bool held = (c.blocked[k] && !(freed && n == *freed)) || (taken && n == *taken)
+                              || (n == c.actor.pos && from != c.actor.pos);
+            if (held) continue;
+            if (n.distanceTo(to) == 1) return true;
+            steps[k] = d + 1;
+            frontier.push(n);
+        }
+    }
+    return false;
+}
+
+// Is a stack on `at` held between two of ours on opposite sides (pinned: ×1.5)?
+bool flankedAt(const Ctx& c, HexCoord at) {
+    auto ours = [&](HexCoord h) {
+        for (const auto& a : c.own) if (!a.isDead() && a.pos == h) return true;
+        return false;
+    };
+    for (int dir = 0; dir < 3; ++dir)
+        if (ours(at.neighbor(dir)) && ours(at.neighbor(dir + 3))) return true;
+    return false;
+}
+
+// What our stack u deals foe i standing as `e` (its position and statuses as
+// they would be) with a shot or a strike, if it can reach it now (`now`: walking
+// over the field as it is; otherwise any foe within a move counts, as the
+// field will have changed by then). Zero when it cannot.
+DamageRange strikeOn(const Ctx& c, const CombatUnit& u, int i, const CombatUnit& e, bool now,
+                     const HexCoord* freed = nullptr, const HexCoord* taken = nullptr) {
+    bool engaged = e.pos.distanceTo(u.pos) == 1;
+    for (int k = 0; k < (int)c.foes.size(); ++k)
+        engaged |= k != i && !c.foes[k].isDead() && c.foes[k].pos.distanceTo(u.pos) == 1;
+    if (shootsNow(u) && !engaged) return CombatEngine::damageRange(u, e);
+    const bool reaches = now ? reachesNextTo(c, u.pos, u.effectiveMove(), e.pos, freed, taken) : canReach(u, e.pos);
+    if (!reaches) return {};
+    return CombatEngine::meleeRange(u, e, flankedAt(c, e.pos));
+}
+
+// The extra our stacks deal foe i, standing on `at`, while it carries `mods`
+// for `rounds` of its own turns: every friend that can reach it, for its turns
+// before the status runs out (at most kFollowUpTurns), each later one
+// discounted like a plan (kNextTurn). `actorNow`: the setup leaves the actor's
+// turn open, so it strikes too.
+double followUpValue(const Ctx& c, int i, HexCoord at, const StatMods& mods, int rounds, bool actorNow) {
+    CombatUnit plain = c.foes[i];
+    plain.pos = at;
+    CombatUnit marked = plain;
+    marked.statuses.push_back({"ai_probe", mods, rounds, false});
+    const bool carried = at != c.foes[i].pos;
+    const HexCoord* freed = carried ? &c.foes[i].pos : nullptr;
+    const HexCoord* taken = carried ? &at : nullptr;
+    double v = 0;
+    for (int j = 0; j < (int)c.own.size(); ++j) {
+        const CombatUnit& u = c.own[j];
+        if (u.isDead()) continue;
+        const bool first = (j == c.actorIdx && actorNow) || (j != c.actorIdx && actsBefore(c, j, i));
+        for (int k = 0; k < std::min(rounds, kFollowUpTurns); ++k) {
+            const bool now = first && k == 0;
+            const DamageRange base = strikeOn(c, u, i, plain, now, freed, taken);
+            if (base.avg <= 0) continue;
+            const double weight = std::pow(kNextTurn, k + (first ? 0 : 1));
+            v += weight * (killValue(c, i, strikeOn(c, u, i, marked, now, freed, taken)) - killValue(c, i, base));
+        }
     }
     return v;
+}
+
+// The most foe e can take from us with one strike, walking `move` hexes: the
+// best of our stacks it can walk next to this turn (shooters shoot anyway: 0).
+// `freed`: the hex it stood on before a pull or push.
+double foeBestStrike(const Ctx& c, const CombatUnit& e, int move, const HexCoord* freed) {
+    if (shootsNow(e)) return 0;
+    double best = 0;
+    for (int j = 0; j < (int)c.own.size(); ++j) {
+        const CombatUnit& a = c.own[j];
+        if (a.isDead() || !reachesNextTo(c, e.pos, move, a.pos, freed)) continue;
+        const double hp = std::max(1, a.totalHp());
+        best = std::max(best, c.allyThreat[j] * std::min(CombatEngine::meleeRange(e, a).avg, hp) / hp);
+    }
+    return best;
+}
+
+// Our stack j's best strike this turn walking `move` hexes (0 if none).
+double bestStrikeWith(const Ctx& c, int j, int move) {
+    const CombatUnit& u = c.own[j];
+    double best = 0;
+    for (int i = 0; i < (int)c.foes.size(); ++i) {
+        const CombatUnit& e = c.foes[i];
+        if (e.isDead() || !reachesNextTo(c, u.pos, move, e.pos)) continue;
+        best = std::max(best, killValue(c, i, CombatEngine::meleeRange(u, e, flankedAt(c, e.pos))));
+    }
+    return best;
+}
+
+// The status `e` of `def` aimed at `target` (the engine's rule for who it lands
+// on); the stack the ability is aimed at (`subject`, -1 if none) stands on
+// `landed` once any push or pull of the same use is done.
+//  - On a foe, defence lost is worth the extra damage friends deal it before
+//    the status runs out (followUpValue), and walking lost the strikes on our
+//    stacks it can no longer walk to (kReachDenied, over the status's turns).
+//  - On a friend still to act this round, walking further is worth the strikes
+//    it newly makes this turn (kFollowUp).
+// Everything else: threat changed over its turns (modsValue).
+// The friend of ours among `hits` who acts soonest (the engine's "pick": "next").
+int soonestFriend(const Ctx& c, const std::vector<int>& hits) {
+    const auto& order = c.eng.turnOrder();
+    for (int k = c.eng.turnIndex() + 1; k < (int)order.size(); ++k)
+        if (order[k].isPlayer == c.side && std::find(hits.begin(), hits.end(), order[k].stackIndex) != hits.end())
+            return order[k].stackIndex;
+    int best = hits.front();
+    for (int j : hits) if (c.own[j].initiativeScore() > c.own[best].initiativeScore()) best = j;
+    return best;
+}
+
+double statusValue(const Ctx& c, const AbilityDef& def, const AbilityEffect& e, HexCoord target, int subject, HexCoord landed,
+                   HexCoord casterAt) {
+    using T = AbilityDef::Target;
+    const bool onFoes = !e.friends && (def.target == T::Enemy || (def.target == T::None && e.foes));
+    const auto& stacks = onFoes ? c.foes : c.own;
+    std::vector<int> hits;
+    for (int i = 0; i < (int)stacks.size(); ++i) {
+        const CombatUnit& u = stacks[i];
+        if (u.isDead()) continue;
+        const bool hit = e.friends ? i != c.actorIdx && u.pos.distanceTo(casterAt) <= e.radius
+                                   : (def.target != T::None && u.pos == target) || (e.radius > 0 && u.pos.distanceTo(target) <= e.radius);
+        if (hit) hits.push_back(i);
+    }
+    if (e.pickNext && hits.size() > 1) hits = {soonestFriend(c, hits)};
+    double v = 0;
+    for (int i : hits) {
+        const CombatUnit& u = stacks[i];
+        if (u.hasStatus(def.id)) continue;   // already under it: nothing gained
+        StatMods generic = e.mods;
+        double combo = 0;
+        if (onFoes) {
+            const HexCoord at = i == subject ? landed : u.pos;
+            if (e.mods.defense < 0) {
+                StatMods weaker;
+                weaker.defense = e.mods.defense;
+                combo += followUpValue(c, i, at, weaker, e.rounds, !def.endsTurn);
+                generic.defense = 0;
+            }
+            if (e.mods.move < 0 && !shootsNow(u)) {
+                CombatUnit moved = u;
+                moved.pos = at;
+                const int move = u.effectiveMove();
+                const HexCoord* freed = at != u.pos ? &u.pos : nullptr;
+                const double denied = foeBestStrike(c, moved, move, freed) - foeBestStrike(c, moved, std::max(1, move + e.mods.move), freed);
+                combo += kReachDenied * std::max(0.0, denied) * overTurns(e.rounds);
+                generic.move = 0;
+            }
+        } else if (e.mods.move > 0 && actsThisRound(c, i) && !shootsNow(u)) {
+            const int move = u.effectiveMove();
+            combo += kFollowUp * std::max(0.0, bestStrikeWith(c, i, move + e.mods.move) - bestStrikeWith(c, i, move));
+            generic.move = 0;
+        }
+        const double perTurn = modsValue(generic, onFoes ? c.foeThreat[i] : c.allyThreat[i]);
+        v += (onFoes ? -perTurn : perTurn) * overTurns(e.untilStrike ? 1 : e.rounds) + combo;
+    }
+    return v;
+}
+
+// Credit only the extra damage allies can gain before the target acts.
+double comboValue(const Ctx& c, int i, HexCoord at, unsigned added, bool mark) {
+    CombatUnit moved = c.foes[i];
+    moved.pos = at;
+    const bool carried = at != c.foes[i].pos;
+    double v = 0;
+    for (int j = 0; j < (int)c.own.size(); ++j) {
+        const CombatUnit& u = c.own[j];
+        if (j == c.actorIdx || u.isDead() || !actsBefore(c, j, i)) continue;
+        const bool ranged = c.eng.canShoot(u) && u.pos.distanceTo(at) > 1;
+        const int before = CombatEngine::comboPct(u, ranged, moved.conditions(), moved.mark());
+        const int after = CombatEngine::comboPct(u, ranged, moved.conditions() | added, mark || moved.mark());
+        if (after <= before) continue;
+        const DamageRange d = strikeOn(c, u, i, moved, true, carried ? &c.foes[i].pos : nullptr, carried ? &at : nullptr);
+        if (d.avg <= 0) continue;
+        auto payoff = [&](int pct) {
+            return killValue(c, i, {CombatEngine::comboDamage(d.min, pct), CombatEngine::comboDamage(d.max, pct),
+                                    d.avg * (100 + pct) / 100.0});
+        };
+        v += kFollowUp * (payoff(after) - payoff(before));
+    }
+    return v;
+}
+
+// Starts remaining before a zone expires. A displacement changes the next
+// trigger. Rooting can only buy the *following* one, after a missed escape.
+double startHazard(const Ctx& c, bool ally, int index, HexCoord at, int skip = 0) {
+    const auto& u = (ally ? c.own : c.foes)[index];
+    const bool later = ally ? (index != c.actorIdx && actsThisRound(c, index)) : !c.foeActed[index];
+    int damage = 0;
+    unsigned conditions = 0;
+    for (const auto& z : c.eng.zones()) {
+        if (!z.onStart || !z.affects(u.isPlayer) || !z.has(at) || z.roundsLeft + int(later) <= skip) continue;
+        damage += z.damage;
+        conditions |= z.condition;
+    }
+    if (!damage && !conditions) return 0;
+    const auto hp = std::max(1, u.totalHp());
+    const double threat = ally ? c.allyThreat[index] : c.foeThreat[index];
+    if ((conditions & kPoisoned) && !skip && !u.hasCondition(kPoisoned))
+        damage += int(kNextTurn * kPoisonDamage * kPoisonTurns);
+    if (damage >= hp) return threat * (1 + kWipeBonus);
+    double loss = double(damage) / hp;
+    if (conditions & kWeakened) loss += (1 - loss) * kWeakenedShare;
+    if (conditions & kSlowed) loss += kSelfSlowed;
+    if (conditions & kDazed) loss += kSelfDazed;
+    return threat * std::min(1.0, loss);
+}
+
+// Foe i, standing on `at`, under `conditions` for `rounds` of its turns:
+// weakened is half its threat; slowed, dazed and immobilized are the strikes on
+// our stacks it can no longer walk to (kReachDenied, the rule of walking lost).
+double conditionValue(const Ctx& c, int i, unsigned conditions, int rounds, HexCoord at) {
+    const CombatUnit& u = c.foes[i];
+    if (u.isDead()) return 0;
+    unsigned fresh = conditions & ~u.conditions();   // one it already carries gains nothing
+    if (u.immobilizedOnce) fresh &= ~kImmobilized;   // never twice
+    if (!fresh) return 0;
+    double v = comboValue(c, i, at, fresh, false);
+    if (fresh & kPoisoned) {
+        const int poison = kPoisonDamage * kPoisonTurns;
+        v += kNextTurn * killValue(c, i, {poison, poison, double(poison)});
+    }
+    if (fresh & kWeakened) v += kWeakenedShare * c.foeThreat[i] * overTurns(rounds);
+    const int move = u.strikeMove();
+    int left = move;
+    if ((fresh & kImmobilized) && u.effectiveMove() > 0)
+        v += kNextTurn * startHazard(c, false, i, at, 1);
+    if (fresh & (kImmobilized | kDazed)) left = 0;
+    else if (fresh & kSlowed) left = std::min(move, kSlowedMove);
+    if (left < move && !shootsNow(u)) {
+        CombatUnit moved = u;
+        moved.pos = at;
+        const HexCoord* freed = at != u.pos ? &u.pos : nullptr;
+        const double denied = foeBestStrike(c, moved, move, freed) - foeBestStrike(c, moved, left, freed);
+        v += kReachDenied * std::max(0.0, denied) * overTurns(rounds);
+    }
+    return v;
+}
+
+// Foe i, standing on `at`, marked by the actor standing on `casterAt`: the
+// attack it loses on everyone else, and the actor's answer (a strike from next
+// to it, or a shot) when it strikes someone else.
+double markValue(const Ctx& c, int i, HexCoord at, HexCoord casterAt, int rounds) {
+    const CombatUnit& e = c.foes[i];
+    if (e.isDead()) return 0;
+    if (const auto* m = e.mark(); m && m->markerIsPlayer == c.side && m->markerIndex == c.actorIdx) return 0;   // ours already
+    double v = c.foeThreat[i] * kAttackPoint * kMarkPenalty * overTurns(rounds) + comboValue(c, i, at, 0, true);
+    CombatUnit me = c.actor, them = e;
+    me.pos = casterAt;
+    them.pos = at;
+    const bool next = casterAt.distanceTo(at) == 1;
+    if (next || shootsNow(c.actor))
+        v += kFollowUp * killValue(c, i, next ? CombatEngine::meleeRange(me, them) : CombatEngine::damageRange(me, them));
+    return v;
+}
+
+// A zone of ours: what it sets off on the enemy. Every enemy standing in it now
+// starts a turn there; one that must cross it to reach our stacks may walk in
+// (kZoneInWay: walks route round zones where they can).
+double zoneValue(const Ctx& c, const AbilityEffect& z, const std::vector<HexCoord>& cells) {
+    auto in = [&](HexCoord h) { return std::find(cells.begin(), cells.end(), h) != cells.end(); };
+    double v = 0;
+    for (int i = 0; i < (int)c.foes.size(); ++i) {
+        const CombatUnit& e = c.foes[i];
+        if (e.isDead()) continue;
+        const DamageRange hurt{z.damage, z.damage, double(z.damage)};
+        const double trigger = (z.damage > 0 ? killValue(c, i, hurt) : 0) + conditionValue(c, i, z.condition, z.conditionRounds, e.pos);
+        if (in(e.pos)) {
+            if (z.onStart) v += trigger;
+            continue;
+        }
+        if (!z.onEnter || shootsNow(e)) continue;
+        int target = -1;
+        for (int j = 0; j < (int)c.own.size(); ++j)
+            if (!c.own[j].isDead() && (target < 0 || c.own[j].pos.distanceTo(e.pos) < c.own[target].pos.distanceTo(e.pos))) target = j;
+        if (target < 0) continue;
+        const HexCoord t = c.own[target].pos;
+        bool inWay = false;
+        for (const HexCoord& h : cells)
+            inWay |= e.pos.distanceTo(h) <= e.effectiveMove() && e.pos.distanceTo(h) + h.distanceTo(t) <= e.pos.distanceTo(t) + 1;
+        if (inWay) v += kZoneInWay * trigger;
+    }
+    if (z.affectsAll && z.onStart) {
+        for (size_t j = 0; j < c.own.size(); ++j) {
+            if (c.own[j].isDead() || !in(c.own[j].pos)) continue;
+            const int hp = c.own[j].totalHp();
+            if ((z.condition & kPoisoned) && !c.own[j].hasCondition(kPoisoned))
+                v -= kNextTurn * c.allyThreat[j] * std::min(1.0, double(kPoisonDamage * kPoisonTurns) / hp);
+            if ((z.condition & kWeakened) && !c.own[j].hasCondition(kWeakened))
+                v -= kWeakenedShare * c.allyThreat[j] * overTurns(z.conditionRounds);
+            v -= c.allyThreat[j] * (double(std::min(z.damage, hp)) / hp + (z.damage >= hp ? kWipeBonus : 0));
+        }
+    }
+    return v;
+}
+
+// A marked actor striking foe i from `from`: the blow its marker answers with.
+double punishLoss(const Ctx& c, int i, HexCoord from) {
+    const auto* m = c.actor.statuses.empty() ? nullptr : c.actor.mark();
+    if (!m || m->markerIsPlayer == c.side) return 0;
+    if (m->markerIndex == i || m->markerIndex >= (int)c.foes.size()) return 0;
+    const CombatUnit& marker = c.foes[m->markerIndex];
+    if (marker.isDead() || marker.hasPunished) return 0;
+    CombatUnit me = c.actor;
+    me.pos = from;
+    if (marker.pos.distanceTo(from) == 1) return lossValue(c, CombatEngine::meleeRange(marker, me).avg);
+    if (shootsNow(marker)) return lossValue(c, CombatEngine::damageRange(marker, me).avg);
+    return 0;
+}
+
+// The opportunity cost of an encounter power: what a later, better use is
+// likely worth (a share of a typical enemy stack's threat), fading by round.
+double encounterReserve(const Ctx& c) {
+    double sum = 0;
+    int n = 0;
+    for (int i = 0; i < (int)c.foes.size(); ++i)
+        if (!c.foes[i].isDead()) { sum += c.foeThreat[i]; ++n; }
+    const double fade = std::max(0.0, 1.0 - double(c.eng.roundNumber() - 1) / kHoldRounds);
+    if (!n || !fade) return 0;
+    // A power saved on a dying stack is lost. Count credible incoming hits
+    // before its next action, sharing each attacker across its legal victims.
+    double incoming = c.actor.hasCondition(kPoisoned) ? kPoisonDamage : 0;
+    for (int i = 0; i < (int)c.foes.size(); ++i) {
+        const auto& foe = c.foes[i];
+        if (foe.isDead() || !strikesFirst(c, i)) continue;
+        const bool ranged = c.eng.canShoot(foe);
+        auto threatens = [&](HexCoord pos) {
+            return ranged || reachesNextTo(c, foe.pos, foe.effectiveMove(), pos);
+        };
+        if (!threatens(c.actor.pos)) continue;
+        int targets = 0;
+        for (const auto& ally : c.own)
+            targets += !ally.isDead() && threatens(ally.pos);
+        const auto hit = ranged ? CombatEngine::damageRange(foe, c.actor) : CombatEngine::meleeRange(foe, c.actor);
+        incoming += hit.avg / std::max(1, targets);
+    }
+    const double survival = std::max(0.0, 1.0 - incoming / std::max(1, c.actor.totalHp()));
+    return kEncounterHold * sum / n * fade * survival;
 }
 
 // Our stack j carried from where it stands to `to`: a shooter or character
@@ -436,6 +888,27 @@ double friendShoveValue(const Ctx& c, int j, HexCoord to) {
         if (before == 0 && after > 0) v += kOutOfReach * c.allyThreat[j];
         if (before > 0 && after == 0) v -= kOutOfReach * c.allyThreat[j];
     }
+    // Into the auras of our characters (or out of them).
+    v += modsValue(c.eng.aurasAt(c.side, j, to), c.allyThreat[j]) - modsValue(c.eng.aurasAt(c.side, j, from), c.allyThreat[j]);
+    return v;
+}
+
+// Foe i carried from where it stands to `to`. Besides what shoveValue counts:
+// the strikes our stacks that act before it can now make on it where it lands
+// (and the ones it is carried away from), kFollowUp each.
+double landingValue(const Ctx& c, int i, HexCoord to) {
+    const HexCoord from = c.foes[i].pos;
+    CombatUnit moved = c.foes[i];
+    moved.pos = to;
+    double v = 0;
+    for (int j = 0; j < (int)c.own.size(); ++j) {
+        const CombatUnit& u = c.own[j];
+        if (j == c.actorIdx || u.isDead() || !actsBefore(c, j, i)) continue;
+        const DamageRange before = strikeOn(c, u, i, c.foes[i], true);
+        const DamageRange after = strikeOn(c, u, i, moved, true, &from, &to);
+        if (after.avg > 0 && before.avg <= 0) v += kFollowUp * killValue(c, i, after);
+        if (before.avg > 0 && after.avg <= 0) v -= kFollowUp * killValue(c, i, before);
+    }
     return v;
 }
 
@@ -452,7 +925,10 @@ double shoveValue(const Ctx& c, int i, HexCoord to) {
             for (int k = 0; k < (int)c.foes.size(); ++k)
                 held |= k != i && !c.foes[k].isDead() && c.foes[k].pos.distanceTo(c.own[j].pos) == 1;
             v += (held ? kFreedPartly : kFreed) * c.allyThreat[j];
-        } else if (!was && now) v -= kFreed * c.allyThreat[j];
+        } else if (!was && now && (shootsNow(c.own[j]) || !canReach(e, c.own[j].pos))) {
+            // A character that fights hand to hand loses nothing to a foe that would have walked up anyway.
+            v -= kFreed * c.allyThreat[j];
+        }
     }
     auto engaged = [&](HexCoord at) {
         for (const auto& a : c.own) if (!a.isDead() && a.pos.distanceTo(at) == 1) return true;
@@ -536,8 +1012,6 @@ bool opensSight(const Ctx& c, HexCoord from, HexCoord to, HexCoord cell) {
     }
     return false;
 }
-
-bool shootsNow(const CombatUnit& u) { return !u.isDead() && u.type->isRanged() && u.shotsLeft > 0; }
 
 // Obstacles on `cells`. Two things make them worth building:
 //  - the enemy melee stacks they shut out of reaching our shooters and characters
@@ -627,53 +1101,305 @@ double clearValue(const Ctx& c, HexCoord cell) {
     return v;
 }
 
+// The actor's turn ending on `h` after a strike on foe i (preview p): the threat
+// removed, less the retaliation and the marker's answer, plus the prospects
+// of the hex less our exposure there (see the class comment).
+double attackScore(const Ctx& c, int i, HexCoord from, const AttackPreview& p) {
+    const double gain = killValue(c, i, p.damage);
+    double v = gain;
+    if (p.doubleStrikePct > 0) {
+        const double hpLeft = std::max(0.0, c.foes[i].totalHp() - p.damage.avg);
+        v += p.doubleStrikePct / 100.0 * c.foeThreat[i] * std::min(hpLeft, p.damage.avg) / c.foes[i].totalHp();
+    }
+    if (p.retaliation) v -= lossValue(c, p.retaliationDamage.avg);
+    // Like HoMM3 creatures, never refuse a fight outright: an engaged
+    // stack that only defends deadlocks against another that does too.
+    v = std::max(v, 0.15 * gain);
+    const bool wipes = p.killsMin >= c.foes[i].count;
+    // A volley on the way in weakens (or stops) the strike and what follows.
+    const double alive = survivesVolley(c, from);
+    v = v * alive + c.patience * alive * positionValue(c, from) - c.dangerWeight * exposureAt(c, from, false, wipes ? i : -1);
+    v -= reactionLoss(c, from);
+    v += auraValueAt(c, from) + standValue(c, from);
+    if (!c.actor.statuses.empty()) v -= punishLoss(c, i, from);
+    return v;
+}
+
+// What a stack's turn ending on h is worth to it (a Move candidate's terms).
+double holdValue(const Ctx& c, HexCoord h) {
+    return c.patience * positionValue(c, h) - c.dangerWeight * exposureAt(c, h, false) + auraValueAt(c, h) + standValue(c, h);
+}
+
+// The best free step of our stack j (up to `distance` hexes) over standing still,
+// and where (its own hex if none is better).
+std::pair<double, HexCoord> bestFreeStep(const CombatEngine& eng, bool side, int j, int distance) {
+    Ctx f(eng, side, j);
+    prepare(f);
+    const double stay = holdValue(f, f.actor.pos);
+    double best = 0;
+    HexCoord where = f.actor.pos;
+    for (const HexCoord& h : eng.slideDestinations(f.actor, distance)) {
+        const double gain = holdValue(f, h) - stay;
+        if (gain > best + 1e-9) { best = gain; where = h; }
+    }
+    return {best, where};
+}
+
+// One way to use an ability: on whom, from where, to where.
+struct Use {
+    int      foe = -1, friendIdx = -1;   // the stack it is aimed at
+    HexCoord target;                     // the hex it is aimed at
+    HexCoord casterAt;                   // where the caster stands when the effects land
+    std::optional<HexCoord> dest;        // a slide's
+    bool     targetFalls = false;        // an attack that likely destroys its target
+};
+
+// What the effects of `def` are worth in that use (before the roll's chance).
+double effectsValue(const Ctx& c, const AbilityDef& def, const Use& use, std::vector<std::pair<int, double>>* stepGains) {
+    using E = AbilityEffect::Type;
+    const int level = c.actor.scLevel;
+    // The engine makes one status of all the status effects of a cast: so does the scorer.
+    AbilityEffect status;
+    bool hasStatus = false;
+    bool hasConditions = false;
+    for (const AbilityEffect& e : def.effects) {
+        if (level < e.minLevel) continue;
+        if (e.type == E::Condition) hasConditions = true;
+        if (e.type != E::Status) continue;
+        if (!hasStatus) { status = e; hasStatus = true; continue; }
+        status.mods.attack += e.mods.attack;  status.mods.defense   += e.mods.defense;
+        status.mods.speed  += e.mods.speed;   status.mods.move      += e.mods.move;
+        status.mods.damagePct += e.mods.damagePct;
+        status.rounds = std::max(status.rounds, e.rounds);
+        status.radius = std::max(status.radius, e.radius);
+    }
+    // Where the stack it is aimed at ends up, and the way it is carried: its
+    // pushes, pulls and slide, one after another; a swap trades it with the caster.
+    const bool aimed = (use.foe >= 0 || use.friendIdx >= 0) && !use.targetFalls;
+    HexCoord landed = use.target, casterAt = use.casterAt;
+    std::vector<HexCoord> way;
+    for (const AbilityEffect& e : def.effects) {
+        if (level < e.minLevel || !aimed) continue;
+        CombatUnit carried = use.foe >= 0 ? c.foes[use.foe] : c.own[use.friendIdx];
+        carried.pos = landed;
+        if (e.type == E::Push || e.type == E::Pull) {
+            const auto path = c.eng.shovePath(casterAt, carried, e.distance, e.type == E::Pull);
+            if (!path.empty()) { landed = path.back(); way.insert(way.end(), path.begin(), path.end()); }
+        } else if (e.type == E::Slide && use.dest) {
+            const auto path = c.eng.slidePath(carried, *use.dest, e.distance);
+            if (!path.empty()) { landed = *use.dest; way.insert(way.end(), path.begin(), path.end()); }
+        } else if (e.type == E::Swap) {
+            std::swap(landed, casterAt);
+            way = {landed};
+        }
+    }
+    double v = 0;
+    if (landed != use.target) {
+        if (!c.eng.zones().empty()) {
+            const bool ally = use.friendIdx >= 0;
+            const int index = ally ? use.friendIdx : use.foe;
+            const double change = startHazard(c, ally, index, landed) - startHazard(c, ally, index, use.target);
+            v += (ally ? -1 : 1) * change;
+        }
+        if (use.foe >= 0) {
+            v += shoveValue(c, use.foe, landed) + landingValue(c, use.foe, landed);
+            // Carried through our zones: they set off on it (the 4e combo).
+            const auto hz = c.eng.hazardAlong(!c.side, use.target, way);
+            if (hz.triggers) {
+                const DamageRange hurt{hz.damage, hz.damage, double(hz.damage)};
+                v += (hz.damage > 0 ? killValue(c, use.foe, hurt) : 0) + conditionValue(c, use.foe, hz.conditions, 1, landed);
+            }
+        } else {
+            v += friendShoveValue(c, use.friendIdx, landed);
+            const auto hz = c.eng.hazardAlong(c.side, use.target, way);
+            if (hz.triggers) {
+                const CombatUnit& a = c.own[use.friendIdx];
+                v -= c.allyThreat[use.friendIdx] * std::min<double>(hz.damage, a.totalHp()) / std::max(1, a.totalHp());
+            }
+        }
+    }
+    if (casterAt != use.casterAt)   // the caster moved too (a swap)
+        v += holdValue(c, casterAt) - holdValue(c, use.casterAt);
+    if (hasStatus && !(use.targetFalls && !status.friends && def.target != AbilityDef::Target::None))
+        v += statusValue(c, def, status, use.target, use.foe, landed, casterAt);
+    if (hasConditions) {
+        // The target, and every foe within the radius of it (or of the caster, aimed at no one).
+        const HexCoord centre = def.target == AbilityDef::Target::None ? casterAt : landed;
+        for (int i = 0; i < (int)c.foes.size(); ++i) {
+            if (c.foes[i].isDead()) continue;
+            const bool isTarget = i == use.foe && def.target != AbilityDef::Target::None;
+            if (isTarget && use.targetFalls) continue;
+            const HexCoord at = i == use.foe ? landed : c.foes[i].pos;
+            // A single-target root can share a spell with an area slow.
+            unsigned conditions = 0;
+            int conditionRounds = 0;
+            for (const auto& effect : def.effects) {
+                if (effect.type != E::Condition || level < effect.minLevel) continue;
+                if (!isTarget && (effect.radius <= 0 || at.distanceTo(centre) > effect.radius)) continue;
+                conditions |= effect.condition;
+                conditionRounds = std::max(conditionRounds, effect.rounds);
+            }
+            if (conditions)
+                v += conditionValue(c, i, conditions, conditionRounds, at);
+        }
+    }
+    // Zones of one kind merge, as the engine merges them.
+    std::vector<std::string> zonesDone;
+    HexCoord stepTo = casterAt;
+    for (size_t k = 0; k < def.effects.size(); ++k) {
+        const AbilityEffect& e = def.effects[k];
+        if (level < e.minLevel) continue;
+        switch (e.type) {
+        case E::PlaceObstacle: v += wallValue(c, e, c.eng.obstacleCells(e, use.target)); break;
+        case E::ClearObstacle: v += clearValue(c, use.target); break;
+        case E::Scatter: {
+            const auto pattern = c.eng.scatter(e, use.target);
+            for (const auto& landing : pattern.landings) {
+                const double chance = double(landing.weight) / pattern.faces;
+                for (int i = 0; i < (int)c.foes.size(); ++i) {
+                    if (c.foes[i].isDead()) continue;
+                    const int d = pattern.damageAt(landing, c.foes[i].pos);
+                    if (d) v += chance * killValue(c, i, {d, d, double(d)});
+                }
+                for (size_t j = 0; j < c.own.size(); ++j) {
+                    if (c.own[j].isDead()) continue;
+                    const int d = pattern.damageAt(landing, c.own[j].pos);
+                    const int hp = c.own[j].totalHp();
+                    v -= chance * c.allyThreat[j] * (double(std::min(d, hp)) / hp + (d >= hp ? kWipeBonus : 0));
+                }
+            }
+            break;
+        }
+        case E::Mark:
+            if (e.aroundCaster) {
+                for (int i = 0; i < (int)c.foes.size(); ++i)
+                    if (!c.foes[i].isDead() && c.foes[i].pos.distanceTo(casterAt) <= e.radius)
+                        v += markValue(c, i, c.foes[i].pos, casterAt, e.rounds);
+            } else if (use.foe >= 0 && !use.targetFalls)
+                v += markValue(c, use.foe, landed, casterAt, e.rounds);
+            break;
+        case E::Zone: {
+            if (e.grows) break;
+            AbilityEffect z = e;
+            for (size_t m = k + 1; m < def.effects.size(); ++m) {
+                const AbilityEffect& g = def.effects[m];
+                if (g.type != E::Zone || !g.grows || g.zone != e.zone || level < g.minLevel) continue;
+                z.damage += g.damage;
+                z.rounds = std::max(z.rounds, g.rounds);
+                if (g.length > 0 && z.length > 0) z.length = std::max(z.length, g.length);
+                z.radius = std::max(z.radius, g.radius);
+                z.condition |= g.condition;
+            }
+            const bool onCaster = def.target == AbilityDef::Target::Self || def.target == AbilityDef::Target::None;
+            v += zoneValue(c, z, c.eng.zoneCells(z, onCaster ? casterAt : use.target));
+            break;
+        }
+        case E::StepIn: {
+            // Into the hex its target stood on, if that is free then (pushed away or destroyed).
+            const bool freed = use.targetFalls || landed != use.target;
+            if (freed && casterAt.distanceTo(use.target) == 1) {
+                v += holdValue(c, use.target) - holdValue(c, casterAt);
+                stepTo = use.target;
+            }
+            break;
+        }
+        case E::FreeStep:
+            if (stepGains)
+                for (const auto& [j, gain] : *stepGains)
+                    if (c.own[j].pos.distanceTo(stepTo) <= e.radius) v += kFollowUp * gain;
+            break;
+        default: break;
+        }
+    }
+    return v;
+}
+
 // Every use of the actor's active abilities worth more than nothing.
 void scoreAbilities(const Ctx& c, std::vector<CombatAI::Candidate>& out) {
     using T = AbilityDef::Target;
     using E = AbilityEffect::Type;
     const double stay = c.patience * positionValue(c, c.actor.pos) - c.dangerWeight * exposureAt(c, c.actor.pos, false)
-                        + auraValueAt(c, c.actor.pos);
+                        + auraValueAt(c, c.actor.pos) + standValue(c, c.actor.pos);
+    double reserve = -1;   // an encounter power's opportunity cost, computed when one is seen
     for (const AbilityDef* def : c.actor.abilities) {
         if (def->kind != AbilityDef::Kind::Active) continue;
         const double chance = def->rollDie > 0 ? double(def->rollDie - def->rollSuccess + 1) / def->rollDie : 1.0;
-        for (const HexCoord& target : c.eng.abilityTargets(def->id)) {
-            int foe = -1;
-            if (def->target == T::Enemy)
-                for (int i = 0; i < (int)c.foes.size(); ++i)
-                    if (!c.foes[i].isDead() && c.foes[i].pos == target) foe = i;
-            double v = 0;
-            for (const AbilityEffect& e : def->effects) {
-                if (c.actor.scLevel < e.minLevel) continue;
-                switch (e.type) {
-                case E::Status: v += statusValue(c, *def, e, target); break;
-                case E::Push:
-                case E::Pull:
-                    if (foe >= 0) {
-                        const auto path = c.eng.shovePath(c.actor.pos, c.foes[foe], e.distance, e.type == E::Pull);
-                        if (!path.empty()) v += shoveValue(c, foe, path.back());
-                    } else if (def->target == T::Friend) {
-                        for (int j = 0; j < (int)c.own.size(); ++j) {
-                            if (j == c.actorIdx || c.own[j].isDead() || c.own[j].pos != target) continue;
-                            const auto path = c.eng.shovePath(c.actor.pos, c.own[j], e.distance, e.type == E::Pull);
-                            if (!path.empty()) v += friendShoveValue(c, j, path.back());
-                        }
-                    }
-                    break;
-                case E::PlaceObstacle: v += wallValue(c, e, c.eng.obstacleCells(e, target)); break;
-                case E::ClearObstacle: v += clearValue(c, target); break;
-                default: break;
-                }
+        const auto targets = c.eng.abilityTargets(def->id);
+        if (targets.empty()) continue;
+        if (def->encounter && reserve < 0) reserve = encounterReserve(c);
+        // Preserve the threshold for marginal casts. Once a cast is worth
+        // twice the reserve, compare its full payoff with ordinary attacks.
+        auto spendValue = [&](double value) {
+            if (!def->encounter) return value;
+            return value - std::clamp(2 * reserve - value, 0.0, reserve);
+        };
+        // Friends a free step would move: what each would make of it.
+        std::vector<std::pair<int, double>> stepGains;
+        for (const AbilityEffect& e : def->effects) {
+            if (e.type != E::FreeStep || c.actor.scLevel < e.minLevel) continue;
+            for (int j = 0; j < (int)c.own.size(); ++j) {
+                if (j == c.actorIdx || c.own[j].isDead()) continue;
+                const int distance = std::min(e.distance, c.own[j].effectiveMove());
+                if (distance <= 0 || c.own[j].pos.distanceTo(c.actor.pos) > e.radius + c.actor.effectiveMove()) continue;
+                const double gain = bestFreeStep(c.eng, c.side, j, distance).first;
+                if (gain > 0) stepGains.push_back({j, gain});
             }
-            v *= chance;
-            if (v <= 1e-9) continue;
+        }
+        auto push = [&](HexCoord target, int foe, HexCoord from, std::optional<HexCoord> dest, double score) {
             CombatAI::Candidate cand;
             cand.kind = CombatAI::Candidate::Kind::Ability;
             cand.hex = target;
             cand.target = foe;
             cand.ability = def->id;
+            cand.from = from;
+            if (dest) { cand.dest = *dest; cand.hasDest = true; }
             cand.free = !def->endsTurn;
-            cand.score = cand.free ? v : v + stay;
+            cand.score = score;
             out.push_back(std::move(cand));
+        };
+        for (const HexCoord& target : targets) {
+            int foe = -1, friendIdx = -1;
+            if (def->target == T::Enemy)
+                for (int i = 0; i < (int)c.foes.size(); ++i)
+                    if (!c.foes[i].isDead() && c.foes[i].pos == target) foe = i;
+            if (def->target == T::Friend)
+                for (int j = 0; j < (int)c.own.size(); ++j)
+                    if (j != c.actorIdx && !c.own[j].isDead() && c.own[j].pos == target) friendIdx = j;
+            if (def->attack != AbilityDef::Attack::None) {
+                // The blow as an attack candidate scores it, plus what its riders add.
+                if (foe < 0) continue;
+                const auto mode = def->attack == AbilityDef::Attack::Shot ? CombatEngine::StrikeMode::Shot
+                                                                          : CombatEngine::StrikeMode::Melee;
+                for (const HexCoord& from : c.eng.abilityStrikeHexes(def->id, target)) {
+                    const AttackPreview p = c.eng.previewAttackUnchecked(foe, from, mode);
+                    if (!p.valid) continue;
+                    Use use;
+                    use.foe = foe;
+                    use.target = target;
+                    use.casterAt = from;
+                    use.targetFalls = p.killsMin >= c.foes[foe].count;
+                    const double rider = spendValue(chance * effectsValue(c, *def, use, &stepGains));
+                    if (def->encounter && rider <= 1e-9) continue;   // hold it for a better turn
+                    push(target, foe, from, std::nullopt, attackScore(c, foe, from, p) + rider);
+                }
+                continue;
+            }
+            Use use;
+            use.foe = foe;
+            use.friendIdx = friendIdx;
+            use.target = target;
+            use.casterAt = c.actor.pos;
+            std::vector<std::optional<HexCoord>> dests{std::nullopt};
+            if (c.eng.abilityDestinations(def->id, target).size()) {
+                dests.clear();
+                for (const HexCoord& d : c.eng.abilityDestinations(def->id, target)) dests.push_back(d);
+            }
+            for (const auto& dest : dests) {
+                use.dest = dest;
+                const double v = spendValue(chance * effectsValue(c, *def, use, &stepGains));
+                if (v <= 1e-9) continue;
+                push(target, foe, c.actor.pos, dest, !def->endsTurn ? v : v + stay);
+            }
         }
     }
 }
@@ -692,6 +1418,10 @@ std::vector<CombatAI::Candidate> CombatAI::scoreActions(const CombatEngine& engi
     // Attacks: a shot or strike from where we stand, or (melee) a walk to any
     // standing hex next to the target followed by a strike — one candidate
     // per (standing hex, target) pair.
+    // Parting shot: after a shot, the best step of up to two hexes (as a free step).
+    double parting = 0;
+    if (c.shooter && c.actor.type->hasAbility("parting_shot"))
+        parting = bestFreeStep(engine, c.side, c.actorIdx, std::min(CombatEngine::kPartingStep, c.actor.effectiveMove())).first;
     for (int i = 0; i < (int)c.foes.size(); ++i) {
         if (!engine.canAttack(i)) continue;
         std::vector<HexCoord> spots = c.shooter ? std::vector<HexCoord>{here}
@@ -699,19 +1429,7 @@ std::vector<CombatAI::Candidate> CombatAI::scoreActions(const CombatEngine& engi
         for (const HexCoord& from : spots) {
             const AttackPreview p = engine.previewAttackUnchecked(i, from);
             if (!p.valid) continue;
-            const double gain = killValue(c, i, p.damage);
-            double v = gain;
-            if (p.retaliation) v -= lossValue(c, p.retaliationDamage.avg);
-            // Like HoMM3 creatures, never refuse a fight outright: an engaged
-            // stack that only defends deadlocks against another that does too.
-            v = std::max(v, 0.15 * gain);
-            const bool wipes = p.killsMin >= c.foes[i].count;
-            // A volley on the way in weakens (or stops) the strike and what follows.
-            const double alive = survivesVolley(c, from);
-            v = v * alive + c.patience * alive * positionValue(c, from) - w * exposureAt(c, from, false, wipes ? i : -1);
-            v -= reactionLoss(c, from);
-            v += auraValueAt(c, from);
-            out.push_back({Candidate::Kind::Attack, i, from, v});
+            out.push_back({Candidate::Kind::Attack, i, from, attackScore(c, i, from, p) + (p.ranged ? parting : 0.0)});
         }
     }
     const bool canStrike = !out.empty();
@@ -725,7 +1443,7 @@ std::vector<CombatAI::Candidate> CombatAI::scoreActions(const CombatEngine& engi
             // Walking costs a little (less than one hex of approach), so
             // equal-value shuffling loses to holding but advancing does not.
             double v = c.patience * survivesVolley(c, h) * positionValue(c, h) - w * exposureAt(c, h, false)
-                       - 0.3 * kApproach * c.ownThreat - reactionLoss(c, h) + auraValueAt(c, h);
+                       - 0.3 * kApproach * c.ownThreat - reactionLoss(c, h) + auraValueAt(c, h) + standValue(c, h);
             out.push_back({Candidate::Kind::Move, -1, h, v});
         }
     }
@@ -737,7 +1455,7 @@ std::vector<CombatAI::Candidate> CombatAI::scoreActions(const CombatEngine& engi
     const double shielded = exposureAt(c, here, true);
     const double defend = canStrike ? stay - w * exposed - kCrowdPenalty * c.ownThreat
                                     : stay - w * shielded + kDefendShield * std::max(0.0, exposed - shielded);
-    out.push_back({Candidate::Kind::Defend, -1, here, defend + auraValueAt(c, here)});
+    out.push_back({Candidate::Kind::Defend, -1, here, defend + auraValueAt(c, here) + standValue(c, here)});
     scoreAbilities(c, out);
     return out;
 }
@@ -917,8 +1635,36 @@ std::optional<HexCoord> CombatAI::breachTarget(const CombatEngine& engine) {
     return std::nullopt;
 }
 
+void CombatAI::stepFriends(CombatEngine& engine) {
+    // Each friend takes its best step (or none), in the order they were offered.
+    for (int n = 0; n < 16 && engine.hasPendingSteps(); ++n) {
+        const auto step = engine.pendingSteps().front();
+        const auto [gain, where] = bestFreeStep(engine, engine.freeStepSide(), step.stackIndex, step.distance);
+        const HexCoord here = (engine.freeStepSide() ? engine.playerArmy() : engine.enemyArmy()).stacks[step.stackIndex].pos;
+        if (gain <= 0 || where == here || !engine.doFreeStep(step.stackIndex, where)) {
+            engine.endFreeSteps();   // the rest stand: give the steps up
+            return;
+        }
+    }
+    engine.endFreeSteps();
+}
+
+bool CombatAI::useCandidate(CombatEngine& engine, const Candidate& c) {
+    const std::optional<HexCoord> dest = c.hasDest ? std::optional<HexCoord>(c.dest) : std::nullopt;
+    if (!engine.useAbilityFrom(c.ability, c.from, c.hex, dest)) return false;
+    if (engine.hasPendingSteps()) stepFriends(engine);
+    return true;
+}
+
 void CombatAI::takeTurn(CombatEngine& engine) {
+    playTurn(engine);
+    // A parting shot's step (or an ability's free steps) left waiting: take them now.
+    if (!engine.isOver() && engine.hasPendingSteps()) stepFriends(engine);
+}
+
+void CombatAI::playTurn(CombatEngine& engine) {
     if (engine.isOver()) return;
+    if (engine.hasPendingSteps()) { stepFriends(engine); return; }   // an ability's free steps wait
     if (engine.doMadTurn()) return;   // a mad stack goes for whatever is nearest
     // A reckless stack charges, whoever commands its side.
     if (engine.activeUnit().type->isReckless()) { charge(engine); return; }
@@ -930,7 +1676,7 @@ void CombatAI::takeTurn(CombatEngine& engine) {
         const Candidate* best = nullptr;
         for (const auto& a : all)
             if (a.free && (!best || a.score > best->score)) best = &a;
-        if (!best || !engine.useAbility(best->ability, best->hex)) break;
+        if (!best || !useCandidate(engine, *best)) break;
         if (engine.isOver() || engine.lastTurn().serial != serial) return;   // it ended the turn after all
     }
     // Walled off from every enemy: break through instead of idling (a stack
@@ -942,6 +1688,11 @@ void CombatAI::takeTurn(CombatEngine& engine) {
         return;
     }
     const Candidate choice = chooseAction(engine);
+    // Break defensive loops after four quiet rounds. Keep attacks and useful casts.
+    if (engine.stalled() && (choice.kind == Candidate::Kind::Move || choice.kind == Candidate::Kind::Defend)) {
+        charge(engine);
+        return;
+    }
     switch (choice.kind) {
     case Candidate::Kind::Attack:
         if (!engine.doAttackFrom(choice.hex, choice.target)) engine.doAttack(choice.target);
@@ -949,7 +1700,7 @@ void CombatAI::takeTurn(CombatEngine& engine) {
     case Candidate::Kind::Move:   engine.doMove(choice.hex);      return;
     case Candidate::Kind::Defend: engine.doDefend();              return;
     case Candidate::Kind::Ability:
-        if (!engine.useAbility(choice.ability, choice.hex)) engine.doDefend();
+        if (!useCandidate(engine, choice)) engine.doDefend();
         return;
     }
 }

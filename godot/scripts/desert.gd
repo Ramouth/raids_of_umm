@@ -122,6 +122,9 @@ var campaign_save_path := "user://campaign.save.json"
 var resume_save := ""
 ## The campaign_advance reply once this map's ending has moved the campaign on.
 var _campaign_step: Dictionary = {}
+## Map skirmish (set by game.gd): {map, encounters, control: ["human" | "ai", ...]}.
+## Empty for the campaign and the old demo. See the "Map skirmish" section below.
+var skirmish: Dictionary = {}
 
 func _ready() -> void:
     camera.make_current()   # the previous map's camera may still be leaving the tree
@@ -182,9 +185,13 @@ func _ready() -> void:
         notice.text = "%s. Press Q for the quest log." % str(campaign_map.get("title", data.title))
         if not resume_save.is_empty() and _map_save_matches(resume_save): _load_map_save(resume_save)
         else: _write_saves()   # each map's start is a Continue point
+    elif is_skirmish():
+        if not resume_save.is_empty(): _load_map_save(resume_save)
+        else: _begin_versus.call_deferred(true)
 
 func _start_adventure() -> bool:
     if campaign != null: return _start_campaign_map()
+    if is_skirmish(): return _start_skirmish()
     if not ClassDB.class_exists("UmmAdventure"):
         notice.text = "Native adventure rules are missing. Rebuild with ./scripts/run_godot.sh."
         set_process(false)
@@ -292,7 +299,7 @@ func can_govern() -> bool:
     return _owned_town(hero.cell) and data.objects.get(hero.cell, {}).get("type", "") == "town"
 
 func open_party() -> bool:
-    if hero.moving or is_instance_valid(battle): return false
+    if hero.moving or is_instance_valid(battle) or is_skirmish(): return false   # story companions: campaign only
     var screen := PartyScreen.new()
     screen.host = self
     screens.push(screen, func(_result: Dictionary):
@@ -312,7 +319,7 @@ func open_tree() -> bool:
 
 ## The realm (M): the King's old realm as far as the player has learned it.
 func open_world() -> bool:
-    if hero.moving or is_instance_valid(battle): return false
+    if hero.moving or is_instance_valid(battle) or is_skirmish(): return false   # the realm and its regalia: campaign only
     var screen := WorldScreen.new()
     screen.name = "WorldScreen"
     screen.host = self
@@ -334,6 +341,11 @@ func open_hero() -> bool:
     return true
 
 ## Called by the hero screen: the commander's paper doll.
+func use_item(item_id: String) -> Dictionary:
+    var reply: Dictionary = JSON.parse_string(adventure.use_item(item_id))
+    if reply.get("ok", false): state = reply
+    return reply
+
 func equip(item_id: String) -> Dictionary:
     var reply: Dictionary = JSON.parse_string(adventure.equip(item_id))
     if reply.get("ok", false): state = reply
@@ -357,7 +369,7 @@ func open_garrison() -> bool:
 
 func _owned_site(cell: Vector2i) -> bool:
     for o in state.get("owners", []):
-        if o[0] == cell.x and o[1] == cell.y: return int(o[2]) == 1
+        if o[0] == cell.x and o[1] == cell.y: return int(o[2]) == my_faction()
     return false
 
 func open_town() -> bool:
@@ -379,7 +391,7 @@ func open_town() -> bool:
 
 func _owned_town(cell: Vector2i) -> bool:
     for town in state.get("towns", []):
-        if town.cell[0] == cell.x and town.cell[1] == cell.y: return int(town.owner) == 1
+        if town.cell[0] == cell.x and town.cell[1] == cell.y: return int(town.owner) == my_faction()
     return false
 
 func _hero_cell() -> Vector2i:
@@ -431,6 +443,7 @@ func _apply_state(next: Dictionary) -> void:
     _announce_levels(next)
     if quest_log != null and quest_log.visible: quest_log.show_quests(quests, state.get("lore", []), _quest_progress())
     _sync_rivals()
+    if is_skirmish(): _sync_versus_map()
     _update_turn_hud()
 
 func _same_army(a: Array, b: Array) -> bool:
@@ -697,6 +710,7 @@ func _check_lost() -> bool:
 
 func _guarded(cell: Vector2i) -> bool:
     if not _rival_at(cell).is_empty(): return true
+    if side_at(cell) >= 0: return true
     for c in state.get("guarded", []):
         if c[0] == cell.x and c[1] == cell.y: return true
     return false
@@ -893,6 +907,7 @@ func save_game() -> bool:
 ## The map save, and in campaign mode the campaign's position beside it.
 func _write_saves() -> Dictionary:
     var extra := {"cleared_dungeons": cleared_dungeons.keys().map(func(c): return [c.x, c.y])}
+    if is_skirmish(): extra["skirmish"] = skirmish
     if campaign != null:
         extra["campaign_map"] = str(campaign_map.get("id", ""))
     var reply: Dictionary = JSON.parse_string(adventure.save_game(ProjectSettings.globalize_path(save_path), JSON.stringify(extra)))
@@ -938,9 +953,11 @@ func _load_map_save(path: String) -> bool:
     center_hero()
     notice.text = "Game loaded: day %d of week %d." % [state.day_of_week, state.week]
     _say(reply)   # story still pending when the game was saved
+    if is_skirmish(): _begin_versus.call_deferred(true)
     return true
 
 func toggle_quest_log() -> void:
+    if is_skirmish(): return   # a skirmish has no quests
     quest_log.visible = not quest_log.visible
     if quest_log.visible: quest_log.show_quests(state.get("quests", []), state.get("lore", []), _quest_progress())
 
@@ -1052,10 +1069,12 @@ func _build_turn_hud() -> void:
     sidebar.add_child(_end_day_button)
     sidebar.move_child(_end_day_button, sidebar.get_node("Grid").get_index())
     $HUD/Layout/Footer.text = "ARROWS / WASD pan  •  CLICK travel  •  E end day  •  T town  •  R garrison  •  P companions  •  Q quests  •  F5 save  •  F9 load"
+    if is_skirmish(): _build_versus_hud()
 
 func _update_turn_hud() -> void:
     if not is_instance_valid(_calendar_label): return
     _calendar_label.text = "DAY %d   ·   WEEK %d   ·   MONTH %d" % [state.day_of_week, state.week, state.month]
+    if is_skirmish(): _update_versus_hud()
     var parts: Array[String] = []
     for resource in RESOURCES:
         var line := "%s %d" % [resource, state.treasury[resource]]
@@ -1082,12 +1101,17 @@ func _update_turn_hud() -> void:
         else:
             _xp_detail.text = "%d / %d XP  ·  %d to level %d" % [
                 int(hp.xp) - int(hp.prev), span, int(hp.next) - int(hp.xp), int(hp.level) + 1]
-    _end_day_button.disabled = hero.moving or is_instance_valid(battle) or turn_busy or _story_blocks_exploration() or state.get("won", false)
+    _end_day_button.disabled = hero.moving or is_instance_valid(battle) or turn_busy or _story_blocks_exploration() or state.get("won", false) \
+        or (is_skirmish() and (not is_my_turn() or int(state.get("winner", -1)) >= 0))
+    if is_instance_valid(end_turn_button): end_turn_button.disabled = _end_day_button.disabled
 
 ## True while the Shariw turn animates; blocks another End Day.
 var turn_busy := false
 
 func end_day() -> void:
+    if is_skirmish():
+        end_turn()
+        return
     if _story_blocks_exploration() or state.get("won", false): return
     if adventure == null or hero.moving or is_instance_valid(battle) or turn_busy: return
     var next: Dictionary = JSON.parse_string(adventure.end_day())
@@ -1178,6 +1202,7 @@ func _over_map(point: Vector2) -> bool:
 
 func _unhandled_input(event: InputEvent) -> void:
     if is_instance_valid(popup): return   # the pop-up has the player's attention
+    if is_skirmish() and _versus_blocks_input(event): return
     if event is InputEventMouseButton:
         if event.button_index in [MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
             _dragging = event.pressed and _over_map(event.position)
@@ -1260,7 +1285,10 @@ func _inspect(cell: Vector2i) -> void:
         var heading := str(landmark.get("name", terrain))
         sidebar.get_node("Inspection").text = "%s\n%s · [%d, %d]" % [heading, terrain, cell.x, cell.y]
         var rival := _rival_at(cell)
-        if not rival.is_empty():
+        var other := side_at(cell)
+        if other >= 0:
+            sidebar.get_node("Inspection").text = "%s's hero\nAn enemy army. Move onto it to attack." % side_name(other)
+        elif not rival.is_empty():
             sidebar.get_node("Inspection").text = "%s\n%s" % [rival.name, _army_text(rival.army)]
         elif _guarded(cell):
             sidebar.get_node("Inspection").text += "\nGuarded by: " + _army_text(_encounters_for(landmark))
@@ -1437,6 +1465,7 @@ func _journey_finished() -> void:
     _hover = NO_CELL
     _inspect(hero.cell)
     _update_expedition()
+    if is_skirmish(): check_winner()
 
 func _build_expedition_controls() -> void:
     sidebar.add_theme_constant_override("separation", 10)
@@ -1515,7 +1544,9 @@ func _update_expedition() -> void:
     _enter_button.visible = at_dungeon
     _enter_button.disabled = hero.moving or army.is_empty() or cleared_dungeons.has(hero.cell)
     _enter_button.text = "Dungeon cleared" if cleared_dungeons.has(hero.cell) else "Enter dungeon"
-    _restart_button.visible = army.is_empty()
+    _restart_button.visible = army.is_empty() and not is_skirmish()
+    if is_skirmish() and army.is_empty():
+        _army_label.text = "No troops ride with your hero. Recruit in a town you hold (T)." if hero.visible else "Your hero was beaten. A new one rides out from a town you hold at the start of your next turn."
     if is_instance_valid(_town_button):
         _town_button.visible = _owned_town(hero.cell)
         _town_button.disabled = hero.moving
@@ -1553,6 +1584,7 @@ func start_battle(guards: Dictionary, title: String, on_result: Callable) -> boo
         stack["defense_bonus"] = int(bonus.get("defense", 0))
         stack["speed_bonus"] = int(bonus.get("speed", 0))
         stack["readied_shot"] = bool(bonus.get("readied_shot", false))   # Marksmen's Tower
+    guards["item_powers"] = bonus.get("item_powers", [])
     guards["fieldworks"] = state.get("fieldwork_stock", {}).duplicate()
     guards["tactics"] = int(state.get("tactics_rank", 0))   # opening orders the commander may give
     guards["tips"] = state.get("tip_context", {})            # the engine decides which companion tip is due
@@ -1627,6 +1659,9 @@ func _engage() -> void:
     _begin_encounter(state.encounter)
 
 func _begin_encounter(encounter: Dictionary) -> void:
+    if is_skirmish() and encounter.has("attacker"):
+        _versus_battle(encounter)
+        return
     _encounter_type = str(encounter.type)
     # The battlefield (combat_layouts.json id): an ambush lane, or the open field.
     var guards := {"guards": encounter.guards, "reward": encounter.item, "layout": encounter.get("layout", "field")}
@@ -1672,6 +1707,7 @@ func _encounter_finished(result: Dictionary) -> void:
     center_hero()
 
 func _check_defeat() -> void:
+    if is_skirmish(): return   # a skirmish ends on the engine's winner, not an empty army
     if army.is_empty():
         _show_end(false)
 
@@ -1939,3 +1975,745 @@ func _clamp_camera() -> void:
     var bounds: Rect2 = map_view.world_bounds.grow(250.0)
     camera.position = camera.position.clamp(bounds.position, bounds.end)
     camera.force_update_scroll()
+
+# ── Map skirmish ──────────────────────────────────────────────────────────────
+# Two (or more) sides on one map, turn about (AdventureBridge.start_skirmish).
+# The snapshot is the viewer's (fogged); this section draws whose turn it is,
+# the other sides' heroes, the computer's moves, the hotseat hand-over, side
+# battles from either seat, and the winner. Every rule is the engine's.
+
+## Banner, ring and label colour per side index (palette: teal water, fire
+## orange, pale violet, bleached highlight).
+const SIDE_COLORS := [Color("80c8c0"), Color("e87020"), Color("c080e0"), Color("f2e0a0")]
+## Seconds per hex of a computer march the viewer can see (normal, fast).
+const AI_HEX_TIME := [0.14, 0.04]
+## The pause after a computer action the viewer cannot see.
+const AI_PAUSE := [0.25, 0.05]
+signal versus_battle_done
+## Fast computer turns (the "Fast" toggle on its banner).
+var ai_fast := false
+var _ai_running := false
+var _ai_skip := false
+var _versus_panel: PanelContainer
+var turn_label: Label
+var _day_label: Label
+var _sides_box: VBoxContainer
+## End turn, in the side panel where it is always in view (the sidebar has one too).
+var end_turn_button: Button
+var ai_banner: Control
+var _ai_label: Label
+var _ai_fast_button: CheckButton
+var handover: Control
+var _handover_label: Label
+var _handover_ready: Button
+var _side_markers: Dictionary = {}   # side index -> Node2D on the map
+var _own_ring: Polygon2D
+## What each viewing side last saw of sites and guard camps out of sight (the
+## snapshot gives what is out of sight as unknown): {side: {cell: owner}} etc.
+var _seen_owners: Dictionary = {}
+var _seen_guards: Dictionary = {}
+var _last_human := -1
+var _seen_day := -1
+var _tended := ""
+var _winner_shown := false
+var _winner_screen: Control
+
+func is_skirmish() -> bool:
+    return not skirmish.is_empty()
+
+func versus_sides() -> Array:
+    return state.get("sides", []) if state.get("sides") is Array else []
+
+func side_info(index: int) -> Dictionary:
+    for side in versus_sides():
+        if int(side.index) == index: return side
+    return {}
+
+func viewer_side() -> int: return int(state.get("viewer_side", 0))
+func active_side() -> int: return int(state.get("active_side", 0))
+
+## The owner id the viewer's sites carry (1 = the player outside a skirmish).
+func my_faction() -> int:
+    if not is_skirmish(): return 1
+    return int(side_info(viewer_side()).get("faction", 1))
+
+func control_of(index: int) -> String:
+    return str(side_info(index).get("control", "human"))
+
+func human_count() -> int:
+    return versus_sides().filter(func(side): return str(side.control) == "human").size()
+
+## A human is active and the map shows their own view.
+func is_my_turn() -> bool:
+    return is_skirmish() and active_side() == viewer_side() and control_of(active_side()) == "human"
+
+static func faction_title(roster: String) -> String:
+    return roster.capitalize() if not roster.is_empty() else "Unknown"
+
+## "You (Cruths)", "Computer (Symmachy)", or with two humans "Player 2 (Symmachy)".
+func side_name(index: int) -> String:
+    var faction := faction_title(str(side_info(index).get("roster", "")))
+    if control_of(index) == "ai": return "Computer (%s)" % faction
+    if human_count() > 1: return "Player %d (%s)" % [index + 1, faction]
+    return "You (%s)" % faction
+
+func side_color(index: int) -> Color:
+    return SIDE_COLORS[index % SIDE_COLORS.size()]
+
+## The side whose hero stands on `cell`, other than the viewer's (-1 = none in sight).
+func side_at(cell: Vector2i) -> int:
+    if not is_skirmish(): return -1
+    for side in versus_sides():
+        var at: Variant = side.get("hero")
+        if int(side.index) != viewer_side() and at is Array and Vector2i(int(at[0]), int(at[1])) == cell:
+            return int(side.index)
+    return -1
+
+func _start_skirmish() -> bool:
+    if not ClassDB.class_exists("UmmAdventure"):
+        notice.text = "Native adventure rules are missing. Rebuild with ./scripts/run_godot.sh."
+        set_process(false)
+        set_process_unhandled_input(false)
+        return false
+    adventure = ClassDB.instantiate("UmmAdventure")
+    var encounters := str(skirmish.get("encounters", ""))
+    var seed: int = passage_seed if passage_seed >= 0 else randi() % 1000000
+    state = JSON.parse_string(adventure.start_skirmish(ProjectSettings.globalize_path(str(skirmish.map)),
+        ProjectSettings.globalize_path(data_dir),
+        ProjectSettings.globalize_path(encounters) if not encounters.is_empty() and FileAccess.file_exists(encounters) else "",
+        seed, JSON.stringify({"control": skirmish.get("control", [])})))
+    _quest_count = 0
+    if not state.get("ok", false):
+        notice.text = "Could not start the skirmish: " + str(state.get("error", "unknown error"))
+        set_process(false)
+        set_process_unhandled_input(false)
+        return false
+    _mirror_army()
+    return true
+
+func _build_versus_hud() -> void:
+    for name_ in ["Party", "Realm", "Quests"]:   # story companions, the realm, quests: campaign only
+        var button: Control = sidebar.get_node_or_null(name_)
+        if button != null: button.visible = false
+    quest_log.visible = false
+    _end_day_button.text = "End turn     E"
+    _end_day_button.tooltip_text = "Hand the turn to the next side. After the last side, a new day begins."
+    sidebar.get_node("Eyebrow").text = "YOUR HERO"
+    sidebar.get_node("HeroTitle").text = "%s Commander" % faction_title(str(side_info(viewer_side()).get("roster", "")))
+    $HUD/Layout/Footer.text = "ARROWS / WASD pan  •  CLICK travel or attack  •  E end turn  •  T town  •  R garrison  •  H hero  •  F5 save  •  F9 load  •  Esc menu"
+    for side in versus_sides(): fog.owner_colors[int(side.faction)] = side_color(int(side.index))
+    _own_ring = _ring(Color.WHITE)
+    _own_ring.name = "SideRing"
+    hero.add_child(_own_ring)
+    hero.move_child(_own_ring, 0)
+    # Whose turn, the day, and every side at a glance.
+    _versus_panel = PanelContainer.new()
+    _versus_panel.name = "SidesPanel"
+    _versus_panel.position = Vector2(30, 214)
+    _versus_panel.custom_minimum_size = Vector2(300, 0)
+    var style := StyleBoxFlat.new()
+    style.bg_color = map_view.art_theme.colour("panel")
+    style.border_color = map_view.art_theme.colour("frame")
+    style.set_border_width_all(1)
+    style.set_content_margin_all(10)
+    _versus_panel.add_theme_stylebox_override("panel", style)
+    $HUD/Layout.add_child(_versus_panel)
+    var box := VBoxContainer.new()
+    box.add_theme_constant_override("separation", 6)
+    _versus_panel.add_child(box)
+    turn_label = Label.new()
+    turn_label.name = "TurnLabel"
+    turn_label.add_theme_font_size_override("font_size", 19)
+    turn_label.add_theme_color_override("font_outline_color", Color("080610"))
+    turn_label.add_theme_constant_override("outline_size", 4)
+    box.add_child(turn_label)
+    _day_label = Label.new()
+    _day_label.name = "DayLabel"
+    _day_label.add_theme_font_size_override("font_size", 13)
+    _day_label.add_theme_color_override("font_color", Color("c8b08a"))
+    box.add_child(_day_label)
+    box.add_child(HSeparator.new())
+    _sides_box = VBoxContainer.new()
+    _sides_box.name = "Sides"
+    _sides_box.add_theme_constant_override("separation", 6)
+    box.add_child(_sides_box)
+    end_turn_button = Button.new()
+    end_turn_button.name = "EndTurn"
+    end_turn_button.text = "End turn     E"
+    end_turn_button.tooltip_text = _end_day_button.tooltip_text
+    end_turn_button.theme = $HUD/Layout.theme
+    end_turn_button.custom_minimum_size.y = 40
+    end_turn_button.pressed.connect(end_turn)
+    box.add_child(end_turn_button)
+    _build_ai_banner()
+    _build_handover()
+
+func _build_ai_banner() -> void:
+    ai_banner = Control.new()
+    ai_banner.name = "ComputerTurn"
+    ai_banner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    ai_banner.mouse_filter = Control.MOUSE_FILTER_STOP   # the map and the sidebar wait
+    ai_banner.visible = false
+    $HUD.add_child(ai_banner)
+    var panel := PanelContainer.new()
+    panel.name = "Banner"
+    panel.position = Vector2(470, 160)
+    panel.custom_minimum_size = Vector2(600, 0)
+    var style := StyleBoxFlat.new()
+    style.bg_color = Color(0.07, 0.05, 0.03, 0.92)
+    style.border_color = Color("a07820")
+    style.set_border_width_all(2)
+    style.set_content_margin_all(10)
+    panel.add_theme_stylebox_override("panel", style)
+    panel.theme = $HUD/Layout.theme
+    ai_banner.add_child(panel)
+    var box := VBoxContainer.new()
+    panel.add_child(box)
+    _ai_label = Label.new()
+    _ai_label.name = "Label"
+    _ai_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _ai_label.add_theme_font_size_override("font_size", 16)
+    _ai_label.add_theme_color_override("font_color", Color("f8c840"))
+    box.add_child(_ai_label)
+    var row := HBoxContainer.new()
+    row.add_theme_constant_override("separation", 12)
+    box.add_child(row)
+    _ai_fast_button = CheckButton.new()
+    _ai_fast_button.name = "Fast"
+    _ai_fast_button.text = "Fast"
+    _ai_fast_button.tooltip_text = "Show the computer's moves quickly."
+    _ai_fast_button.toggled.connect(func(on: bool): ai_fast = on)
+    row.add_child(_ai_fast_button)
+    var skip := Button.new()
+    skip.name = "Skip"
+    skip.text = "Skip to my turn"
+    skip.custom_minimum_size.x = 240
+    skip.tooltip_text = "The computer finishes its turn at once; you still fight any battle it brings to you."
+    skip.pressed.connect(skip_computer)
+    row.add_child(skip)
+
+func _build_handover() -> void:
+    handover = Control.new()
+    handover.name = "Handover"
+    handover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    handover.mouse_filter = Control.MOUSE_FILTER_STOP
+    handover.visible = false
+    $HUD.add_child(handover)
+    var shade := ColorRect.new()
+    shade.color = Color("14110c")
+    shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    handover.add_child(shade)
+    var center := CenterContainer.new()
+    center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    handover.add_child(center)
+    var box := VBoxContainer.new()
+    box.add_theme_constant_override("separation", 26)
+    box.theme = $HUD/Layout.theme
+    center.add_child(box)
+    _handover_label = Label.new()
+    _handover_label.name = "Label"
+    _handover_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    _handover_label.custom_minimum_size.x = 760
+    _handover_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _handover_label.add_theme_font_size_override("font_size", 26)
+    box.add_child(_handover_label)
+    var ready := Button.new()
+    ready.name = "Ready"
+    ready.text = "Show my turn"
+    ready.custom_minimum_size = Vector2(320, 52)
+    ready.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+    ready.pressed.connect(close_handover)
+    box.add_child(ready)
+    _handover_ready = ready
+
+## The hotseat cover: the next player takes the seat before their map is shown.
+func _show_handover() -> void:
+    var me := active_side()
+    var others: Array[String] = []
+    for side in versus_sides():
+        if int(side.index) != me and str(side.control) == "human": others.append(side_name(int(side.index)))
+    _handover_label.text = "%s: YOUR TURN\n\nDay %d, week %d.\n%s, please look away." % [
+        side_name(me).to_upper(), int(state.day_of_week), int(state.week), " and ".join(others)]
+    _handover_label.add_theme_color_override("font_color", side_color(me))
+    handover.visible = true
+    _handover_ready.grab_focus.call_deferred()
+
+func close_handover() -> void:
+    if not is_instance_valid(handover) or not handover.visible: return
+    handover.visible = false
+    center_hero()
+    notice.text = _turn_notice()
+
+func _turn_notice() -> String:
+    if not hero.visible:
+        return "%s: your hero was beaten. A new one rides out from a town you hold at the start of a turn; you can still build and recruit (T)." % side_name(active_side())
+    if army.is_empty():
+        return "%s: your turn. Your hero has no troops: recruit in a town you hold (T) before you march." % side_name(active_side())
+    return "%s: your turn. Move your hero, take mines and towns, then End turn (E)." % side_name(active_side())
+
+func _update_versus_hud() -> void:
+    if not is_instance_valid(turn_label): return
+    var act := active_side()
+    var faction := faction_title(str(side_info(act).get("roster", "")))
+    var winner := int(state.get("winner", -1))
+    if winner >= 0:
+        turn_label.text = "%s HAS WON" % side_name(winner).to_upper()
+        act = winner
+    elif control_of(act) == "ai":
+        turn_label.text = "COMPUTER'S TURN  ·  %s" % faction
+    elif human_count() > 1:
+        turn_label.text = "PLAYER %d'S TURN  ·  %s" % [act + 1, faction]
+    else:
+        turn_label.text = "YOUR TURN  ·  %s" % faction
+    turn_label.add_theme_color_override("font_color", side_color(act))
+    _day_label.text = "%s  ·  Day %d, week %d, month %d" % [data.title, int(state.day_of_week), int(state.week), int(state.month)]
+    var sides := versus_sides()
+    while _sides_box.get_child_count() < sides.size():
+        var row := HBoxContainer.new()
+        row.name = "Side%d" % _sides_box.get_child_count()
+        row.add_theme_constant_override("separation", 8)
+        var swatch := ColorRect.new()
+        swatch.name = "Swatch"
+        swatch.custom_minimum_size = Vector2(12, 12)
+        swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+        row.add_child(swatch)
+        var text := Label.new()
+        text.name = "Text"
+        text.add_theme_font_size_override("font_size", 13)
+        row.add_child(text)
+        _sides_box.add_child(row)
+    for side in sides:
+        var i := int(side.index)
+        var row: HBoxContainer = _sides_box.get_child(i)
+        row.get_node("Swatch").color = side_color(i)
+        var mine := i == viewer_side()
+        var towns := "%d town%s" % [int(side.towns), "" if int(side.towns) == 1 else "s"]
+        if not mine: towns += " in sight"
+        var hero_text := "hero beaten" if side.get("hero_beaten", false) else ("hero in the field" if mine or side.get("hero") != null else "hero not in sight")
+        var line := "%s%s\n%s  ·  %s" % [side_name(i), "  ◀ playing now" if bool(side.get("active", false)) and winner < 0 else "", towns, hero_text]
+        if side.get("defeated", false): line = "%s\nOUT OF THE WAR" % side_name(i)
+        var label: Label = row.get_node("Text")
+        label.text = line
+        label.add_theme_color_override("font_color", Color("8a7a60") if side.get("defeated", false) else Color("e8d8b8"))
+
+func _ring(color: Color) -> Polygon2D:
+    var ring := Polygon2D.new()
+    var points := PackedVector2Array()
+    for i in 20: points.append(Vector2(cos(i * TAU / 20) * 26, sin(i * TAU / 20) * 11))
+    ring.polygon = points
+    ring.color = Color(color, 0.7)
+    var edge := Line2D.new()
+    edge.points = points + PackedVector2Array([points[0]])
+    edge.width = 2.0
+    edge.default_color = Color("080610")
+    ring.add_child(edge)
+    return ring
+
+## Another side's hero on the map: the commander figure on a ring and pennant
+## in its side's colour, named.
+func _side_marker(index: int) -> Node2D:
+    if _side_markers.has(index) and is_instance_valid(_side_markers[index]): return _side_markers[index]
+    var anchor := Node2D.new()
+    anchor.name = "SideHero%d" % index
+    map_view.get_node("Scenery").add_child(anchor)
+    anchor.add_child(_ring(side_color(index)))
+    var sprite := Sprite2D.new()
+    var frame := AtlasTexture.new()
+    frame.atlas = Art.texture("hero.idle")
+    frame.region = Rect2(0, 0, 64, 64)
+    sprite.texture = frame
+    sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    sprite.position.y = -28
+    sprite.modulate = side_color(index).lerp(Color.WHITE, 0.45)
+    anchor.add_child(sprite)
+    var pole := Line2D.new()
+    pole.points = PackedVector2Array([Vector2(20, -6), Vector2(20, -64)])
+    pole.width = 3.0
+    pole.default_color = Color("352018")
+    anchor.add_child(pole)
+    var pennant := Polygon2D.new()
+    pennant.polygon = PackedVector2Array([Vector2(21, -64), Vector2(44, -56), Vector2(21, -48)])
+    pennant.color = side_color(index)
+    anchor.add_child(pennant)
+    var label := Label.new()
+    label.name = "Name"
+    label.text = side_name(index)
+    label.position = Vector2(-90, 6)
+    label.size = Vector2(180, 20)
+    label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    label.add_theme_font_size_override("font_size", 13)
+    label.add_theme_color_override("font_color", side_color(index))
+    label.add_theme_color_override("font_outline_color", Color("080610"))
+    label.add_theme_constant_override("outline_size", 5)
+    anchor.add_child(label)
+    anchor.visible = false
+    _side_markers[index] = anchor
+    return anchor
+
+## After every snapshot: other heroes, the viewer's ring, and what the viewer
+## remembers of sites and camps now out of sight.
+func _sync_versus_map() -> void:
+    var me := viewer_side()
+    for side in versus_sides():
+        var i := int(side.index)
+        var at: Variant = side.get("hero")
+        if i == me:
+            hero.visible = at != null
+            if is_instance_valid(_own_ring): _own_ring.color = Color(side_color(i), 0.7)
+            continue
+        var marker := _side_marker(i)
+        if marker.has_meta("moving"): continue
+        marker.visible = at is Array
+        if at is Array: marker.position = UmmMapData.cell_to_world(Vector2i(int(at[0]), int(at[1])))
+    var sight: Dictionary = {}
+    for c in state.get("visible", []): sight[Vector2i(int(c[0]), int(c[1]))] = true
+    var owners: Dictionary = _seen_owners.get(me, {})
+    for o in state.get("owners", []):
+        var cell := Vector2i(int(o[0]), int(o[1]))
+        if sight.has(cell) or not owners.has(cell) or int(o[2]) != 0: owners[cell] = int(o[2])
+    _seen_owners[me] = owners
+    fog.owners = owners.duplicate()
+    fog.queue_redraw()
+    var guards: Dictionary = _seen_guards.get(me, {})
+    var guarded: Dictionary = {}
+    for c in state.get("guarded", []): guarded[Vector2i(int(c[0]), int(c[1]))] = true
+    for cell: Vector2i in map_view.anchors:
+        if str(data.objects.get(cell, {}).get("type", "")) != "guard": continue
+        if sight.has(cell) or guarded.has(cell): guards[cell] = guarded.has(cell)
+        elif not guards.has(cell): guards[cell] = true    # never seen beaten: still there as far as the viewer knows
+    _seen_guards[me] = guards
+    var standing: Dictionary = {}
+    for cell: Vector2i in guards:
+        if guards[cell]: standing[cell] = true
+    map_view.set_cleared_guards(standing)
+    for cell: Vector2i in map_view.anchors:
+        var badge := map_view.anchors[cell].get_node_or_null("GuardCount") as Label
+        if badge != null: badge.visible = standing.has(cell) and fog.is_explored(cell)
+
+func _versus_blocks_input(_event: InputEvent) -> bool:
+    if _ai_running or (is_instance_valid(handover) and handover.visible): return true
+    return int(state.get("winner", -1)) < 0 and not is_my_turn()
+
+## Starts (or resumes, after a load) whatever the snapshot is waiting for.
+func _begin_versus(cover := false) -> void:
+    if not is_inside_tree(): return
+    _last_human = -1 if cover else active_side()
+    _seen_day = int(state.get("day", 1))
+    _set_zoom(0.75, _map_focus(), false)   # close enough to read the land around the hero
+    _after_turn_change()
+
+## End turn (E): the next side plays. Two humans: the cover goes up at once.
+func end_turn() -> bool:
+    if not is_my_turn() or hero.moving or is_instance_valid(battle) or turn_busy or _ai_running: return false
+    if int(state.get("winner", -1)) >= 0 or is_instance_valid(popup): return false
+    var reply: Dictionary = JSON.parse_string(adventure.end_turn())
+    if not reply.get("ok", false):
+        notice.text = str(reply.get("error", "The turn cannot end yet."))
+        return false
+    _planned = NO_CELL
+    _tended = str(reply.get("tended", ""))
+    _apply_state(reply)
+    _say(reply)
+    _after_turn_change()
+    return true
+
+## Whoever is active now: the computer plays, or a human takes the seat.
+func _after_turn_change() -> void:
+    if not is_inside_tree() or check_winner(): return
+    var pending: Variant = state.get("encounter")
+    if pending is Dictionary and pending.get("defending", false) and not is_instance_valid(battle):
+        await _versus_battle(pending)   # a computer's attack left open in a save
+        if not is_inside_tree() or check_winner(): return
+    if control_of(active_side()) == "ai":
+        _run_computer()
+        return
+    hero.place_at(_hero_cell())
+    _entered_cell(hero.cell)
+    _inspect(NO_CELL)
+    var covered := human_count() > 1 and active_side() != _last_human
+    _last_human = active_side()
+    if covered: _show_handover()
+    var day := int(state.get("day", 1))
+    if day != _seen_day and not covered:
+        turn_busy = true
+        await _day_transition(_tended)
+        turn_busy = false
+        if not is_inside_tree(): return
+    _seen_day = day
+    _tended = ""
+    sidebar.get_node("HeroTitle").text = "%s Commander" % faction_title(str(side_info(viewer_side()).get("roster", "")))
+    center_hero()
+    notice.text = _turn_notice()
+    _update_turn_hud()
+    _update_expedition()
+    pending = state.get("encounter")
+    if pending is Dictionary and not pending.get("defending", false) and not is_instance_valid(battle) and is_my_turn():
+        _engage()   # the viewer's own attack, left open in a save
+
+## The computer's turn: one action at a time, its visible marches drawn, until
+## a human plays again. A battle against a human stops it for the defence.
+func _run_computer() -> void:
+    if _ai_running: return
+    _ai_running = true
+    _ai_skip = false
+    turn_busy = true
+    _show_ai_banner("")
+    while is_inside_tree():
+        if int(state.get("winner", -1)) >= 0 or control_of(active_side()) != "ai": break
+        var acting := active_side()
+        var reply: Dictionary = JSON.parse_string(adventure.ai_turn() if _ai_skip else adventure.ai_step())
+        var ai: Dictionary = reply.get("ai", {}) if reply.get("ai") is Dictionary else {}
+        var path: Array = ai.get("path", [])
+        if not path.is_empty() and not _ai_skip:
+            _show_ai_banner("%s is on the march." % side_name(acting))
+            _apply_state_keeping(reply, acting)
+            await _march(acting, path)
+        else:
+            _apply_state(reply)
+            if not _ai_skip: await get_tree().create_timer(AI_PAUSE[1 if ai_fast else 0]).timeout
+        if not is_inside_tree(): return
+        _say(reply)
+        var status := str(ai.get("status", "human"))
+        if status == "battle":
+            ai_banner.visible = false
+            await _versus_battle(reply.get("encounter", {}))
+            if not is_inside_tree(): return
+            while is_showing_scene(): await scenes_done   # the result screen is read before the computer goes on
+            _show_ai_banner("")
+        elif status in ["over", "human"]:
+            break
+        elif status == "acted" and _ai_skip:
+            continue
+    _ai_running = false
+    turn_busy = false
+    if is_instance_valid(ai_banner): ai_banner.visible = false
+    _update_turn_hud()
+    _after_turn_change()
+
+## Skip: the computer plays the rest of its turn without showing its moves.
+func skip_computer() -> void:
+    if _ai_running: _ai_skip = true
+
+func _show_ai_banner(doing: String) -> void:
+    if not is_instance_valid(ai_banner): return
+    ai_banner.visible = true
+    var who := side_name(active_side())
+    notice.text = "%s is playing its turn. Your turn comes next." % who
+    _ai_label.text = "COMPUTER'S TURN: %s\n%s" % [who, doing if not doing.is_empty() else "It moves under your fog of war; you see only what your side can see. Your turn comes next."]
+
+## Applies a computer step but leaves its marker where it was, to walk it.
+func _apply_state_keeping(reply: Dictionary, acting: int) -> void:
+    var marker := _side_marker(acting)
+    marker.set_meta("moving", true)
+    _apply_state(reply)
+
+func _march(index: int, path: Array) -> void:
+    var marker := _side_marker(index)
+    var first := Vector2i(int(path[0][0]), int(path[0][1]))
+    if not marker.visible: marker.position = UmmMapData.cell_to_world(first)
+    marker.visible = true
+    marker.set_meta("moving", true)
+    var on_screen := get_viewport_rect().has_point(get_canvas_transform() * UmmMapData.cell_to_world(first))
+    if not on_screen:
+        var offset := (_map_focus() - get_viewport_rect().size * 0.5) / camera.zoom
+        camera.position = UmmMapData.cell_to_world(first) - offset
+        camera.force_update_scroll()
+    var tween := create_tween()
+    for c in path:
+        tween.tween_property(marker, "position", UmmMapData.cell_to_world(Vector2i(int(c[0]), int(c[1]))), AI_HEX_TIME[1 if ai_fast else 0])
+    await tween.finished
+    if not is_instance_valid(marker): return
+    marker.remove_meta("moving")
+    _sync_versus_map()
+
+## One army of a pending skirmish battle as the battle screen fields it:
+## its troops with the side's bonus, then its companions.
+static func fielded(side: Dictionary) -> Array:
+    var out: Array = []
+    var bonus: Dictionary = side.get("bonus", {}) if side.get("bonus") is Dictionary else {}
+    for stack in side.get("army", []):
+        out.append({"id": str(stack.id), "count": int(stack.count), "bitten": bool(stack.get("bitten", false)),
+            "attack_bonus": int(bonus.get("attack", 0)), "defense_bonus": int(bonus.get("defense", 0)),
+            "speed_bonus": int(bonus.get("speed", 0)), "readied_shot": bool(bonus.get("readied_shot", false))})
+    if not out.is_empty():
+        for companion in side.get("companions", []):
+            out.append({"id": str(companion.id), "count": 1, "level": int(companion.get("level", 1)), "companion": true})
+    return out
+
+## Troops for resolve_side_battle: {id, count, bitten}, companions left out.
+static func _troops(stacks: Array, companions: Array) -> Array:
+    var skip: Dictionary = {}
+    for companion in companions: skip[str(companion.id)] = true
+    var out: Array = []
+    for stack in stacks:
+        if skip.has(str(stack.id)): continue
+        out.append({"id": str(stack.id), "count": int(stack.count), "bitten": bool(stack.get("bitten", false))})
+    return out
+
+## A skirmish battle. The viewer always commands the left ("player") army: the
+## attacker's when they attack, the defender's when the computer attacks them.
+## Against another human's hero or town the defender is that player (the battle
+## screen's hotseat). Neutral guards end as in the campaign (resolve_encounter).
+func _versus_battle(pending: Dictionary) -> void:
+    if pending.is_empty() or is_instance_valid(battle): return
+    var defending := bool(pending.get("defending", false))
+    var side_battle := int(pending.get("defender_side", -1)) >= 0
+    var mine: Dictionary = pending.defender if defending else pending.attacker
+    var theirs: Dictionary = pending.attacker if defending else pending.defender
+    var their_side := int(theirs.get("side", -1))
+    var place := str(pending.get("name", ""))
+    var at_hero := str(pending.get("type", "")) == "hero"
+    var title := place
+    var their_faction := faction_title(str(side_info(their_side).get("roster", "")))
+    if side_battle and defending:
+        title = ("Defend against the %s" % their_faction) if at_hero else ("Defend %s" % place)
+    elif side_battle:
+        title = ("Attack the %s" % their_faction) if at_hero else ("Attack %s" % place)
+    if not side_battle: _encounter_type = str(pending.get("type", "guard"))
+    if defending:
+        var answered := [false]   # a lambda captures locals by value: share an array
+        show_popup({"title": "Your hero is attacked" if at_hero else "%s is attacked" % place,
+            "flavour": "%s attacks %s with %s. You command the defence." % [side_name(their_side),
+                "your hero" if at_hero else place, _army_text(theirs.get("army", []))],
+            "buttons": ["To battle"]}, func(_choice: int): answered[0] = true)
+        while not answered[0] and is_inside_tree(): await get_tree().process_frame
+        if not is_inside_tree(): return
+    var fighters := fielded(mine)
+    var foes := fielded(theirs)
+    if not side_battle:   # neutral guards: the campaign's own close, with the held-back stacks kept
+        foes = pending.get("guards", [])
+    var guards := {"guards": foes, "reward": str(pending.get("item", "")) if not side_battle else "",
+        "layout": str(pending.get("layout", "field")), "tactics": int(state.get("tactics_rank", 0)),
+        "fieldworks": state.get("fieldwork_stock", {}).duplicate() if state.get("fieldwork_stock") is Dictionary else {}}
+    guards["item_powers"] = mine.get("bonus", {}).get("item_powers", [])
+    if side_battle: guards["enemy_item_powers"] = theirs.get("bonus", {}).get("item_powers", [])
+    var hotseat := side_battle and their_side >= 0 and control_of(their_side) == "human" and not defending
+    if hotseat: guards["control"] = {"player": "human", "enemy": "human"}
+    _battle_title = title
+    if fighters.is_empty() or foes.is_empty():
+        _settle_unfought(pending, defending, side_battle, fighters.is_empty())
+        return
+    var view := CombatView.new()
+    view.return_text = "Back to the map"
+    if hotseat or human_count() > 1:
+        view.side_names = {"player": side_name(viewer_side()), "enemy": side_name(their_side) if their_side >= 0 else str(pending.get("name", "The enemy"))}
+    var held: Array = mine.get("held_back", [])
+    screens.push(view, func(result: Dictionary):
+        battle = null
+        _holding = true
+        _close_versus_battle(result, pending, defending, side_battle, held)
+        _holding = false
+        _pump_story()
+        _update_expedition()
+        versus_battle_done.emit())
+    if not view.begin(fighters, guards, title):
+        notice.text = "Could not start combat. Check the native build and data files."
+        view.finished.emit({"result": "error", "survivors": [], "enemy_survivors": [], "fallen": []})
+        return
+    battle = view
+    _dragging = false
+    notice.text = ("Defend against %s!" % side_name(their_side)) if defending else ("Battle: %s." % title)
+    await versus_battle_done
+
+func _close_versus_battle(result: Dictionary, pending: Dictionary, defending: bool, side_battle: bool, held: Array) -> void:
+    var mine: Dictionary = pending.defender if defending else pending.attacker
+    var theirs: Dictionary = pending.attacker if defending else pending.defender
+    if not side_battle:
+        if result.get("result", "") == "error":
+            _apply_state(JSON.parse_string(adventure.resolve_encounter(false)))
+            return
+        army = _troops(result.get("survivors", []), []) + held   # the campaign's close: set_army, companions, resolve
+        _companions_after(result)
+        _encounter_finished(result)
+        return
+    var won := str(result.get("result", "")) == "victory"
+    var their_alive := _troops(result.get("enemy_survivors", []), theirs.get("companions", []))
+    var their_fallen: Array = []
+    var standing: Dictionary = {}
+    for stack in result.get("enemy_survivors", []): standing[str(stack.id)] = true
+    for companion in theirs.get("companions", []):
+        if not standing.has(str(companion.id)): their_fallen.append(str(companion.id))
+    var my_alive := _troops(result.get("survivors", []), mine.get("companions", []))
+    var my_fallen: Array = result.get("fallen", []).map(func(id): return str(id))
+    if result.get("result", "") == "error":   # no battle could be fought: the side the viewer is loses it
+        won = false
+        my_alive = []
+    var attacker_won := won if not defending else not won
+    var reply: Dictionary = JSON.parse_string(adventure.resolve_side_battle(attacker_won,
+        JSON.stringify(their_alive if defending else my_alive), JSON.stringify(my_alive if defending else their_alive),
+        JSON.stringify({"attacker": their_fallen if defending else my_fallen, "defender": my_fallen if defending else their_fallen}),
+        JSON.stringify(result.get("battle", null))))
+    if not reply.get("ok", false):
+        notice.text = str(reply.get("error", "The battle could not be settled."))
+        _apply_state(reply)
+        return
+    if result.get("result", "") != "error": _report_battle(reply.get("battle", {}), {})
+    _apply_state(reply)
+    _say(reply)
+    hero.place_at(_hero_cell())
+    _entered_cell(hero.cell)
+    if defending:
+        notice.text = "You held them off." if won else "%s broke your defence." % side_name(int(pending.attacker_side))
+    else:
+        notice.text = ("Victory over %s!" % side_name(int(pending.defender_side))) if won else "Your attack failed. %s still stands." % side_name(int(pending.defender_side))
+    check_winner()
+
+## A battle with nobody on one side: settled without the battle screen.
+func _settle_unfought(pending: Dictionary, defending: bool, side_battle: bool, mine_empty: bool) -> void:
+    if not side_battle:
+        _apply_state(JSON.parse_string(adventure.resolve_encounter(false)))
+        notice.text = "You have no troops to fight %s with." % str(pending.get("name", "them"))
+        return
+    var attacker: Dictionary = pending.attacker
+    var defender: Dictionary = pending.defender
+    var attacker_won: bool = defender.get("army", []).is_empty() and not attacker.get("army", []).is_empty()
+    var reply: Dictionary = JSON.parse_string(adventure.resolve_side_battle(attacker_won,
+        JSON.stringify(_troops(attacker.get("army", []), []) if attacker_won else []),
+        JSON.stringify(_troops(defender.get("army", []), []) if not attacker_won else [])))
+    _apply_state(reply)
+    _say(reply)
+    hero.place_at(_hero_cell())
+    notice.text = ("With no troops to defend, %s falls to %s." if mine_empty and defending else "%s: no one stood against %s.") % [
+        str(pending.get("name", "The place")), side_name(int(pending.attacker_side))]
+    check_winner()
+
+## Shows the result screen once the engine names a winner. True when it has.
+func check_winner() -> bool:
+    if not is_skirmish(): return false
+    var winner := int(state.get("winner", -1))
+    if winner < 0: return false
+    if not _winner_shown:
+        _winner_shown = true
+        _show_winner(winner)
+    return true
+
+func _show_winner(winner: int) -> void:
+    if is_instance_valid(handover): handover.visible = false
+    if is_instance_valid(ai_banner): ai_banner.visible = false
+    if is_showing_scene():   # the battle's result screen goes first
+        await scenes_done
+    if not is_inside_tree(): return
+    var screen := EndScreen.new()
+    screen.name = "WinnerScreen"
+    screen.theme = $HUD/Layout.theme
+    _winner_screen = screen
+    var faction := faction_title(str(side_info(winner).get("roster", "")))
+    var human_won := control_of(winner) == "human"
+    screen.victory = human_won
+    screen.eyebrow = "%s  ·  MAP SKIRMISH  ·  DAY %d" % [str(data.title).to_upper(), int(state.get("day", 1))]
+    if human_count() > 1: screen.heading = "%s wins" % side_name(winner)
+    elif human_won: screen.heading = "Victory: the %s hold the field" % faction
+    else: screen.heading = "Defeat: the %s hold the field" % faction
+    var out: Array[String] = []
+    for side in versus_sides():
+        if int(side.index) != winner: out.append(side_name(int(side.index)))
+    screen.body = "%s won the war on day %d (week %d). %s %s out: no town left to hold, and no hero in the field." % [
+        side_name(winner), int(state.get("day", 1)), int(state.week), " and ".join(out), "is" if out.size() == 1 else "are"]
+    screen.stats = "%s  ·  Day %d" % [data.title, int(state.get("day", 1))]
+    screen.actions = [["Back to menu", "menu"], ["Quit", "quit"]]
+    _update_turn_hud()
+    screens.push(screen, _winner_action)
+
+func _winner_action(result: Dictionary) -> void:
+    if str(result.get("action", "")) == "quit": get_tree().quit()
+    elif is_instance_valid(game_root): game_root.return_to_menu()

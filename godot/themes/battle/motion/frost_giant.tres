@@ -1,0 +1,17 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/frost_giant.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+faction = "giantkin"
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(41, 26, 242, 265), Rect2i(355, 26, 242, 267), Rect2i(668, 26, 242, 267), Rect2i(982, 26, 242, 267), Rect2i(41, 339, 242, 266), Rect2i(355, 339, 242, 266), Rect2i(668, 339, 242, 267), Rect2i(982, 339, 242, 267), Rect2i(12, 662, 247, 254), Rect2i(338, 642, 227, 275), Rect2i(656, 674, 274, 243), Rect2i(985, 668, 198, 248), Rect2i(48, 969, 251, 263), Rect2i(363, 974, 251, 258), Rect2i(661, 990, 271, 242), Rect2i(982, 965, 242, 266)])
+pose_offsets = {10: Vector2(13, 0)}
+reference_height = 267.0
+seconds_per_hex = 0.280
+walk_cycle_seconds = 0.740
+windup = 0.27
+recovery = 0.22
+hit_seconds = 0.36

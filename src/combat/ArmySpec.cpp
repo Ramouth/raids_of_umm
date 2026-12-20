@@ -7,6 +7,15 @@ namespace {
 constexpr int kMaxStack = 10000;   // troops in one stack
 }
 
+void cutMorale(CombatUnit& u, int pct) {
+    pct = std::clamp(pct, 0, 100);
+    if (pct == 0 || !u.type) return;
+    const int attack  = u.type->attack + u.attackBonus;
+    const int defense = u.type->defense + u.defenseBonus;
+    u.attackBonus  -= (attack * pct + 50) / 100;
+    u.defenseBonus -= (defense * pct + 50) / 100;
+}
+
 int ArmySpec::stacks() const {
     int n = 0;
     for (const auto& p : pieces) n += p.special() ? 0 : 1;
@@ -49,6 +58,7 @@ std::optional<std::string> buildArmy(const ArmySpec& spec, const ResourceManager
                 return fail("Unknown companion or too many companions: " + p.id, "Unknown companion or too many companions: " + p.id);
             army.stacks.push_back(CombatUnit::companion(type, p.level, player));
             army.stacks.back().attackBonus += std::clamp(p.morale, -2, 2);
+            cutMorale(army.stacks.back(), p.moraleCut);
             break;
         }
         case ArmyPiece::Kind::ClassCharacter: {
@@ -57,6 +67,7 @@ std::optional<std::string> buildArmy(const ArmySpec& spec, const ResourceManager
             CombatUnit u;
             if (auto error = buildScUnit(*cls, p.level, p.branches, player, resources.abilities(), u, detail)) return error;
             u.attackBonus += std::clamp(p.morale, -2, 2);
+            cutMorale(u, p.moraleCut);
             army.stacks.push_back(std::move(u));
             break;
         }

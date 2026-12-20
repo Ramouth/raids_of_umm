@@ -3,6 +3,7 @@
 #include <fstream>
 #include <algorithm>
 #include <iterator>
+#include <cctype>
 
 using json = nlohmann::json;
 
@@ -17,6 +18,8 @@ static_assert(sizeof(kResourceKeys) / sizeof(kResourceKeys[0]) == RESOURCE_COUNT
 
 std::optional<std::string> ResourceManager::load(const std::string& dataDir) {
     m_units.clear();
+    m_factionNames.clear();
+    m_battleFactions.clear();
     m_spells.clear();
     m_items.clear();
     m_mineIncome.clear();
@@ -29,6 +32,7 @@ std::optional<std::string> ResourceManager::load(const std::string& dataDir) {
     m_combatLayouts = {};
     m_abilities = AbilityBook::builtin();
     m_scClasses.clear();
+    m_scHallRules = {};
     m_world = {};
     m_loaded = false;
 
@@ -46,6 +50,26 @@ std::optional<std::string> ResourceManager::load(const std::string& dataDir) {
         if (auto err = loadScClassesFile(dataDir + "/sc_classes.json")) return err;
 
     rebuildViews();
+    // Older data sets without battle definitions offer each troop roster separately.
+    std::map<std::string, std::string> rosters;
+    for (const UnitType* u : m_unitsByTier) {
+        const auto& id = u->faction;
+        if (id.empty() || id == "neutral" || u->isCompanion() || u->cost[Resource::Gold] <= 0) continue;
+        rosters[id] = id;
+    }
+    if (m_battleFactions.empty()) {
+        for (auto& [id, name] : rosters) {
+            name[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(name[0])));
+            if (const auto* called = factionName(id)) name = *called;
+            m_battleFactions.push_back({id, name, "", "", "", {}});
+        }
+    }
+    for (const auto& faction : m_battleFactions) {
+        if (!rosters.count(faction.id)) return "No troops for battle faction '" + faction.id + "'";
+        for (const auto& ally : faction.allies)
+            if (!rosters.count(ally) || ally == faction.id)
+                return "Invalid ally '" + ally + "' of battle faction '" + faction.id + "'";
+    }
     m_loaded = true;
     return std::nullopt;
 }
@@ -165,6 +189,7 @@ std::optional<std::string> ResourceManager::loadScClassesFile(const std::string&
     const std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
     std::map<std::string, SCClassDef> read;
     if (auto err = parseScClasses(text, path, m_abilities, read)) return err;
+    if (auto err = parseScHallRules(text, path, m_scHallRules)) return err;
     for (auto& [id, cls] : read) {
         if (m_units.count(id)) return path + ": class '" + id + "': id: is already a unit in units.json";
         if (m_scClasses.count(id)) return path + ": class '" + id + "': id: is defined twice";
@@ -200,9 +225,13 @@ std::optional<std::string> ResourceManager::loadItems(const std::string& path) {
         it.id          = j.value("id",          "");
         it.name        = j.value("name",        "");
         it.description = j.value("description", "");
+        it.kind        = j.value("kind",        "");
+        it.power       = j.value("power", "");
+        if (!it.power.empty() && (it.isKeepsake() || (it.power != "item_march" && it.power != "item_ward" && it.power != "item_rally")))
+            return path + ": invalid power for " + it.id;
         it.slot        = j.value("slot",        "");
         it.cursed      = j.value("cursed",      false);
-        it.kind        = j.value("kind",        "");
+
         it.text        = j.value("text",        "");
 
         if (j.contains("passiveEffects") && j["passiveEffects"].is_array()) {
@@ -222,6 +251,10 @@ std::optional<std::string> ResourceManager::loadItems(const std::string& path) {
     return std::nullopt;
 }
 
+bool BattleFaction::includes(const std::string& roster) const {
+    return id == roster || std::find(allies.begin(), allies.end(), roster) != allies.end();
+}
+
 std::optional<std::string> ResourceManager::loadUnits(const std::string& path) {
     std::ifstream f(path);
     if (!f.is_open())
@@ -233,9 +266,18 @@ std::optional<std::string> ResourceManager::loadUnits(const std::string& path) {
         return std::string("ResourceManager: JSON parse error in ") + path + ": " + e.what();
     }
 
-    for (const auto& j : root.value("factions", json::array())) {
-        const std::string id = j.value("id", ""), name = j.value("name", "");
-        if (!id.empty() && !name.empty()) m_factionNames[id] = name;
+    try {
+        for (const auto& j : root.value("factions", json::array())) {
+            const std::string id = j.value("id", ""), name = j.value("name", "");
+            if (id.empty() || name.empty() || !m_factionNames.emplace(id, name).second)
+                return path + ": missing or duplicate faction name/id for '" + id + "'";
+            if (!j.contains("battle")) continue;
+            const auto& b = j.at("battle");
+            m_battleFactions.push_back({id, b.value("name", name), b.at("land"), b.at("job"), b.at("counter"),
+                                        b.value("allies", std::vector<std::string>{})});
+        }
+    } catch (const json::exception& e) {
+        return path + ": invalid faction: " + e.what();
     }
     for (const auto& j : root.value("units", json::array())) {
         UnitType u;
@@ -251,12 +293,14 @@ std::optional<std::string> ResourceManager::loadUnits(const std::string& path) {
                 if (text.is_string()) u.lines[moment] = text.get<std::string>();
         u.attack      = j.value("attack",      1);
         u.defense     = j.value("defense",     1);
+        u.resistance  = std::clamp(j.value("resistance", 0), 0, 50);
         u.minDamage   = j.value("minDamage",   1);
         u.maxDamage   = j.value("maxDamage",   1);
         u.hitPoints   = j.value("hitPoints",   1);
         u.speed       = j.value("speed",       4);
         u.moveRange   = j.value("moveRange",   3);
         u.shots       = j.value("shots",       0);
+        u.skirmishGold = j.value("skirmishGold", 0);
         u.weeklyGrowth= j.value("weeklyGrowth",0);
 
         {
@@ -391,6 +435,7 @@ std::optional<std::string> ResourceManager::loadBuildings(const std::string& pat
         b.attackBonus = j.value("attackBonus", 0);
         b.readiedShot = j.value("readiedShot", false);
         b.starting    = j.value("starting", false);
+        b.hiresSpecials = j.value("hiresSpecials", false);
         if (b.id.empty()) continue;
         for (const auto& other : m_buildings)
             if (other.id == b.id) return "ResourceManager: duplicate building " + b.id;

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/vein_hunter.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+faction = "below"
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(33, 33, 259, 218), Rect2i(351, 33, 255, 217), Rect2i(663, 29, 256, 221), Rect2i(957, 35, 282, 215), Rect2i(27, 350, 272, 215), Rect2i(346, 348, 265, 216), Rect2i(663, 345, 262, 220), Rect2i(959, 351, 280, 212), Rect2i(28, 684, 273, 196), Rect2i(351, 649, 241, 231), Rect2i(627, 712, 314, 165), Rect2i(970, 667, 267, 213), Rect2i(43, 961, 233, 239), Rect2i(353, 951, 215, 249), Rect2i(648, 998, 262, 196), Rect2i(968, 1017, 268, 180)])
+pose_offsets = {10: Vector2(21, 0)}
+reference_height = 264.0
+seconds_per_hex = 0.200
+walk_cycle_seconds = 0.500
+windup = 0.20
+recovery = 0.18
+hit_seconds = 0.31
+slash = false

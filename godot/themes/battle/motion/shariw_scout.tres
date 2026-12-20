@@ -1,0 +1,20 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle_motion.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/battle/motion/shariw_scout.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+faction = "symmachy"
+sheet = ExtResource("2")
+regions = Array[Rect2i]([Rect2i(46, 29, 249, 263), Rect2i(381, 29, 212, 263), Rect2i(680, 24, 217, 269), Rect2i(977, 27, 247, 254), Rect2i(48, 343, 247, 264), Rect2i(381, 340, 213, 267), Rect2i(672, 333, 227, 274), Rect2i(981, 335, 257, 262), Rect2i(41, 654, 230, 261), Rect2i(360, 653, 215, 264), Rect2i(656, 652, 270, 264), Rect2i(978, 652, 232, 263), Rect2i(44, 962, 235, 269), Rect2i(351, 963, 217, 265), Rect2i(660, 968, 219, 258), Rect2i(979, 982, 226, 240)])
+pose_offsets = {10: Vector2(14, 0)}
+reference_height = 264.0
+seconds_per_hex = 0.210
+walk_cycle_seconds = 0.520
+windup = 0.22
+recovery = 0.17
+hit_seconds = 0.29
+slash = false
+projectile = "arrow"
+release = Vector2(28, -32)

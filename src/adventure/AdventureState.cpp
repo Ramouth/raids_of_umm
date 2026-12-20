@@ -1068,7 +1068,7 @@ void AdventureState::render() {
         float slotH   = 52 * sc;
         float gap     = 4  * sc;
         float labelH  = 16 * sc;
-        float totalW  = Hero::ARMY_SLOTS * (slotW + gap) - gap;
+        float totalW  = Hero::STORY_STACKS * (slotW + gap) - gap;
         float panX    = sw - totalW - 10 * sc;
         float panY    = sh - slotH - 10 * sc;
 
@@ -1083,7 +1083,7 @@ void AdventureState::render() {
                        "ARMY", {0.65f, 0.52f, 0.25f, 1.0f});
 
         char slotBuf[32];
-        for (int i = 0; i < Hero::ARMY_SLOTS; ++i) {
+        for (int i = 0; i < Hero::STORY_STACKS; ++i) {
             const ArmySlot& slot = m_hero.army[i];
             float sx = panX + i * (slotW + gap);
 

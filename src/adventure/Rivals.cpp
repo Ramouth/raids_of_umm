@@ -13,9 +13,11 @@
 // Fights against guards are resolved here with the real CombatEngine. An
 // ambush sets the pending encounter so the player fights it on screen.
 #include "AdventureSession.h"
+#include "combat/ArmySpec.h"
 #include "combat/CombatAI.h"
 #include "combat/CombatEngine.h"
 #include <algorithm>
+#include <iostream>
 
 namespace {
 
@@ -72,46 +74,84 @@ AdventureSession::AutoResult AdventureSession::autoBattle(const std::vector<Stac
                                                           ArmyBonus attackerBonus,
                                                           const std::function<void(const CombatEngine&)>& watch,
                                                           const std::string& layout) {
+    BattleSide a, d;
+    a.army = attacker;
+    a.companions = companions;
+    a.bonus = attackerBonus;
+    d.army = defender;
+    if (a.army.empty() || d.army.empty()) return autoFight(a, d, 0, watch, layout);   // no battle: no dice drawn
+    bool fights = false, stands = false;       // as ever: a battle nobody can field draws no dice either
+    for (const auto& st : attacker) fights |= st.count > 0 && m_resources->unit(st.id);
+    for (const auto& st : defender) stands |= st.count > 0 && m_resources->unit(st.id);
+    return autoFight(a, d, fights && stands ? nextBattleDice() : 0, watch, layout);
+}
+
+AdventureSession::AutoResult AdventureSession::trialBattle(const BattleSide& attacker, const BattleSide& defender,
+                                                           uint32_t trial, const std::string& layout) const {
+    // The engine narrates every blow on std::cout; a rehearsal does not.
+    struct Quiet {
+        std::ios::iostate was = std::cout.rdstate();
+        Quiet()  { std::cout.setstate(std::ios::failbit); }
+        ~Quiet() { std::cout.clear(was); }
+    } quiet;
+    return autoFight(attacker, defender, (m_seed ^ 0x7A1A15EDu) + 0x85EBCA6Bu * (trial + 1), nullptr, layout);
+}
+
+AdventureSession::AutoResult AdventureSession::autoFight(const BattleSide& attacker, const BattleSide& defender,
+                                                         uint32_t dice,
+                                                         const std::function<void(const CombatEngine&)>& watch,
+                                                         const std::string& layout) const {
     // ArmyRule: at most two companions fight, and troop stacks fill the slots left.
-    int riding = 0;
-    for (const auto& c : companions)
-        if (m_resources->unit(c.id) && riding < ArmyRule::MAX_SPECIALS) ++riding;
-    auto build = [&](const std::vector<Stack>& stacks, bool player) {
+    // A companion is a units.json companion, or a class character (sc_classes.json:
+    // its branches, and its unpaid wages' morale cut).
+    auto fighter = [&](const Companion& c, bool player, CombatUnit& out) {
+        if (const UnitType* u = m_resources->unit(c.id)) { out = CombatUnit::companion(u, c.level, player); return true; }
+        const SCClassDef* cls = m_resources->scClass(c.id);
+        if (!cls || buildScUnit(*cls, c.level, c.branches, player, m_resources->abilities(), out)) return false;
+        cutMorale(out, c.moraleCut);
+        return true;
+    };
+    auto build = [&](const BattleSide& side, bool player) {
+        int riding = 0;
+        for (const auto& c : side.companions)
+            if (CombatUnit probe; fighter(c, player, probe) && riding < ArmyRule::MAX_SPECIALS) ++riding;
         CombatArmy army;
         army.isPlayer = player;
         army.ownerName = player ? "Attackers" : "Defenders";
-        for (const auto& s : stacks) {
-            if ((int)army.stacks.size() >= ArmyRule::stackRoom(player ? riding : 0)) break;
+        for (const auto& s : side.army) {
+            if ((int)army.stacks.size() >= ArmyRule::stackRoom(riding)) break;
             if (const UnitType* u = m_resources->unit(s.id); u && s.count > 0) {
                 army.stacks.push_back(CombatUnit::make(u, s.count, player));
                 army.stacks.back().bitten = s.bitten;
             }
         }
+        for (auto& s : army.stacks) {
+            s.attackBonus  = side.bonus.attack;
+            s.defenseBonus = side.bonus.defense;
+            s.speedBonus   = side.bonus.speed;
+            s.readiedShot  = side.bonus.readiedShot;
+            for (const auto& id : side.bonus.itemPowers)
+                if (const auto* def = m_resources->abilities().find(id); def && def->armyItem) s.grant(def);
+        }
+        if (!army.stacks.empty()) {
+            int fielded = 0;
+            for (const auto& c : side.companions)
+                if (CombatUnit u; fielded < ArmyRule::MAX_SPECIALS && fighter(c, player, u)) {
+                    army.stacks.push_back(std::move(u));
+                    ++fielded;
+                }
+        }
         return army;
     };
     AutoResult out;
     CombatArmy a = build(attacker, true);
-    for (auto& s : a.stacks) {
-        s.attackBonus  = attackerBonus.attack;
-        s.defenseBonus = attackerBonus.defense;
-        s.speedBonus   = attackerBonus.speed;
-        s.readiedShot  = attackerBonus.readiedShot;
-    }
-    if (!a.stacks.empty()) {
-        int fielded = 0;
-        for (const auto& c : companions)
-            if (const UnitType* u = m_resources->unit(c.id); u && fielded < ArmyRule::MAX_SPECIALS) {
-                a.stacks.push_back(CombatUnit::companion(u, c.level, true));
-                ++fielded;
-            }
-    }
     CombatArmy d = build(defender, false);
-    if (a.stacks.empty()) { out.defender = defender; return out; }
-    if (d.stacks.empty()) { out.attackerWon = true; out.attacker = attacker; return out; }
+    if (a.stacks.empty()) { out.defender = defender.army; return out; }
+    if (d.stacks.empty()) { out.attackerWon = true; out.attacker = attacker.army; return out; }
     const CombatLayout* shape = m_resources->combatLayouts().find(layout);
     // Every battle of a session has its own dice, drawn from the session seed and
-    // the count of battles before it: the same seed and steps give the same war.
-    const uint32_t dice = (m_seed ^ 0xA511E9B3u) + 0x9E3779B9u * ++m_autoBattles;
+    // the count of battles before it (nextBattleDice()): the same seed and steps
+    // give the same war.
     CombatEngine engine(std::move(a), std::move(d), 0, dice, shape ? *shape : CombatLayout::field(),
                         &m_resources->abilities());
     if (watch) watch(engine);
@@ -124,7 +164,10 @@ AdventureSession::AutoResult AdventureSession::autoBattle(const std::vector<Stac
         if (u.isSpecialCharacter) { if (u.isDead()) out.fallen.push_back(u.scId); }
         else if (!u.isDead()) out.attacker.push_back({u.type->id, u.count, u.bitten});
     }
-    for (const auto& u : engine.enemyArmy().stacks)  if (!u.isDead()) out.defender.push_back({u.type->id, u.count, u.bitten});
+    for (const auto& u : engine.enemyArmy().stacks) {
+        if (u.isSpecialCharacter) { if (u.isDead()) out.defenderFallen.push_back(u.scId); }
+        else if (!u.isDead()) out.defender.push_back({u.type->id, u.count, u.bitten});
+    }
     return out;
 }
 

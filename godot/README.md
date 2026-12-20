@@ -180,7 +180,11 @@ the launcher. No source sprite is rewritten or recolored by the migration.
 
 ## Swapping art
 
-Every image the client shows is looked up by a logical id in `godot/content_source/art.json` through `Art.texture(id)` (`scripts/art.gd`). Ids start with their category: `unit.`, `hero.`, `portrait.`, `object.`, `kind.`, `feature.`, `tree.`, `terrain.`, `screen.`, `slide.`, `icon.`. A value is a file under `assets/textures/` (staged to `res://content/textures/`), or `{"file", "fallback"?, "mipmaps"?, "frames"?, "size"?}`.
+See [unit animation](../docs/art/battle-motion.md) for per-unit motion resources, timing, preview and tests.
+
+Godot combat uses painted atlas regions from `scripts/battle_art.gd` and `themes/battle/`. Each sheet has an ordered list of ids and matching source rectangles. Keep mipmaps enabled. `Art.battle_unit(id)` checks session overrides first, then the atlas, then ordinary unit art. The turn bar uses the same lookup. To record the scripted preview, run Godot with `--path godot --windowed --resolution 1280x800 --write-movie /tmp/battle.avi --fixed-fps 30 --script res://tests/battle_art_capture.gd -- /tmp`.
+
+Most images are looked up by a logical id in `godot/content_source/art.json` through `Art.texture(id)` (`scripts/art.gd`). Ids start with their category: `unit.`, `hero.`, `portrait.`, `object.`, `kind.`, `feature.`, `tree.`, `terrain.`, `screen.`, `slide.`, `icon.`. A value is a file under `assets/textures/` (staged to `res://content/textures/`), or `{"file", "fallback"?, "mipmaps"?, "frames"?, "size"?}`.
 
 - Replace a picture: overwrite the file, or point the id at a new file. No code changes.
 - New unit: drop `assets/textures/units/<unit id>.png`; `unit.<id>` needs no entry.
@@ -222,11 +226,9 @@ partial stack HP is not carried between battles, matching the original count-onl
 survivor handoff. Dungeon interiors, special-character recruitment/progression,
 and spells are not exposed by this battle view.
 
-Combat effects use the existing static sprites with movement tweens, melee lunges,
-projectiles, damage flashes/numbers, and death fades. These are presentation
-animations, not newly authored attack/death sprite sheets. Skeletons and scorpions
-still use the original renderer's warrior/scout stand-ins. Asset consistency and
-combat balance/play-feel tuning remain separate work.
+All five battle crews and seven additional Tomb Courts units use painted walk,
+attack and hit poses. Other units retain movement tweens, lunges and damage
+flashes. Death uses a fade across the roster.
 
 The sawmill, quarry, and obsidian vent have named diamond markers because the
 source art is missing. Other legacy sprites still vary in palette and scale.
