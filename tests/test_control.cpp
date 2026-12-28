@@ -139,6 +139,224 @@ bool has(const std::string& text, const std::string& part) { return text.find(pa
 
 } // namespace
 
+namespace {
+CombatUnit elite(const UnitType* type, const std::string& skill) {
+    static ResourceManager resources;
+    static const auto problem = resources.loadAbilitiesFile("data/trials/elite_troops.json");
+    REQUIRE(!problem);
+    auto u = stack(type, 1, true);
+    const auto* def = resources.abilities().find(skill);
+    REQUIRE(def);
+    u.grant(def);
+    return u;
+}
+}
+
+SUITE("Elite trials — third and sixth arrows ignite ground, ordinary arrows and waiting do not") {
+    const auto archer = elite(troop("Archer", 10, 4, 50, 4, 6), "fire_arrows");
+    auto eng = battle({archer}, {stack(troop("Guard", 3, 5, 500), 1, false)});
+    const auto centre = at(6, 3);
+    eng.teleportUnit(true, 0, at(2, 3));
+    eng.teleportUnit(false, 0, centre);
+    for (int shot = 1; shot <= 6; ++shot) {
+        if (shot == 2) { eng.doDefend(); until(eng, true, 0); }
+        REQUIRE(isTurn(eng, true, 0));
+        const bool fire = shot % 3 == 0;
+        CHECK_EQ(eng.canUseAbility("fire_arrows", centre), fire);
+        eng.drainEvents();
+        if (shot == 3) CombatAI::takeTurn(eng);
+        else if (fire) REQUIRE(eng.useAbility("fire_arrows", centre));
+        else REQUIRE(eng.doAttackFrom(eng.activeUnit().pos, 0));
+        CHECK_EQ(eng.playerArmy().stacks[0].shotsLeft, 6 - shot);
+        const auto events = eng.drainEvents();
+        CHECK_EQ(count(events, CombatEvent::Type::ZonePlaced), fire ? 1 : 0);
+        CHECK_EQ(count(events, CombatEvent::Type::ZoneTriggered), (fire || shot == 4) ? 1 : 0);
+        if (fire) {
+            REQUIRE(eng.zones().size() == 1);
+            const auto& z = eng.zones().front();
+            CHECK(z.cells.size() == 3 && z.has(centre) && z.has(at(6, 2)) && z.has(at(6, 4)));
+            CHECK(z.onStart && z.onEnter && z.damage == 5 && !z.affects(true));
+        }
+        until(eng, true, 0);
+        if (shot == 4) CHECK(eng.zones().empty());
+    }
+    CHECK(!eng.canUseAbility("fire_arrows", centre));
+}
+
+SUITE("Elite trials — fire spreads beside the ford without jumping a tree") {
+    const auto archer = elite(troop("Archer", 10, 4, 50, 4, 6), "fire_arrows");
+    const auto ford = wide({at(6, 0), at(6, 1), at(6, 3), at(6, 5), at(6, 6)});
+    auto eng = battle({archer}, {stack(troop("Guard", 3, 5, 500), 1, false)}, ford);
+    const auto impact = at(6, 4);
+    const auto cells = eng.zoneCells(archer.abilities.front()->effects.front(), impact);
+    REQUIRE(cells.size() == 3);
+    CHECK(contains(cells, impact));
+    for (auto h : cells) {
+        CHECK(h.distanceTo(impact) <= 1);
+        CHECK(!eng.obstacleAt(h));
+    }
+}
+
+SUITE("Elite trials — activated charge uses the run-up only on turns one and four") {
+    auto knight = elite(troop("Knight", 10, 20, 200, 7), "knight_charge");
+    auto eng = battle({knight}, {stack(troop("Defender", 4, 1, 500), 1, false)});
+    const auto victim = at(6, 3);
+    const auto strike = victim.neighbor(2);
+    eng.teleportUnit(true, 0, at(1, 3));
+    eng.teleportUnit(false, 0, victim);
+    CHECK_EQ(eng.previewAttack(0, strike).damage.min, 20);
+    const auto* charge = knight.abilities.front();
+    CHECK_EQ(eng.previewAttackUnchecked(0, strike, CombatEngine::StrikeMode::Melee, charge).damage.min, 30);
+    REQUIRE(eng.useAbilityFrom("knight_charge", strike, victim));
+    CHECK_EQ(eng.enemyArmy().stacks[0].totalHp(), 470);
+    for (int n : {2, 1, 0}) {
+        until(eng, true, 0);
+        CHECK_EQ(eng.activeUnit().cooldowns.front(), n);
+        CHECK_EQ(eng.canUseAbility("knight_charge", victim), n == 0);
+        if (n) REQUIRE(eng.doAttackFrom(strike, 0));
+    }
+    auto easy = battle({knight}, {stack(troop("Weak", 4, 1, 5), 1, false)});
+    easy.teleportUnit(false, 0, at(3, 3));
+    CombatAI::takeTurn(easy);
+    CHECK(easy.isOver());
+    CHECK_EQ(count(easy.drainEvents(), CombatEvent::Type::AbilityUsed), 0);
+}
+
+SUITE("Elite trials — rhino AI can charge, push and collide without pushing on normal hits") {
+    const auto rhino = elite(troop("Rhino", 10, 20, 200, 6), "rhino_charge");
+    for (int blocked : {0, 1}) {
+        auto eng = battle({rhino}, {stack(troop("Defender", 4, 1, 500), 1, false)});
+        const auto victim = at(6, 2 - blocked);
+        eng.teleportUnit(true, 0, at(6, 6));
+        eng.teleportUnit(false, 0, victim);
+        const auto from = victim.neighbor(5);
+        REQUIRE(eng.useAbilityFrom("rhino_charge", from, victim));
+        CHECK(eng.enemyArmy().stacks[0].pos == at(6, 0));
+        CHECK_EQ(eng.enemyArmy().stacks[0].totalHp(), blocked ? 467 : 474);
+        until(eng, true, 0);
+        REQUIRE(eng.doAttackFrom(at(6, 1), 0));
+        CHECK(eng.enemyArmy().stacks[0].pos == at(6, 0));
+    }
+    auto ai = battle({rhino}, {stack(troop("Guard", 4, 2, 60), 1, false)});
+    ai.teleportUnit(true, 0, at(1, 3));
+    ai.teleportUnit(false, 0, at(7, 3));
+    CombatAI::takeTurn(ai);
+    CHECK_EQ(count(ai.drainEvents(), CombatEvent::Type::AbilityUsed), 1);
+}
+
+SUITE("Elite trials — ancestral mark stacks additively with a pin and is consumed once") {
+    auto eng = battle({stack(troop("Shaman", 12, 10, 50, 4, 12, {"ancestral_mark"}), 1, true),
+                       stack(troop("Blade", 10, 20, 50), 1, true), stack(troop("Flanker", 9, 20, 50), 1, true)},
+                      {stack(troop("Guard", 1, 5, 200), 1, false)});
+    const auto target = at(6, 3);
+    eng.teleportUnit(true, 0, at(6, 0));
+    eng.teleportUnit(true, 1, target.neighbor(0));
+    eng.teleportUnit(true, 2, target.neighbor(3));
+    eng.teleportUnit(false, 0, target);
+    REQUIRE(eng.doAttackFrom(at(6, 0), 0));
+    const auto& foe = eng.enemyArmy().stacks[0];
+    CHECK_EQ(foe.totalHp(), 190);
+    CHECK(foe.ancestralMark() && !foe.mark());
+    auto p = eng.previewAttack(0);
+    CHECK(p.pinned && p.ancestralMark && !p.retaliation);
+    CHECK_EQ(p.damage.min, 40);
+    CombatAI::takeTurn(eng);
+    CHECK_EQ(foe.totalHp(), 150);
+    CHECK(!foe.ancestralMark());
+    CHECK_EQ(eng.previewAttack(0).damage.min, 30);
+}
+
+SUITE("Elite trials — Scorpion poisons one victim without a cloud") {
+    const auto guard = troop("Guard", 4, 1, 100);
+    auto eng = battle({stack(troop("Scorpion", 10, 5, 50, 4, 0, {"venom_strike"}), 1, true)},
+                      {stack(guard, 1, false), stack(guard, 1, false)});
+    eng.teleportUnit(true, 0, at(6, 2));
+    eng.teleportUnit(false, 0, at(6, 3));
+    eng.teleportUnit(false, 1, at(6, 4));
+    REQUIRE(eng.doAttackFrom(at(6, 2), 0));
+    CHECK(eng.zones().empty());
+    CHECK(eng.enemyArmy().stacks[0].hasCondition(kPoisoned));
+    CHECK(!eng.enemyArmy().stacks[1].hasCondition(kPoisoned));
+    until(eng, true, 0);
+    CHECK_EQ(eng.enemyArmy().stacks[0].totalHp(), 90);
+}
+
+SUITE("Elite trials — lightning arcs over a friendly screen or palisade but stops at a wall") {
+    const auto caster = troop("Storm", 10, 20, 50, 4, 0, {"storm_bolt"});
+    const auto guard = troop("Guard", 5, 5, 100);
+    for (std::string screen : {"palisade", "wall", "friend"}) {
+        auto layout = wide();
+        if (screen != "friend") layout.obstacles.push_back({at(6, 3), screen, 50, true});
+        auto eng = battle({stack(caster, 1, true), stack(guard, 1, true)}, {stack(guard, 1, false)}, layout);
+        eng.teleportUnit(true, 0, at(6, 2));
+        eng.teleportUnit(true, 1, screen == "friend" ? at(6, 3) : at(1, 1));
+        eng.teleportUnit(false, 0, at(6, 5));
+        CHECK(!eng.canAttack(0));
+        eng.teleportUnit(false, 0, at(6, 4));
+        CHECK_EQ(eng.canAttack(0), screen != "wall");
+        if (screen == "wall") continue;
+        const auto p = eng.previewAttack(0);
+        CHECK(p.ranged && !p.retaliation && !p.blocked);
+        CombatAI::takeTurn(eng);
+        CHECK_EQ(eng.enemyArmy().stacks.front().totalHp(), 80);
+        CHECK_EQ(eng.playerArmy().stacks.front().totalHp(), 50);
+    }
+}
+
+SUITE("Elite trials — Djinn AI flies over a screen, lands legally and jumps to just one neighbour") {
+    const auto djinn = elite(troop("Djinn", 10, 20, 100, 5, 0, {"flight"}), "chain_lightning");
+    const auto guard = troop("Guard", 5, 1, 100);
+    std::vector<HexCoord> trees;
+    for (int i = 0; i < 7; ++i) trees.push_back(at(4, i));
+    auto eng = battle({djinn, stack(guard, 1, true)}, {stack(guard, 1, false), stack(guard, 1, false),
+                       stack(guard, 1, false)}, wide(trees));
+    eng.teleportUnit(true, 0, at(2, 3));
+    eng.teleportUnit(true, 1, at(3, 3));
+    for (int i = 0; i < 3; ++i) eng.teleportUnit(false, i, at(7, 2 + i));
+    CHECK(!eng.canMoveTo(at(3, 3)) && !eng.canMoveTo(at(4, 3)) && !eng.canMoveTo(at(7, 3)));
+    CHECK(eng.canMoveTo(at(6, 3)) && !eng.canMoveTo(at(9, 3)));
+    CombatAI::takeTurn(eng);
+    CHECK(eng.playerArmy().stacks.front().pos.q > 4);
+    CHECK_EQ(count(eng.drainEvents(), CombatEvent::Type::AbilityUsed), 1);
+    int total = 0;
+    for (const auto& foe : eng.enemyArmy().stacks) total += foe.totalHp();
+    CHECK_EQ(total, 270);
+    until(eng, true, 0);
+    CHECK(!eng.abilityBlocked("chain_lightning").empty());
+}
+
+SUITE("Elite trials — Frost Giant AI chooses the three-hex sweep, only the centre answers") {
+    const auto giant = troop("Frost", 10, 20, 100, 2, 0, {"frost_sweep"});
+    const auto guard = troop("Guard", 5, 5, 100);
+    auto eng = battle({stack(giant, 1, true)}, {stack(guard, 1, false), stack(guard, 1, false), stack(guard, 1, false)});
+    const auto centre = at(6, 3);
+    eng.teleportUnit(true, 0, centre);
+    for (int i = 0; i < 3; ++i) eng.teleportUnit(false, i, centre.neighbor(i));
+    REQUIRE(eng.previewAttack(1, centre).secondary.size() == 2);
+    CombatAI::takeTurn(eng);
+    CHECK_EQ(eng.playerArmy().stacks.front().totalHp(), 95);
+    CHECK_EQ(eng.enemyArmy().stacks[0].totalHp(), 90);
+    CHECK_EQ(eng.enemyArmy().stacks[1].totalHp(), 80);
+    CHECK_EQ(eng.enemyArmy().stacks[2].totalHp(), 90);
+}
+
+SUITE("Elite trials — Stonewall skips occupied cells and expires before the guard acts") {
+    const auto guard = troop("Stone Guard", 10, 20, 100, 2, 0, {"stonewall"});
+    auto eng = battle({stack(guard, 1, true)}, {stack(troop("Archer", 5, 1, 50, 4, 10), 1, false)});
+    eng.teleportUnit(true, 0, at(6, 3));
+    eng.teleportUnit(false, 0, at(6, 2));
+    CHECK(eng.stonewallCells() == std::vector<HexCoord>{at(6, 4)});
+    eng.teleportUnit(false, 0, at(6, 0));
+    CHECK_EQ(eng.stonewallCells().size(), 2u);
+    eng.doDefend();
+    CHECK(!eng.clearTerrainSight(at(6, 0), at(6, 3)));
+    CHECK(!eng.clearTerrainSight(at(6, 3), at(6, 0)));
+    CHECK(!eng.canMoveTo(at(6, 2)));
+    eng.doDefend();
+    CHECK(eng.obstacles().empty());
+    CHECK(eng.clearTerrainSight(at(6, 0), at(6, 3)));
+}
+
 SUITE("Control — the schema loads, and its rules are named errors") {
     REQUIRE(book().find("thorn_lash") && book().find("signal") && book().find("fire_pots"));
     CHECK(book().find("roots")->encounter);

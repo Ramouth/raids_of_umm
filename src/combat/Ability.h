@@ -44,7 +44,11 @@
  *   "shot"    a shot from where it stands at an enemy within "range" (2+),
  *             needs a terrain line, half damage through stacks, never while
  *             engaged, no retaliation. It is the ability's own missile: no
- *             ammunition needed or spent.
+ *             ammunition needed or spent unless "shot_interval" is set. With
+ *             interval N, this replaces every Nth arrow from the stack's quiver.
+ *   charge    strike effect: +10% per hex travelled (up to 50%). With push,
+ *             a blocked push adds another 25% of base damage on impact.
+ *   chain     strike effect: one adjacent enemy takes a half-strength hit.
  * The effects are riders: applied after the blow (and its retaliation), in
  * order, only if the blow landed (the unit was not cut down on the way in) and
  * the roll, if any, was made; effects on the target need it alive. Always
@@ -106,9 +110,11 @@
  *                   per marker, no retaliation. A new mark replaces the old one. On the
  *                   target; or "around": "caster" with a "radius" (1+): every enemy within
  *                   that many hexes of the caster where it stands after the use.
- *   zone            targeting hex | empty_hex (on the target), or self | none (on the
- *                   caster). "zone": its kind (free text, what Godot draws), "shape":
- *                   single | line | ring | area, "length" (line: as place_obstacle; ring:
+ *   zone            targeting hex | empty_hex or a shot (on the aimed hex, even on a
+ *                   kill), or self | none (on the caster). "zone": its kind (free text,
+ *                   what Godot draws), "shape":
+ *                   single | line | ring | area, "length" (line: as place_obstacle,
+ *                   except a shot spreads to connected cells around cover; ring:
  *                   at most that many of the ring's hexes, default all), "radius" (ring and
  *                   area, default 1; area includes the centre), "rounds" (1+: the rest of
  *                   this round and that many more), "on_enter" / "on_start" (at least one
@@ -222,7 +228,7 @@ struct StatPool {
 };
 
 struct AbilityEffect {
-    enum class Type { Aura, Status, PlaceObstacle, ClearObstacle, Push, Pull, OpportunityStrike,
+    enum class Type { Aura, Status, PlaceObstacle, ClearObstacle, Push, Pull, OpportunityStrike, Charge, Chain,
                       Condition, Mark, Zone, Slide, Swap, StepIn, FreeStep, Scatter };
     enum class Shape { Single, Line, Ring, Area };
     Type     type = Type::Status;
@@ -236,6 +242,7 @@ struct AbilityEffect {
     int      hp = 0;
     bool     opaque = true;
     Shape    shape = Shape::Single;
+    bool     shotLine = false;    // keep the shot's fire connected to the impact
     int      length = 1;
     int      distance = 0;         // push, pull, slide, free_step
     unsigned condition = 0;        // condition; zone (what a trigger gives)
@@ -264,6 +271,7 @@ struct AbilityDef {
     Target target = Target::None;
     Attack attack = Attack::None;
     int    range = 0;
+    int    shotInterval = 0;
     int    cooldown = 0;
     int    spreadChance = 0, slowChance = 0;
     int    rescueDistance = 0, rescueGuard = 0;

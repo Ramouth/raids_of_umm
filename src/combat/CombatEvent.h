@@ -149,6 +149,9 @@ struct CombatEvent {
     bool         targetIsPlayer  = false;
     int          targetIndex     = -1;
     bool         isDoubleStrike  = false;
+    bool         ancestralMark   = false;  // this blow consumed the shaman's mark
+    int          chargePct       = 0;
+    bool         collision       = false;
     bool         isRetaliation   = false;  // true when this attack is a counter-attack
     bool         wasFlanked      = false;  // true when target was pinned (flanking bonus applied)
     int          comboPct = 0;            // bonus on a direct attack against a controlled target

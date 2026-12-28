@@ -154,6 +154,7 @@ bool strikesFirst(const Ctx& c, int i) {
 // Can foe e strike a stack standing on h before that stack acts again?
 // Move-and-attack: any melee foe within its move range + 1 (ignoring blockers).
 bool canReach(const CombatUnit& e, HexCoord h) {
+    if (e.type->hasAbility("storm_bolt")) return e.pos.distanceTo(h) <= 2;
     return e.pos.distanceTo(h) - 1 <= e.strikeMove();   // dazed / immobilized: only from where it stands
 }
 
@@ -250,7 +251,18 @@ double positionValue(const Ctx& c, HexCoord h) {
         const CombatUnit& e = c.foes[i];
         if (e.isDead()) continue;
         double v;
-        if (c.shooter) {
+        if (me.type->hasAbility("storm_bolt")) {
+            // End behind a screen at range two when possible. Closing to
+            // contact forfeits both the screen and immunity to retaliation.
+            const int d = h.distanceTo(e.pos);
+            if (c.eng.stormReach(h, e.pos)) {
+                v = kNextTurn * killValue(c, i, CombatEngine::damageRange(me, e));
+                if (!c.eng.hasLineOfSight(h, e.pos, &c.actor)) v *= 1.15;
+            } else {
+                const int delay = d <= 1 ? 0 : (d - 2 + range - 1) / range;
+                v = futureAttackValue(c, i, me, false) * kNextTurn * std::pow(kPerExtraTurn, delay);
+            }
+        } else if (c.shooter) {
             // A melee foe that can close in before our next turn turns the shot
             // into a melee strike — so stepping away from it (kiting) gains
             // nothing, and the scorer never plays keep-away.
@@ -259,7 +271,7 @@ double positionValue(const Ctx& c, HexCoord h) {
             const bool shot = e.pos.distanceTo(h) > 1 && !chaser;
             v = futureAttackValue(c, i, me, shot) * kNextTurn;
         } else {
-            const int d = idx >= 0 ? c.reach[i][idx] : kFar;
+            const int d = me.flies() ? h.distanceTo(e.pos) - 1 : idx >= 0 ? c.reach[i][idx] : kFar;
             if (d >= kFar) continue;
             // Move-and-attack: anything within one move is struck next turn.
             const int turns = d <= range ? 0 : (d - range + range - 1) / range;
@@ -276,6 +288,7 @@ double positionValue(const Ctx& c, HexCoord h) {
         if (!e.isDead()) nearest = std::min(nearest, e.pos.distanceTo(h));
     for (int j = 0; j < (int)c.own.size(); ++j)
         if (j != c.actorIdx && !c.own[j].isDead() && c.own[j].pos.distanceTo(h) == 1) ++crowd;
+    if (me.type->hasAbility("storm_bolt") && nearest == 1) value -= .3 * c.ownThreat;
     if (!c.shooter && nearest < kFar) value -= kApproach * c.ownThreat * nearest;
     value -= kCrowdPenalty * c.ownThreat * crowd;
     return value;
@@ -965,6 +978,11 @@ bool walksNextTo(const Ctx& c, const CombatUnit& u, const std::vector<CombatUnit
         return false;
     };
     if (next(u.pos)) return true;
+    if (u.flies()) {
+        for (auto h : c.eng.reachableFor(u))
+            if (std::find(walls.begin(), walls.end(), h) == walls.end() && next(h)) return true;
+        return false;
+    }
     std::vector<int> steps(c.eng.map().cellCount(), -1);
     std::queue<HexCoord> frontier;
     steps[c.cellIndex(u.pos)] = 0;
@@ -1046,7 +1064,7 @@ double wallValue(const Ctx& c, const AbilityEffect& effect, const std::vector<He
         } else if (ours > theirs && walksNextTo(c, e, c.own, worthShielding, {}) && !walksNextTo(c, e, c.own, worthShielding, cells))
             v += kLaneShut * c.foeThreat[i];
     }
-    if (v <= 0) return 0;
+    if (v <= 0 && !c.actor.type->hasAbility("stonewall")) return 0;
     for (int j = 0; j < (int)c.own.size(); ++j) {
         const CombatUnit& a = c.own[j];
         if (a.isDead() || j == c.actorIdx) continue;
@@ -1107,6 +1125,30 @@ double clearValue(const Ctx& c, HexCoord cell) {
 double attackScore(const Ctx& c, int i, HexCoord from, const AttackPreview& p) {
     const double gain = killValue(c, i, p.damage);
     double v = gain;
+    for (const auto& hit : p.secondary) v += killValue(c, hit.index, hit.damage);
+    if (p.killsMin < c.foes[i].count) {
+        const auto& foe = c.foes[i];
+        if (p.ranged && c.actor.type->hasAbility("ancestral_mark")) {
+            // Only one ally can cash in the mark. Discount distant follow-ups.
+            double best = 0;
+            for (int j = 0; j < int(c.own.size()); ++j) {
+                if (j == c.actorIdx || c.own[j].isDead()) continue;
+                const auto& ally = c.own[j];
+                if (c.eng.canShoot(ally) && !c.eng.clearTerrainSight(ally.pos, foe.pos)) continue;
+                const double hit = strikeOn(c, ally, i, foe, true).avg;
+                const double extra = std::clamp(foe.totalHp() - p.damage.avg - hit, 0., hit * .5);
+                best = std::max(best, extra * (actsBefore(c, j, i) ? 1. : kNextTurn));
+            }
+            v += kFollowUp * c.foeThreat[i] * best / foe.totalHp();
+        }
+        if (!p.ranged && c.actor.type->hasAbility("venom_strike") && !foe.hasCondition(kPoisoned))
+            v += conditionValue(c, i, kPoisoned, kPoisonTurns, foe.pos);
+        if (c.actor.type->hasAbility("frost_sweep")) {
+            v += .25 * conditionValue(c, i, kSlowed, 1, foe.pos);
+            for (const auto& hit : p.secondary)
+                v += .25 * conditionValue(c, hit.index, kSlowed, 1, c.foes[hit.index].pos);
+        }
+    }
     if (p.doubleStrikePct > 0) {
         const double hpLeft = std::max(0.0, c.foes[i].totalHp() - p.damage.avg);
         v += p.doubleStrikePct / 100.0 * c.foeThreat[i] * std::min(hpLeft, p.damage.avg) / c.foes[i].totalHp();
@@ -1371,8 +1413,10 @@ void scoreAbilities(const Ctx& c, std::vector<CombatAI::Candidate>& out) {
                 const auto mode = def->attack == AbilityDef::Attack::Shot ? CombatEngine::StrikeMode::Shot
                                                                           : CombatEngine::StrikeMode::Melee;
                 for (const HexCoord& from : c.eng.abilityStrikeHexes(def->id, target)) {
-                    const AttackPreview p = c.eng.previewAttackUnchecked(foe, from, mode);
+                    const AttackPreview p = c.eng.previewAttackUnchecked(foe, from, mode, def);
                     if (!p.valid) continue;
+                    if (p.chargePct && c.eng.previewAttackUnchecked(foe, from).killsMin >= c.foes[foe].count)
+                        continue;   // keep the charge if an ordinary blow already guarantees the kill
                     Use use;
                     use.foe = foe;
                     use.target = target;
@@ -1455,7 +1499,9 @@ std::vector<CombatAI::Candidate> CombatAI::scoreActions(const CombatEngine& engi
     const double shielded = exposureAt(c, here, true);
     const double defend = canStrike ? stay - w * exposed - kCrowdPenalty * c.ownThreat
                                     : stay - w * shielded + kDefendShield * std::max(0.0, exposed - shielded);
-    out.push_back({Candidate::Kind::Defend, -1, here, defend + auraValueAt(c, here) + standValue(c, here)});
+    const auto pillars = engine.stonewallCells();
+    const double cover = pillars.empty() ? 0. : wallValue(c, AbilityEffect{}, pillars);
+    out.push_back({Candidate::Kind::Defend, -1, here, defend + auraValueAt(c, here) + standValue(c, here) + cover});
     scoreAbilities(c, out);
     return out;
 }
@@ -1603,6 +1649,7 @@ void charge(CombatEngine& engine) {
 std::optional<HexCoord> CombatAI::breachTarget(const CombatEngine& engine) {
     if (engine.isOver()) return std::nullopt;
     const CombatUnit& actor = engine.activeUnit();
+    if (actor.flies()) return std::nullopt;
     const auto& foes = actor.isPlayer ? engine.enemyArmy().stacks : engine.playerArmy().stacks;
     for (int i = 0; i < (int)foes.size(); ++i)
         if (engine.canAttack(i)) return std::nullopt;

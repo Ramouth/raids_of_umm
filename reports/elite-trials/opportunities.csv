@@ -1,0 +1,10 @@
+faction,power,passed,used,spent,engaged,quiver,no_target,cooldown
+below,blight,1196,434,364,0,0,0,0
+below,spore_burst,1254,363,285,92,0,0,0
+cruths,fire_arrows,0,828,0,351,2915,71,0
+djinn_courts,chain_lightning,289,368,0,0,0,2208,400
+giantkin,shatterstone,2633,92,149,863,0,0,0
+reedfolk,cut_channel,2387,16,60,0,0,3498,0
+reedfolk,reed_screen,2509,359,852,0,0,0,0
+shariw,rhino_charge,150,996,0,0,0,486,857
+symmachy,knight_charge,154,882,0,0,0,473,550

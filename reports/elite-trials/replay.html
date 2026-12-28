@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raids of Umm · Battle decisions</title>
+<style>
+* { box-sizing:border-box }
+:root { color-scheme:dark; --paper:#f0ebdc; --gold:#efc37a; --air:#99d9ed; --earth:#f5a78b; --muted:#a9b5b8; --line:#334148 }
+body { margin:auto; padding:32px clamp(14px,4vw,70px); background:#10191f; color:var(--paper); max-width:1420px; font:15px/1.5 system-ui,sans-serif }
+header,nav,.row { display:flex; flex-wrap:wrap; align-items:center; gap:10px }
+header,.row { justify-content:space-between }
+small,h2 { text-transform:uppercase; font:600 12px/1.5 system-ui; letter-spacing:1.6px; color:var(--gold) }
+h1 { margin:2px 0 12px; font:normal clamp(30px,4vw,46px) Georgia,serif }
+h2 { margin:0 0 12px }
+button,select,.open { background:#1b282f; border:1px solid #48565e; color:inherit; border-radius:5px; padding:9px 13px; font:inherit; cursor:pointer; max-width:100% }
+button:disabled { opacity:.42; cursor:default }
+button:enabled:hover,.open:hover { border-color:var(--gold) }
+button[aria-pressed=true] { border-color:var(--gold); color:#ffdaa4; background:#3a3125 }
+nav { border-block:1px solid var(--line); padding:15px 0; margin-bottom:22px }
+#cases { flex:1; min-width:min(290px,100%) }
+main { display:grid; grid-template-columns:minmax(0, 1.9fr) minmax(320px, 1fr); gap:26px }
+article { min-width:0 }
+section { background:#162228; border:1px solid var(--line); padding:18px; border-radius:7px; margin-bottom:16px }
+p { margin:7px 0; color:var(--muted) }
+#board { display:block; width:100%; margin:10px 0; max-height:450px }
+#board text { pointer-events:none; text-anchor:middle; font:600 12px system-ui; fill:var(--paper) }
+#board .hp { font-size:10px; font-weight:400 }
+#board g:hover polygon { stroke:#fff; stroke-width:2 }
+#details { min-height:24px; font-variant-numeric:tabular-nums }
+#events { padding-left:19px; margin:0 }
+#events li { padding:3px 0 }
+#result { font:normal 26px/1.25 Georgia,serif }
+table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:14px }
+td,th { text-align:left; border-bottom:1px solid var(--line); padding:6px 3px }
+th { font-weight:500; color:var(--muted) }
+td:last-child,th:last-child { text-align:right }
+.air { color:var(--air) } .earth { color:var(--earth) }
+.muted { color:var(--muted); font-size:13px }
+details { margin-top:12px; max-height:320px; overflow:auto }
+summary { cursor:pointer; color:var(--muted) }
+#error { color:var(--earth) }
+@media(max-width:850px){ main{ grid-template-columns:1fr; gap:0 } body{padding-top:18px} section{padding:12px} }
+@media(max-width:550px){ #cases { flex-basis:100% } #turn { flex:1; min-width:0 } }
+</style>
+<header>
+  <div><small>Raids of Umm · Combat trials</small><h1>Battle decisions</h1></div>
+  <button id="load">Open replay JSON</button><input id="file" type="file" accept=".json" hidden>
+</header>
+<nav>
+  <select id="cases" aria-label="Example battle"></select>
+  <button id="prev" aria-label="Previous turn">←</button>
+  <select id="turn" aria-label="Turn"></select>
+  <button id="next" aria-label="Next turn">→</button>
+</nav>
+<p id="error" role="alert"></p>
+<main>
+  <article>
+    <div class="row"><strong id="teams"></strong><span id="seed" class="muted"></span></div>
+    <p id="actor"></p>
+    <div class="row" id="modes">
+      <button data-mode="before">Before</button>
+      <button data-mode="after">AI choice</button>
+      <button data-mode="alternative_after">Simple choice</button>
+    </div>
+    <svg id="board" role="img" aria-label="Hex grid with stack IDs and remaining hit points"></svg>
+    <div id="details"></div>
+    <p class="muted">Gold outlines the acting stack. Each stack shows its ID and total HP. Tinted ground marks a hazard. Select a hex for details.</p>
+    <section><h2 id="heading">Turn events</h2><ol id="events"></ol></section>
+  </article>
+  <aside>
+    <section><h2>Paired continuations</h2><div id="result"></div><p id="note"></p>
+      <table id="delta"></table>
+      <p class="muted">Both armies use the regular AI after this turn. HP lost includes any effects at the start of the next stack’s turn.</p>
+    </section>
+    <section><h2>AI scores before the move</h2><p id="powers" class="muted"></p>
+      <table id="scores"></table><details><summary>All candidates</summary><table id="all"></table></details>
+      <p class="muted">Higher scores are preferred. The AI can choose among near ties. Coordinates use axial q, r.</p>
+    </section>
+    <section><h2>Orders of battle</h2><table id="roster"></table></section>
+  </aside>
+</main>
+<script src="samples.js"></script>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const cases = typeof samples === "undefined" ? [] : samples;
+const title = s => (s || "").replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase());
+const name = s => ({giant_slinger:"Stone Slinger",giant_guard:"Stone Guard",giant_mauler:"Mauler",
+  woad_runner:"Woad Runners",cruth_slinger:"Cruth Slingers",painted_blade:"Painted Blades",
+  gododdin_rider:"Gododdin Riders",teulu:"The Teulu",shariw_scout:"Shariw’a Scout",
+  vein_spitter:"Spitter",vein_feeder:"Feeder",vein_caller:"Blight Caller",reed_poler:"Poler",
+  reed_hunter:"Marsh Hunter",reed_weaver:"Screen Weaver",reed_bow:"Skiff Bowman",reed_pilot:"Channel Pilot",
+  below:"The Veined",fire_archer:"Fire Archer",fire_cluster:"Fire on a cluster",mark_pin:"Mark and pin",
+  lightning_jump:"Chain Lightning",field:"Open Field"})[s] || title(s);
+let current, mode = "after";
+function table(id, headings, rows) {
+  const t = el(id);
+  t.replaceChildren();
+  for (const [i,values] of [headings,...rows].entries()) {
+    const r = t.insertRow();
+    for (const v of values) {
+      const cell = document.createElement(i ? "td" : "th");
+      cell.textContent = v;
+      r.append(cell);
+    }
+  }
+}
+function svg(tag, attrs, parent=el("board")) {
+  const s = document.createElementNS("http://www.w3.org/2000/svg",tag);
+  for (const [k,v] of Object.entries(attrs)) s.setAttribute(k,v);
+  parent.append(s);
+  return s;
+}
+function draw(state, actor) {
+  const [w,h] = current.size;
+  const board = el("board");
+  board.replaceChildren();
+  board.setAttribute("viewBox", [0,0,w*54+24,h*62+36].join(" "));
+  const stacks = Object.entries(state.stacks);
+  for (let q=0;q<w;q++) for (let y=0;y<h;y++) {
+    const r=y-Math.floor(q/2), match=a=>a[0]===q && a[1]===r;
+    const [key,u] = stacks.find(([,s])=>s.count>0 && match(s.hex)) || [];
+    const zone=state.zones.find(z=>z.cells.some(match)), wall=state.obstacles.find(o=>match(o.hex));
+    const g=svg("g",{transform:"translate("+(39+54*q)+" "+(33+y*62+31*(q%2))+")"});
+    const friendly=key?.startsWith("P");
+    const fill=wall ? "#596055" : zone ? (zone.ability==="fire_arrows" ? "#994021" : "#594072") :
+      u ? (friendly ? "#224b60" : "#653a36") : "#192932";
+    svg("polygon",{points:"-34,0 -17,-29 17,-29 34,0 17,29 -17,29",
+        fill,stroke:key===actor?"#ffcd70":u?(friendly?"#84d2f5":"#e58d70"):"#3a4b52",
+        "stroke-width":key===actor?3:1},g);
+    if(u || wall) {
+      svg("text",{y:-2},g).textContent=key || name(wall.kind);
+      svg("text",{y:13,class:"hp"},g).textContent= u ? u.hp+" HP" : wall.hp ? wall.hp+" HP" : "";
+    }
+    const info=["("+q+", "+r+")",u?key+" "+name(u.unit)+" × "+u.count:"",wall?name(wall.kind):"",
+      zone?name(zone.ability):"",...Object.keys(u?.statuses || {}).map(name)].filter(Boolean).join(" · ");
+    svg("title",{},g).textContent=info;
+    g.onclick=()=>el("details").textContent=info;
+  }
+}
+function describe(e) {
+  const who = e.unit || "";
+  const notes=[e.pin?"pin +50%":"",e.charge_pct?"charge +"+e.charge_pct+"%":"",e.collision?"includes collision":"",
+    e.retaliation?"counter":"",e.mark_turn?"mark +50% from turn "+e.mark_turn:"",
+    e.setup_turn?"setup on turn "+e.setup_turn:""].filter(Boolean);
+  const actions={
+    attack:who+(e.ranged?" shoots ":" hits ")+e.target, damage:who+" takes "+(e.damage||0)+" damage"+(e.kills?", "+e.kills+" slain":""),
+    power:who+" uses "+name(e.ability),move:who+" moves to "+e.to,displacement:who+" displaced to "+e.to,
+    zone_placed:(e.ability==="fire_arrows"?"Fire":name(e.ability))+" covers "+(e.path?.length||0)+" hexes", zone_triggered:who+" triggers "+name(e.ability),
+    zone_expired:name(e.ability)+" expires",status:who+" gains "+name(e.ability), poison:who+" suffers poison",
+    place:who+" raises cover at "+e.hex,clear:"Cover removed at "+e.hex,defend:who+" defends",death:who+" falls",end:"Battle ends"
+  };
+  return [actions[e.type] || who+" · "+name(e.type),...notes].join(" · ");
+}
+function render() {
+  const game=current.battle, i=el("turn").selectedIndex, t=game.turns[i];
+  const fork=game.forks.find(f=>f.turn===t.turn);
+  el("prev").disabled=i<=0;
+  el("next").disabled=i>=game.turns.length-1;
+  if (!fork && mode==="alternative_after") mode="after";
+  for (const b of el("modes").children) {
+    b.disabled=b.dataset.mode==="alternative_after" && !fork;
+    b.setAttribute("aria-pressed",String(mode===b.dataset.mode));
+  }
+  const actor=t.before.stacks[t.actor], state=t[mode];
+  el("actor").textContent=t.actor+" · "+name(actor.unit)+" · Round "+t.round+" · Turn "+t.turn;
+  el("details").textContent=actor.hp+" HP before acting · "+(actor.ammo?actor.ammo+" shots left":"Melee or magic");
+  draw(state,t.actor);
+  el("events").replaceChildren();
+  const simple=mode==="alternative_after";
+  el("heading").textContent=simple?"Simple choice":"AI choice";
+  for(const event of simple?t.alternative_events:t.events) {
+    const line=document.createElement("li"); line.textContent=describe(event); el("events").append(line);
+  }
+  el("delta").hidden=!fork;
+  el("result").textContent=fork?fork.gains+" AI wins · "+fork.losses+" simple wins":"No paired replay";
+  el("note").textContent=fork ? "Only changed winners count. "+(fork.outcomes.length-fork.gains-fork.losses-fork.unfinished)+
+    " unchanged, "+fork.unfinished+" unfinished." : "This turn was outside the comparison sample or both choices matched.";
+  if (fork) table("delta",["HP lost","AI","Simple"],[["Enemy",fork.chosen.enemy_hp_lost,fork.simple.enemy_hp_lost],
+    ["Allied",fork.chosen.allied_hp_lost,fork.simple.allied_hp_lost]]);
+  el("powers").textContent=Object.entries(t.powers).map(([k,v])=>name(k)+" · "+(v.blocked || name(v.result))).join(" / ");
+  const rows=t.candidates.map(c=>[name(c.action)+(c.target?" → "+c.target:""),(c.from || c.hex).join(", "),c.score.toFixed(2)]);
+  for (const id of ["scores","all"]) table(id,["Option","Hex","Score"],id==="all"?rows:rows.slice(0,4));
+  table("roster",["ID","Stack","HP"],Object.entries(state.stacks).sort(([a],[b])=>b[0].localeCompare(a[0])||a.localeCompare(b))
+        .map(([k,u])=>[k,name(u.unit),u.hp]));
+}
+function choose() {
+  current=cases[el("cases").selectedIndex];
+  el("teams").replaceChildren();
+  current.armies.forEach((v,i)=>{
+    const s=document.createElement("span");s.className=i?"earth":"air";s.textContent=(i?"E · ":"P · ")+name(v);
+    if(i) el("teams").append("   /   ");el("teams").append(s);
+  });
+  el("seed").textContent=name(current.layout)+" · Seed "+current.battle.seed;
+  el("turn").replaceChildren(...current.battle.turns.map(t=>new Option("Turn "+t.turn+" · "+(name(t.tactic)||t.actor))));
+  mode="after";render();
+}
+for(const sample of cases) {
+  const f=sample.battle.forks[0];
+  el("cases").add(new Option(name(f.tactic)+" · "+(f.gains?"AI wins":"Simple wins")+" · "+sample.battle.seed));
+}
+el("cases").onchange=choose;
+el("turn").onchange=render;
+for(const b of el("modes").children) b.onclick=()=>{mode=b.dataset.mode;render()};
+for(const id of ["prev","next"]) el(id).onclick=()=>{el("turn").selectedIndex+=id==="next"?1:-1;render()};
+el("load").onclick=()=>el("file").click();
+el("file").onchange=async()=>{
+  try {
+    const f=el("file").files[0], data=JSON.parse(await f.text());
+    if (!data.battle?.turns?.length || !data.size?.every(n=>Number.isInteger(n)&&n>0&&n<=50)) throw Error();
+    cases.push(data);el("cases").add(new Option(f.name));el("cases").selectedIndex=cases.length-1;
+    choose();el("error").textContent="";
+  } catch {el("error").textContent="Open a JSON file generated with --replay."}
+};
+if(cases.length) choose();
+</script>
+</html>

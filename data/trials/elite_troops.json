@@ -1,0 +1,44 @@
+{
+  "budget": 5000,
+  "armies": {
+    "cruths": {"woad_runner": 16, "cruth_slinger": 11, "painted_blade": 4, "gododdin_rider": 2, "fire_archer": 1},
+    "symmachy": {"levy_spearman": 9, "desert_archer": 6, "armoured_warrior": 6, "rider_archer": 3, "rider_knight": 1},
+    "shariw": {"shariw_scout": 5, "scorpion_rider": 6, "dune_stalker": 4, "oasis_shaman": 3, "rhino_rider": 1},
+    "djinn_courts": {"sand_wraith": 12, "dust_sprite": 10, "wind_stalker": 4, "storm_caller": 2, "djinn": 1},
+    "giantkin": {"hill_giant": 1, "giant_slinger": 2, "giant_mauler": 1, "giant_guard": 2, "frost_giant": 1},
+    "below": {"vein_grub": 22, "vein_spitter": 8, "vein_feeder": 6, "vein_caller": 1, "vein_hunter": 1},
+    "reedfolk": {"reed_poler": 7, "reed_hunter": 7, "reed_weaver": 3, "reed_bow": 1, "reed_pilot": 5}
+  },
+  "overrides": {
+    "woad_runner": {"attack": 5},
+    "painted_blade": {"minDamage": 4},
+    "gododdin_rider": {"defense": 8, "hitPoints": 36},
+    "rider_archer": {"minDamage": 3, "maxDamage": 7},
+    "rider_knight": {"abilities": ["knight_charge"]},
+    "scorpion_rider": {"abilities": ["venom_strike"]},
+    "sand_wraith": {"faction": "djinn_courts", "skirmishGold": 80, "abilities": []},
+    "storm_caller": {"faction": "djinn_courts", "shots": 0, "attackType": "magical", "abilities": ["storm_bolt"]},
+    "djinn": {"faction": "djinn_courts", "abilities": ["flight", "chain_lightning"]},
+    "giant_guard": {"abilities": ["stonewall"]},
+    "frost_giant": {"abilities": ["frost_sweep"]}
+  },
+  "units": [
+    {"id": "fire_archer", "name": "Cruth Fire Archer", "faction": "cruths", "tier": 5, "attack": 14, "defense": 7, "minDamage": 7, "maxDamage": 11, "hitPoints": 42, "speed": 8, "moveRange": 4, "shots": 12, "attackType": "piercing", "cost": {"Gold": 575}, "abilities": ["fire_arrows"]},
+    {"id": "fire_archer_t4", "name": "Cruth Fire Archer", "faction": "cruths", "tier": 4, "attack": 10, "defense": 6, "minDamage": 3, "maxDamage": 7, "hitPoints": 30, "speed": 8, "moveRange": 4, "shots": 12, "attackType": "piercing", "cost": {"Gold": 305}, "abilities": ["fire_arrows"]},
+    {"id": "oasis_shaman", "name": "Oasis Shaman", "faction": "shariw", "tier": 4, "attack": 11, "defense": 6, "minDamage": 5, "maxDamage": 9, "hitPoints": 32, "speed": 8, "moveRange": 4, "shots": 12, "attackType": "magical", "cost": {"Gold": 425}, "abilities": ["ancestral_mark"]},
+    {"id": "rhino_rider", "name": "Rhino Rider", "faction": "shariw", "tier": 5, "attack": 14, "defense": 12, "minDamage": 8, "maxDamage": 14, "hitPoints": 65, "speed": 7, "moveRange": 6, "attackType": "physical", "cost": {"Gold": 675}, "abilities": ["rhino_charge"]},
+    {"id": "dust_sprite", "name": "Dust Sprite", "faction": "djinn_courts", "tier": 2, "attack": 6, "defense": 2, "minDamage": 2, "maxDamage": 4, "hitPoints": 9, "speed": 7, "moveRange": 4, "shots": 12, "attackType": "magical", "cost": {"Gold": 145}, "abilities": []},
+    {"id": "wind_stalker", "name": "Wind Stalker", "faction": "djinn_courts", "tier": 3, "attack": 10, "defense": 5, "minDamage": 4, "maxDamage": 7, "hitPoints": 22, "speed": 8, "moveRange": 5, "attackType": "physical", "cost": {"Gold": 235}, "abilities": []}
+  ],
+  "abilities": [
+    {"id": "fire_arrows", "name": "Fire Arrows", "kind": "active", "targeting": "enemy", "attack": "shot", "range": 20, "shot_interval": 3,
+     "description": "On every third arrow, ignite a line of three hexes through the target. Enemies take 5 damage on entry or turn start through the next round.",
+     "effects": [{"type": "zone", "zone": "fire", "shape": "line", "length": 3, "rounds": 1, "damage": 5, "on_enter": true, "on_start": true}]},
+    {"id": "knight_charge", "name": "Charge", "kind": "active", "targeting": "enemy", "attack": "strike", "cooldown": 2,
+     "effects": [{"type": "charge"}]},
+    {"id": "rhino_charge", "name": "Heavy Charge", "kind": "active", "targeting": "enemy", "attack": "strike", "cooldown": 2,
+     "effects": [{"type": "charge"}, {"type": "push", "distance": 2}]},
+    {"id": "chain_lightning", "name": "Chain Lightning", "kind": "active", "targeting": "enemy", "attack": "strike", "cooldown": 2,
+     "effects": [{"type": "chain"}]}
+  ]
+}

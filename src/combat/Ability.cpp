@@ -304,10 +304,15 @@ AbilityEffect effectFrom(const json& j, const AbilityDef& def, const std::map<st
         if (e.aroundCaster && e.radius < 1) throw Bad{at + "radius: around the caster needs a radius of 1 or more"};
         if (!e.aroundCaster && (e.radius != 0 || def.target != T::Enemy))
             throw Bad{at + "type: a mark needs targeting enemy (or an attack), or \"around\": \"caster\""};
+    } else if (type == "charge" || type == "chain") {
+        if (def.attack != AbilityDef::Attack::Strike || e.minLevel != 1 || def.rollDie)
+            throw Bad{at + "type: " + type + " needs a level-one strike without a roll"};
+        e.type = type == "charge" ? AbilityEffect::Type::Charge : AbilityEffect::Type::Chain;
     } else if (type == "zone") {
         needKind(AbilityDef::Kind::Active);
-        if (def.target != T::Hex && def.target != T::EmptyHex && def.target != T::Self && def.target != T::None)
-            throw Bad{at + "type: a zone needs targeting hex, empty_hex, self or none"};
+        if (def.target != T::Hex && def.target != T::EmptyHex && def.target != T::Self && def.target != T::None
+            && def.attack != AbilityDef::Attack::Shot)
+            throw Bad{at + "type: a zone needs targeting hex, empty_hex, self, none or a shot at an enemy"};
         e.type = AbilityEffect::Type::Zone;
         e.zone = textField(j, "zone", at, true);
         if (e.zone.empty()) throw Bad{at + "zone: is empty"};
@@ -324,6 +329,7 @@ AbilityEffect effectFrom(const json& j, const AbilityDef& def, const std::map<st
         else if (!shape.empty()) throw Bad{at + "shape: must be single, line, ring or area"};
         if (first && j.contains("shape") && e.shape != first->shape) throw Bad{at + "shape: a zone keeps its first shape"};
         if (first) e.shape = first->shape;
+        e.shotLine = def.attack == AbilityDef::Attack::Shot && e.shape == AbilityEffect::Shape::Line;
         e.length = intField(j, "length", e.shape == AbilityEffect::Shape::Line ? (first ? 0 : -1) : 0, at);
         if (e.shape == AbilityEffect::Shape::Line && !first && e.length < 1) throw Bad{at + "length: a line needs a length of 1 or more"};
         if (e.length < 0) throw Bad{at + "length: must be 0 or more"};
@@ -432,6 +438,11 @@ AbilityDef abilityFrom(const json& j, const std::map<std::string, ObstacleKind>*
     } else {
         for (const char* key : {"targeting", "range", "cooldown", "unengaged", "ends_turn", "roll", "encounter", "attack"})
             if (j.contains(key)) throw Bad{std::string(key) + ": only an active ability has this"};
+    }
+    if (j.contains("shot_interval")) {
+        def.shotInterval = intField(j, "shot_interval", 0, "");
+        if (def.attack != AbilityDef::Attack::Shot || def.shotInterval < 1)
+            throw Bad{"shot_interval: needs a shot and a positive interval"};
     }
     if (!j.contains("effects") || !j.at("effects").is_array() || j.at("effects").empty())
         throw Bad{"effects: needs at least one effect"};

@@ -118,6 +118,11 @@ struct CombatUnit {
         bool untilStrike = false;
     };
     std::vector<Status> statuses;
+    bool ancestralMark() const {
+        for (const auto& s : statuses) if (s.id == "ancestral_mark") return true;
+        return false;
+    }
+    bool flies() const { return type->hasAbility("flight"); }
     StatMods statusMods() const {
         if (statuses.empty()) return {};
         StatPool pool;

@@ -25,18 +25,24 @@
 //       battle by each side, the share of battles it was used in at all, and,
 //       of the carriers' turns it was not used on, why (BattleLab's AbilityUse).
 //
+//   battle_sim <data_dir> outcomes|tactics|trace '<army>' '<guards>' [runs] [options]
+//       One JSON record per battle. Tactics adds paired continuations to
+//       outcomes. Trace also includes each board, scored choice and event.
+//       See scripts/elite_trials.py and reports/elite-trials/README.md.
+//
 // Armies are CombatSession's JSON: [{"id": "woad_runner", "count": 20},
 //   {"id": "ushari", "level": 3, "companion": true},
 //   {"class": "cruth_defender", "level": 2, "branches": ["wall"]}]   (ArmyRule: 7 slots)
 // Options: --seed N (default 1)   --layout <combat_layouts.json id> (default field)
 //          --abilities <file> --classes <file>   read on top of the data dir
 //          --layouts <file>   layouts read instead of the data dir's (same schema)
-//          --repeats N (worth)
+//          --repeats N (worth, tactics, trace)
 // Default runs: 200 (each way with --swap or worth).
 #include "combat_session.h"
 #include "combat/BattleLab.h"
 #include "combat/Skirmish.h"
 #include "combat/CombatAI.h"
+#include "tactics_trial.h"
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
@@ -55,6 +61,7 @@ int usage() {
                  "       battle_sim <data_dir> arena [runs per side, default 20] [--seed N]\n"
                  "       battle_sim <data_dir> mirror '<army>' [runs] [...]\n"
                  "       battle_sim <data_dir> abilities '<army>' '<guards>' [runs] [...]\n"
+                 "       battle_sim <data_dir> tactics|outcomes|trace '<army>' '<guards>' [runs] [--repeats N] [...]\n"
                  "       battle_sim <data_dir> worth '<base army>' '<class entry>' [runs] [--repeats N] [...]\n";
     return 2;
 }
@@ -200,6 +207,21 @@ int main(int argc, char** argv) {
         if (!shape && layoutId != "field") { std::cerr << "Unknown combat layout: " << layoutId << "\n"; return 1; }
         const CombatLayout layout = shape ? *shape : CombatLayout::field();
         std::string error;
+
+        if (args[1] == "tactics" || args[1] == "outcomes" || args[1] == "trace") {
+            if (args.size() < 4) return usage();
+            CombatArmy a, b;
+            if (auto err = buildArmy(CombatSession::army_spec(Json::parse(args[2])), resources, true, a)) throw std::runtime_error(*err);
+            if (auto err = buildArmy(CombatSession::army_spec(Json::parse(args[3])), resources, false, b)) throw std::runtime_error(*err);
+            const int runs = args.size() > 4 ? std::stoi(args[4]) : 1;
+            for (int i = 0; i < runs; ++i) {
+                std::cout.setstate(std::ios::failbit);
+                const auto row = TacticsTrial::play(resources, a, b, layout, seed + i, args[1] == "outcomes" ? 0 : repeats, args[1] == "trace");
+                std::cout.clear();
+                std::cout << row.dump() << '\n';
+            }
+            return 0;
+        }
 
         if (worthMode) {
             const ArmySpec base = CombatSession::army_spec(Json::parse(args[2]));

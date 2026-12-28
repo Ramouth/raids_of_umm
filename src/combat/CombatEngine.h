@@ -38,6 +38,10 @@ struct DamageRange {
  * range spans "target took the high roll" .. "target took the low roll".
  */
 struct AttackPreview {
+    struct Secondary { int index; DamageRange damage; };
+    std::vector<Secondary> secondary;
+    bool ancestralMark = false;
+    int chargePct = 0;
     bool        valid       = false;  // target exists, alive, and legally attackable now
     int         doubleStrikePct = 0;  // follow-up chance if both stacks survive
     bool        ranged      = false;  // shot (no retaliation) vs melee strike
@@ -113,6 +117,7 @@ public:
         int         hp        = 0;
         int         maxHp     = 0;
         bool        fieldwork = false;   // built by the player (removable while deploying)
+        TurnSlot pillarOwner{false, -1};
     };
     const std::vector<Obstacle>& obstacles() const { return m_obstacles; }
     std::vector<Obstacle> fieldworks() const;
@@ -332,9 +337,14 @@ public:
     // previewAttack(target, from) without the legality check (no path search):
     // only for hexes already taken from attackHexesFor()/the current hex.
     // `mode`: Normal = a shot if it can shoot from there, Melee = a strike,
-    // Shot = an attack ability's own shot (no ammunition needed).
+    // Shot = an ability shot (uses ammunition when shotInterval is set).
     enum class StrikeMode { Normal, Melee, Shot };
-    AttackPreview previewAttackUnchecked(int targetIndex, HexCoord from, StrikeMode mode = StrikeMode::Normal) const;
+    AttackPreview previewAttackUnchecked(int targetIndex, HexCoord from, StrikeMode mode = StrikeMode::Normal,
+                                         const AbilityDef* skill = nullptr) const;
+    std::vector<HexCoord> stonewallCells() const;
+    bool stormReach(HexCoord from, HexCoord to) const;
+    // Hexes the unit can reach, ignoring its own starting position.
+    std::vector<HexCoord> reachableFor(const CombatUnit& unit, int distance = -1) const;
 
     // Damage bounds for `attacker` striking `defender` with the current stats
     // (defending bonus, item bonuses, bypass).  `pinned` applies the ×1.5.
@@ -578,7 +588,11 @@ private:
     void resolveAttackOn(bool targetIsPlayer, int targetIndex);
     // The blow itself: the attack, a marker's punishment, the retaliation. False
     // = not a living target (nothing happened). Does not advance.
-    bool strikeOnce(bool targetIsPlayer, int targetIndex, StrikeMode mode, bool followUp = false, const std::string& abilityId = {});
+    bool strikeOnce(bool targetIsPlayer, int targetIndex, StrikeMode mode, bool followUp = false, const AbilityDef* skill = nullptr);
+    int chargeBonus(const AbilityDef* skill, HexCoord from, const CombatUnit& target, int walked) const;
+    std::vector<AttackPreview::Secondary> secondaryHits(const CombatUnit& attacker, int primary, bool chain) const;
+    void resolveSweep(const CombatUnit& attacker, int primary, bool chain, bool retaliation);
+    void expirePillars();
     // Hit and run (strike_and_return) after a walk-and-strike; forgets the origin.
     void strikeReturn();
     // A marked attacker that struck someone else: its marker strikes it (see "mark").
@@ -663,8 +677,6 @@ private:
     // now (hexes after its own, ending on `to`; empty if there is none).
     std::vector<HexCoord> walkTo(const CombatUnit& unit, HexCoord to) const;
 
-    // Hexes `unit` can walk to (same rules as reachableTiles), ignoring `self`.
-    std::vector<HexCoord> reachableFor(const CombatUnit& unit, int distance = -1) const;
     bool stopsWalk(const CombatUnit& unit, HexCoord at) const;
 
 
