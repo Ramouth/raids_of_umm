@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faction balance · Army mixes</title>
+<link rel="stylesheet" href="report.css">
+<main>
+<header>
+  <div><small>Raids of Umm · Elite trials</small><h1>Faction balance</h1>
+    <p>Six troop lineups per faction · Three maps · Both starting sides</p></div>
+  <div class="buttons" id="budget" aria-label="Army budget"></div>
+</header>
+<div class="line">
+  <div class="buttons" id="rules" aria-label="Simulation rules">
+    <button aria-pressed="true" data-rules="base">Baseline</button>
+    <button aria-pressed="false" data-rules="trial">Combined trial</button>
+  </div>
+  <div id="change" aria-live="polite"></div>
+</div>
+<p id="notes" class="note"></p>
+<div class="line"><h2 id="score"></h2>
+  <div class="key"><span class="low">Below 45%</span><span class="ok">45–55%</span><span class="high">Above 55%</span></div>
+</div>
+<p id="flags" aria-live="polite"></p>
+<div class="scroll"><table id="board" aria-label="Win rate of the row faction against the column faction"></table></div>
+<p class="note">Read across a row. Select a percentage to inspect that matchup, or a faction name to include every opponent. Colours use unrounded results.</p>
+<details>
+  <summary id="weakTitle"></summary>
+  <p>These armies win fewer than half their games against each of the six factions. Choose one to see its counts and stack performance.</p>
+  <div id="weak"></div>
+</details>
+<section>
+  <div class="line"><h2 id="title"></h2><button class="soft" id="clear">All opponents</button></div>
+  <p id="summary"></p>
+  <div class="scroll"><table id="mixes" aria-label="Troops in each army and their win rate"></table></div>
+  <p id="explain" class="note"></p>
+  <h2 id="units"></h2>
+  <p>Stack performance across all opponents for the selected army. Choose a lineup above to change the stack breakdown.</p>
+  <div class="scroll"><table id="stacks" aria-label="Influence of individual stacks"></table></div>
+  <p class="note">Damage shares use the combat log’s credited damage. Delayed zones such as Blight are excluded here. See the Veined report for Blight hits.</p>
+</section>
+<footer><a href="../veined/index.html">Veined unit effects ↗</a><a href="README.md">Findings and method</a><a id="matchlink" href="matchups.csv">Matchups CSV</a><a href="rosters.csv">Army counts CSV</a><a id="stacklink" href="stacks.csv">Stacks CSV</a></footer>
+</main>
+<script src="data.js"></script>
+<script src="candidate/data.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+const names={cruths:"Cruths",symmachy:"Symmachy",shariw:"Shariw",djinn_courts:"Djinn Courts",giantkin:"Giantkin",below:"Veined",reedfolk:"Reedfolk"};
+let league=baseline;
+const factions=Object.keys(baseline.roster);
+const pct=x=>x.toFixed(1)+"%", num=x=>x.toLocaleString("en-US");
+const shade=x=>x<45?"low":x>55?"high":"ok";
+const rate=r=>100*r.wins/r.games;
+const sum=(list,field)=>list.reduce((v,r)=>v+r[field],0);
+const cell=(x,b="")=>'<td class="'+shade(x)+'">'+(b?'<button '+b+'>'+pct(x)+'</button>':pct(x))+'</td>';
+let budget=5000, faction="djinn_courts", foe="", mix=4;
+function render(){
+  const rows=league.summary.filter(r=>r.budget===budget);
+  const pairs=league.matchups.filter(r=>r.budget===budget);
+  const isTrial=league===candidate;
+  for(const node of el("rules").children) node.setAttribute("aria-pressed",(node.dataset.rules==="trial")===isTrial);
+  el("matchlink").href=(isTrial?"candidate/":"")+"matchups.csv";
+  el("stacklink").href=(isTrial?"candidate/":"")+"stacks.csv";
+  el("notes").textContent=isTrial?"Skybreak alongside Storm Bolt · Rider 4–7 · Painted Blade 3–7 · Vein Hunter 8–12 · Spore Burst 18 impact, 10 splash. Prices and counts stay fixed.":"Blood Frenzy enabled. Switch to the combined trial to see the same armies with five proposed changes.";
+  const inRange=rows.filter(r=>rate(r)>=45&&rate(r)<=55).length;
+  const struggling=league.mixes.filter(r=>r.budget===budget&&r.trails_all===1).length;
+  el("change").textContent=inRange+" of 7 faction averages in range · "+struggling+" of 42 armies trail all six rivals";
+  el("weakTitle").textContent="Inspect the "+struggling+" armies that trail all six opponents";
+  el("weak").innerHTML=league.mixes.filter(r=>r.budget===budget&&r.trails_all===1).sort((a,b)=>rate(a)-rate(b)).map(r=>{
+    const f=r.faction, c=league.counts.find(x=>x.budget===budget&&x.faction===f&&x.mix===r.mix);
+    const stack=league.roster[f].reduce((a,b)=>a.price*c["t"+a.tier]>=b.price*c["t"+b.tier]?a:b);
+    return '<button class="soft" data-f="'+f+'" data-m="'+r.mix+'"><b>'+names[f]+' · '+(r.mix?"Mix "+r.mix:"Original")+
+      ' · '+pct(rate(r))+'</b><br>Largest spend · '+stack.name+'</button>';
+  }).join("");
+  el("budget").innerHTML=[5000,10000].map(b=>'<button aria-pressed="'+(b===budget)+'" data-b="'+b+'">'+num(b)+' gold</button>').join("");
+  el("score").textContent=sum(rows,"in_band")/2+" of "+pairs.length/2+" matchups in range";
+  const trail=rows.filter(r=>r.trailing===6).map(r=>names[r.faction]);
+  const lead=rows.filter(r=>pairs.filter(p=>p.faction===r.faction).every(p=>rate(p)>50)).map(r=>names[r.faction]);
+  el("flags").textContent=num(pairs[0].games)+" battles per matchup. "+
+    (trail.length?"Below 50% against all six — "+trail.join(", ")+". ":"No faction trails every opponent. ")+
+    (lead.length?"Above 50% against all six — "+lead.join(", ")+".":"");
+  el("board").innerHTML="<thead><tr><th>Faction</th><th>Overall</th>"+factions.map(f=>"<th>"+names[f]+"</th>").join("")+
+    "<th>In range</th></tr></thead><tbody>"+rows.map(r=>{
+    const f=r.faction, attr='data-f="'+f+'"';
+    return '<tr class="'+(f===faction?'on':'')+'"><th><button '+attr+'>'+names[f]+"</button></th>"+cell(rate(r),attr)+
+      factions.map(g=>g===f?"<td>—</td>":cell(rate(pairs.find(p=>p.faction===f&&p.opponent===g)),
+      attr+' data-foe="'+g+'" aria-pressed="'+(f===faction&&foe===g)+'"')).join("")+"<td>"+r.in_band+" / 6</td></tr>";
+  }).join("")+"</tbody>";
+  const selected=r=>r.faction===faction&&r.budget===budget;
+  const overall=foe?pairs.find(r=>selected(r)&&r.opponent===foe):rows.find(selected);
+  const units=league.roster[faction], options=league.mixes.filter(selected);
+  el("title").textContent=names[faction]+" vs "+(names[foe]||"all opponents");
+  el("clear").hidden=!foe;
+  el("summary").textContent=num(overall.wins)+" wins in "+num(overall.games)+" battles · "+pct(rate(overall))+
+    (foe?" · Approximate 95% margin of ±"+overall.half_width_pp.toFixed(1)+" percentage points for these armies.":" · Each opposing lineup has equal weight.");
+  const counts=m=>league.counts.find(r=>selected(r)&&r.mix===m);
+  el("mixes").innerHTML="<thead><tr><th>Army</th>"+units.map(u=>"<th>"+u.name+"</th>").join("")+
+    "<th>Wins</th><th>Win rate</th><th>Below 50%</th></tr></thead><tbody>"+options.map(r=>{
+    const m=r.mix, team=counts(m), results=league.details.filter(s=>selected(s)&&s.mix===m);
+    const view=foe?results.find(s=>s.opponent===foe):r;
+    return '<tr class="'+(m===mix?'on':'')+'"><th><button data-m="'+m+'" aria-pressed="'+(m===mix)+'">'+(m?"Mix "+m:"Original")+
+      "</button></th>"+units.map((u,i)=>"<td>"+(team["t"+(i+1)]||"—")+"</td>").join("")+
+      "<td>"+num(view.wins)+" / "+num(view.games)+"</td>"+cell(rate(view))+"<td>"+results.filter(s=>rate(s)<50).length+" / 6</td></tr>";
+  }).join("")+"</tbody>";
+  el("explain").textContent="Numbers under unit names are troop counts. Each mix targets a different tier where prices allow. The last column always counts all six opponents.";
+  const stats=league.stacks.filter(r=>selected(r)&&r.mix===mix);
+  el("units").textContent=names[faction]+" · "+(mix?"Mix "+mix:"Original")+" · "+num(budget)+" gold";
+  el("stacks").innerHTML="<thead><tr><th>Unit</th><th>Gold</th><th>Budget</th><th>Damage / game</th><th>Damage share</th><th>Taken share</th><th>Dead by round 2</th></tr></thead><tbody>"+
+    units.map((u,i)=>{
+      const r=stats.find(s=>s.unit===u.id), cost=counts(mix)["t"+(i+1)]*u.price;
+      return "<tr><th>"+u.name+"</th>"+(!r?'<td colspan="6">Absent</td>':"<td>"+num(cost)+"</td><td>"+pct(100*cost/budget)+"</td><td>"+
+        (r.dealt/r.games).toFixed(1)+"</td><td>"+pct(100*r.dealt/sum(stats,"dealt"))+"</td><td>"+pct(100*r.taken/sum(stats,"taken"))+
+        "</td><td>"+pct(100*r.dead2/r.games)+"</td>")+"</tr>";
+    }).join("")+"</tbody>";
+}
+el("budget").onclick=e=>{if(e.target.dataset.b){budget=+e.target.dataset.b;render()}};
+el("rules").onclick=e=>{if(e.target.dataset.rules){league=e.target.dataset.rules==="base"?baseline:candidate;render()}};
+el("weak").onclick=e=>{
+  const d=e.target.closest("button")?.dataset;
+  if(d){faction=d.f;foe="";mix=+d.m;render();el("title").scrollIntoView({block:"start"})}
+};
+el("board").onclick=e=>{const d=e.target.dataset;if(d.f){faction=d.f;foe=d.foe||"";mix=0;render()}};
+el("mixes").onclick=e=>{const n=e.target.closest('tr')?.querySelector("button")?.dataset.m;if(n!==undefined){mix=+n;render()}};
+el("clear").onclick=()=>{foe="";render()};
+render();
+</script>
+</html>

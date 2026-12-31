@@ -1,0 +1,15 @@
+budget,faction,games,wins,rate,in_band,trailing,below_45,weakest,strongest
+5000,cruths,10368,5483,52.8839,3,3,1,giantkin,shariw
+5000,symmachy,10368,4822,46.5085,4,4,2,giantkin,shariw
+5000,shariw,10368,4984,48.071,3,4,2,cruths,giantkin
+5000,djinn_courts,10368,4830,46.5856,3,4,2,cruths,symmachy
+5000,giantkin,10368,5823,56.1632,1,2,1,shariw,reedfolk
+5000,below,10368,5392,52.0062,4,1,1,giantkin,djinn_courts
+5000,reedfolk,10368,4954,47.7816,4,3,1,giantkin,shariw
+10000,cruths,10368,5908,56.983,2,1,0,reedfolk,djinn_courts
+10000,symmachy,10368,4965,47.8877,5,4,1,cruths,reedfolk
+10000,shariw,10368,5252,50.6559,4,3,1,cruths,giantkin
+10000,djinn_courts,10368,5005,48.2735,3,4,2,cruths,giantkin
+10000,giantkin,10368,4522,43.615,2,5,3,djinn_courts,reedfolk
+10000,below,10368,5590,53.9159,5,1,0,cruths,djinn_courts
+10000,reedfolk,10368,5046,48.669,5,3,1,giantkin,shariw
