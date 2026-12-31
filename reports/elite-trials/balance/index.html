@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faction balance · Elite troop trials</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--panel:#17272e;--rule:#354950;--muted:#b3c5ca;--gold:#eec179;--water:#96d6e5}
+body{margin:auto;max-width:1280px;padding:32px clamp(14px,4vw,60px);background:radial-gradient(ellipse at 18% 0%,#1d3038,transparent 58%),#101a20;color:#f4efe4;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,footer,.line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+h1,h2{font:normal clamp(31px,4vw,46px)/1.15 Georgia,serif;margin:4px 0}
+h2{font-size:26px}p{margin:6px 0;color:var(--muted)}
+small,th,label{font:650 11px/1.4 system-ui;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+a,small,#score{color:var(--gold);text-underline-offset:4px}
+select{font:500 14px system-ui;color:inherit;border:1px solid var(--rule);border-radius:5px;background:var(--panel);padding:8px;margin-left:8px;cursor:pointer}
+section{padding:18px;background:var(--panel);border:1px solid var(--rule);border-radius:7px;margin:18px 0}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:separate;border-spacing:3px;text-align:right;font-size:14px}
+td,th{padding:8px;text-align:right;white-space:nowrap}
+td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:var(--panel);z-index:1}
+#matrix td{padding:0;text-align:center;border-radius:4px}
+#matrix td:first-child{text-align:left}
+#matrix th{text-align:center}
+#matrix th:first-child{text-align:left}
+#matrix td:nth-child(2){font-weight:700;color:var(--gold)}
+button{font:inherit;color:inherit;cursor:pointer;border:none;background:none;width:100%;padding:11px 8px;text-align:inherit;border-radius:4px}
+button:hover,:focus-visible{outline:2px solid var(--water);outline-offset:-2px}
+button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--gold)}
+#score{font:normal 32px Georgia,serif}
+#fields{color:var(--water);font-size:14px;margin:10px 0}
+#stacks td{border-top:1px solid var(--rule)}
+#stacks td:nth-child(3){color:var(--water)}
+footer{justify-content:flex-start;gap:16px}
+.note,footer{font-size:13px}
+@media(max-width:650px){body{padding-top:16px}section{padding:10px}button{padding:10px 5px}table{font-size:13px}th{font-size:10px}td,th{padding:6px}}
+</style>
+<body>
+<header>
+ <div><small>Raids of Umm’Natur &nbsp; / &nbsp; Elite troop trials</small><h1>Faction balance</h1></div>
+ <label>Battlefield<select id="field"><option value="">All fields</option></select></label>
+</header>
+<p id="sample"></p>
+<section>
+ <div class="line"><h2>Win rates by opponent</h2><span class="note"><span style="color:#9fe0c0">Above 50%</span> &nbsp; / &nbsp; <span style="color:#ffb198">Below 50%</span></span></div>
+ <p>Read across each row. Select a percentage to inspect that army’s performance below. The overall column weights all opponents equally.</p>
+ <div class="scroll"><table id="matrix"></table></div>
+</section>
+<section aria-live="polite">
+ <div class="line"><h2 id="focus"></h2><div id="score"></div></div>
+ <p id="fields"></p>
+ <div class="scroll"><table>
+ <thead><tr><th>Stack</th><th>Gold share</th><th>Damage dealt</th><th>Damage taken</th><th>Out by round 2</th></tr></thead>
+ <tbody id="stacks"></tbody></table></div>
+ <p class="note">Damage columns show each stack’s share of its army’s total. The last column shows how often the entire stack died by the end of round two. Select the reverse matchup to see the other army.</p>
+</section>
+<p class="note">Fixed AI armies, five stacks and 5,000 gold each. Both sides use the same set of seeds. These experimental rosters include <a href="../symmachy-diagnosis/index.html#line10_ice">Symmachy’s 10 HP spearmen and two Knights</a> and <a href="../shariw/index.html">Shariw’s shared mark and two-hex push</a>.</p>
+<footer><a href="games.csv" download>Winners ↓</a><a href="matchups.csv" download>Matchups ↓</a><a href="stacks.csv" download>Stack records ↓</a></footer>
+<script src="data.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+const names={cruths:"Cruths",symmachy:"Symmachy",shariw:"Shariw",giantkin:"Giantkin",djinn_courts:"Djinn Courts",below:"The Veined",reedfolk:"Reedfolk",field:"Open Field",narrow_ford:"Narrow Ford",broken_ground:"Broken Ground"};
+const num=n=>n.toLocaleString("en-US");
+const pct=(n,total)=>total?(100*n/total).toFixed(2)+"%":"—";
+const sum=(list,k)=>list.reduce((v,r)=>v+r[k],0);
+const groups=(army,opp,layout)=>trial.groups.filter(g=>(!layout||g.layout===layout)&&
+ ((g.player===army&&(!opp||g.enemy===opp))||(g.enemy===army&&(!opp||g.player===opp))));
+function record(army,opp,layout){
+ const rows=groups(army,opp,layout),games=sum(rows,"games");
+ const wins=rows.reduce((n,r)=>n+(r.player===army?r.wins:r.games-r.wins),0);
+ return {wins,games,rate:wins/games,label:pct(wins,games)};
+}
+for(const key of trial.layouts) el("field").add(new Option(names[key],key));
+const order=Object.keys(trial.roster).sort((a,b)=>record(b).wins-record(a).wins);
+let selected=order[0],opponent="";
+function details(){
+ const field=el("field").value, result=record(selected,opponent,field);
+ el("focus").textContent=names[selected]+" vs "+(opponent?names[opponent]:"all opponents");
+ el("score").textContent=num(result.wins)+" / "+num(result.games)+" · "+result.label;
+ el("fields").textContent=trial.layouts.map(k=>names[k]+"  "+record(selected,opponent,k).label).join("   ·   ");
+ const stats=groups(selected,opponent,field).flatMap(r=>r.units).filter(s=>s.faction===selected);
+ el("stacks").replaceChildren();
+ for(const unit of trial.roster[selected]){
+  const rows=stats.filter(s=>s.unit===unit.id);
+  const row=el("stacks").insertRow();
+  for(const value of [unit.count+" × "+unit.name,pct(unit.price*unit.count,5000),pct(sum(rows,"dealt"),sum(stats,"dealt")),
+                    pct(sum(rows,"taken"),sum(stats,"taken")),pct(sum(rows,"dead2"),result.games)]) row.insertCell().textContent=value;
+ }
+}
+function render(){
+ const field=el("field").value, sample=record(order[0],order[1],field),matrix=el("matrix");
+ el("sample").textContent=num(sample.games*order.length*(order.length-1)/2)+" AI battles · "+num(sample.games)+" per matchup · Both starting sides · Seeds "+trial.seed+"–"+(trial.seed+trial.runs-1);
+ matrix.innerHTML="<thead><tr>"+["Army","Overall",...order.map(k=>names[k])].map(t=>"<th>"+t+"</th>").join("")+"</tr></thead>";
+ const body=matrix.createTBody();
+ for(const army of order){
+  const row=body.insertRow();
+  row.insertCell().textContent=names[army];
+  for(const foe of ["",...order]){
+   const cell=row.insertCell();
+   if(foe===army){cell.textContent="—";continue}
+   const r=record(army,foe,field),button=document.createElement("button");
+   if(foe){
+    const color=r.rate>.5?"64,155,119":"207,103,75";
+    cell.style.background="rgba("+color+","+Math.min(.7,1.5*Math.abs(r.rate-.5))+")";
+   }
+   button.textContent=r.label;
+   button.setAttribute("aria-label",names[army]+" vs "+(names[foe]||"all opponents")+" "+r.label);
+   button.setAttribute("aria-pressed",selected===army&&opponent===foe);
+   button.onclick=()=>{
+    selected=army;opponent=foe;
+    matrix.querySelector('[aria-pressed=true]').setAttribute("aria-pressed",false);
+    button.setAttribute("aria-pressed",true);details();
+   };
+   cell.append(button);
+  }
+ }
+ details();
+}
+el("field").onchange=render;
+render();
+</script>
+</body>
+</html>
