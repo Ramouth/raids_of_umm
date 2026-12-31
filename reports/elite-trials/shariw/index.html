@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shariw · Oasis Shaman and Rhino Rider</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#101a20;--surface:#17272e;--rule:#344850;--ink:#f4efe4;--dim:#b1c3c8;--gold:#eec179;--water:#96d6e5;--green:#99d9b8;--red:#f0a58b}
+body{margin:auto;max-width:1360px;padding:32px clamp(14px,4vw,60px);background:radial-gradient(ellipse at 18% 0%,#1d3038,transparent 58%),var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,nav,footer,.line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+h1,h2{font:normal clamp(31px,4vw,46px)/1.15 Georgia,serif;margin:4px 0}
+h2{font-size:25px}p{margin:6px 0;color:var(--dim)}
+small,th,label{font:650 11px/1.4 system-ui;letter-spacing:1px;text-transform:uppercase;color:var(--dim)}
+a,small,.gold{color:var(--gold);text-underline-offset:4px}
+nav{justify-content:flex-start;padding:15px 0;border-block:1px solid var(--rule);margin:18px 0}
+select{font:500 14px system-ui;color:var(--ink);border:1px solid var(--rule);border-radius:5px;background:var(--surface);padding:8px;cursor:pointer}
+label{display:flex;align-items:center;gap:7px}
+:focus-visible{outline:2px solid var(--water);outline-offset:3px}
+#count{margin-left:auto;font-size:14px;color:var(--dim)}
+main{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+section{padding:18px;min-width:0;background:var(--surface);border:1px solid var(--rule);border-radius:7px}
+.wide{grid-column:1/-1}
+.stat{font:normal 33px/1 Georgia,serif;color:var(--gold)}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+td,th{text-align:right;padding:9px 7px;border-bottom:1px solid var(--rule)}
+th{font-size:10px;letter-spacing:.7px}
+td:first-child,th:first-child{text-align:left;padding-left:0}
+td:last-child,th:last-child{padding-right:0}
+tr:last-child td{border-bottom:0}
+tr.selected{background:#243941;color:var(--gold)}
+button{font:inherit;color:inherit;padding:0 6px;border:0;background:none;text-align:left;cursor:pointer}
+#cases tr{cursor:pointer}#cases tr:hover{background:#263a43}
+.positive{color:var(--green)}.negative{color:var(--red)}
+.bar{height:5px;width:100%;border-radius:2px;background:#334851;margin-top:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--water)}
+.note,footer{font-size:13px}
+#mobile{display:none}
+#claims td:last-child,.metric{width:17%}
+footer{justify-content:flex-start;margin:22px 0}
+@media(max-width:930px){main{grid-template-columns:1fr}#count{margin-left:0}}
+@media(max-width:620px){
+ body{padding-top:16px}nav{gap:7px}label{flex-direction:column;align-items:flex-start}
+ select{font-size:13px;padding:7px 4px}section{padding:12px}
+ #rules tr>:nth-child(n+5){display:none}
+ #mobile{display:block;color:var(--water)}
+ #unit-table{min-width:550px}
+ #unit-table tr>:first-child{position:sticky;left:0;background:var(--surface)}
+ td,th{padding:8px 4px}
+ h2{font-size:22px}.stat{font-size:28px}
+}
+</style>
+<body>
+<header>
+ <div><small>Raids of Umm’Natur &nbsp; / &nbsp; Shariw · Tiers 4 and 5</small>
+ <h1>Oasis Shaman &amp; Rhino Rider</h1></div>
+ <a href="../symmachy-diagnosis/index.html">Symmachy trials ↗</a>
+</header>
+<nav aria-label="Battle filters">
+ <label>Opponent <select id="opponent"><option value="">All opponents</option></select></label>
+ <label>Field <select id="layout"><option value="">All fields</option></select></label>
+ <label>Start <select id="seat"><option value="">Both sides</option><option value="player">Player side</option><option value="enemy">Enemy side</option></select></label>
+ <span id="count"></span>
+</nav>
+<main>
+ <section class="wide">
+  <div class="line"><h2>Which rule changes the outcome?</h2><span class="stat" id="rate"></span></div>
+  <p>Select a rule to see who spends the mark and which opponents benefit. Each comparison uses the same 5,000 gold army.</p>
+  <div class="scroll"><table id="rules">
+   <thead><tr><th>Rule</th><th>Wins</th><th>Win rate</th><th>Δ points</th><th>Marks used</th><th>Charges</th><th>Marked charges</th><th>Collisions</th></tr></thead>
+   <tbody id="cases"></tbody>
+  </table></div>
+  <p id="detail" aria-live="polite"></p>
+  <p class="note" id="mobile"></p>
+ </section>
+ <section>
+  <small>Tier 4 · Oasis Shaman</small>
+  <h2>Who spends the mark?</h2>
+  <p id="spending"></p>
+  <table><thead><tr><th>Stack</th><th>Hits</th><th>Share</th></tr></thead><tbody id="claims"></tbody></table>
+  <p class="note">A shot marks a surviving target for two of its turns. The next eligible direct hit gets +50% damage. The Shaman can use a previous mark and apply a fresh one on the same shot.</p>
+ </section>
+ <section>
+  <small>Tier 5 · Rhino Rider</small>
+  <h2>What happens on impact?</h2>
+  <p id="impact"></p>
+  <table><thead><tr><th>Opponent</th><th>Original</th><th>Selected</th><th>Δ points</th></tr></thead><tbody id="foes"></tbody></table>
+  <p class="note">Heavy Charge adds 10% per hex ridden, up to 50%. A blocked push adds another 25%, even if the victim moves partway. The Rider can charge on its first and fourth turns.</p>
+ </section>
+ <section class="wide">
+  <small>Original Shariw rules · 5,000 gold</small>
+  <h2>Unit weights</h2>
+  <div class="scroll"><table id="unit-table"><thead><tr><th>Stack</th><th>Gold</th><th>AI threat</th><th>Dealt</th><th>Taken</th><th>Wins without</th></tr></thead><tbody id="weights"></tbody></table></div>
+  <p class="note">Filters apply to the original lineup here. Each bar shows the stack’s share of the army total. The final column replays every battle with just that stack removed and its budget unspent. The effects overlap.</p>
+ </section>
+</main>
+<footer><a href="README.md">Findings</a><a href="comparisons.csv" download>Paired changes ↓</a><a href="groups.csv" download>Matchups ↓</a><a href="games.csv" download>Winners ↓</a><a href="weights.csv" download>Unit weights ↓</a></footer>
+<script src="data.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+const num=n=>n.toLocaleString("en-US");
+const pct=(n,d)=>d?(100*n/d).toFixed(2)+"%":"—";
+const sum=(list,key)=>list.reduce((v,r)=>v+r[key],0);
+const names={cruths:"Cruths",symmachy:"Symmachy",giantkin:"Giantkin",djinn_courts:"Djinn Courts",below:"The Veined",reedfolk:"Reedfolk",field:"Open Field",narrow_ford:"Narrow Ford",broken_ground:"Broken Ground"};
+const labels={current:"Open mark · push 2",reserved:"Rhino-only mark · push 2",push1:"Open mark · push 1",push3:"Open mark · push 3",no_mark:"No mark · push 2",no_charge:"Open mark · no charge"};
+const notes={current:"The next friendly direct hit can spend the mark. Heavy Charge pushes up to two hexes.",reserved:"Only a Rhino Rider can spend the mark, including with an ordinary strike. Other hits leave it available.",push1:"Heavy Charge pushes up to one hex. A collision needs that first hex to be blocked.",push3:"Heavy Charge pushes up to three hexes. A blocked third hex can trigger a collision.",no_mark:"The Shaman keeps the same magical shot and applies no marks.",no_charge:"The Rhino keeps its normal melee attack. It has no run-up, push or collision bonus."};
+const roster=trial.weights.slice(0,5);
+for(const key of trial.foes) el("opponent").add(new Option(names[key],key));
+for(const key of new Set(trial.groups.map(r=>r.layout))) el("layout").add(new Option(names[key],key));
+let chosen=trial.cases.includes(location.hash.slice(1))?location.hash.slice(1):"current";
+function delta(n,d){
+ return '<td class="'+(n>0?'positive':n<0?'negative':'')+'">'+(n>0?'+':'')+(100*n/d).toFixed(2)+'</td>';
+}
+function metric(n,d) {
+ return '<td class="metric">'+pct(n,d)+'<div class="bar"><i style="width:'+(d?100*n/d:0)+'%"></i></div></td>';
+}
+function render(){
+ const opponent=el("opponent").value,layout=el("layout").value,seat=el("seat").value;
+ const fits=(f,l,s)=>(!opponent||opponent===f)&&(!layout||layout===l)&&(!seat||seat===s);
+ const filtered=trial.groups.filter(r=>fits(r.opponent,r.layout,r.seat));
+ const rows=key=>filtered.filter(r=>r.case===key);
+ const original=rows("current"),selected=rows(chosen);
+ const n=sum(selected,"games"),base=sum(original,"wins"),total=k=>sum(selected,k);
+ el("count").textContent=num(n)+" battles per rule";
+ el("rate").textContent=pct(total("wins"),n);
+ el("cases").replaceChildren();
+ for(const key of trial.cases){
+  const list=rows(key),get=k=>sum(list,k),wins=get("wins");
+  const row=el("cases").insertRow();
+  row.classList.toggle("selected",chosen===key);
+  row.innerHTML='<td><button aria-pressed="'+(key===chosen)+'">'+labels[key]+'</button></td><td>'+num(wins)+'</td><td>'+pct(wins,n)+'</td>'+delta(wins-base,n)+
+    '<td>'+pct(get("mark_hits"),get("marks"))+'</td><td>'+num(get("rhino_charge"))+'</td><td>'+num(get("marked_charges"))+'</td><td>'+num(get("collisions"))+'</td>';
+  row.onclick=()=>{chosen=key;render();el("cases").querySelector('[aria-pressed=true]').focus({preventScroll:true})};
+ }
+ el("detail").textContent=notes[chosen];
+ el("mobile").textContent=num(total("rhino_charge"))+" charges · "+num(total("marked_charges"))+" on marked targets · "+num(total("collisions"))+" collisions";
+ el("spending").textContent=total("marks")?num(total("mark_hits"))+" of "+num(total("marks"))+" marks used. "+num(total("mark_pins"))+" of those hits also pinned the target.":"The Shaman’s mark is disabled in this trial.";
+ el("impact").textContent=total("rhino_charge")?num(total("rhino_pushes"))+" pushes moved a target. "+pct(total("collisions"),total("rhino_charge"))+" of charges met a block. A partial push counts in both.":"The Rhino uses ordinary strikes only.";
+ el("claims").replaceChildren();
+ el("weights").replaceChildren();
+ const weights=trial.weights.filter(w=>fits(w.player==="shariw"?w.enemy:w.player,w.layout,w.player==="shariw"?"player":"enemy"));
+ for(const unit of roster){
+  const hits=total("mark_hit_"+unit.id);
+  el("claims").insertRow().innerHTML='<td>'+unit.name+'</td><td>'+num(hits)+'</td>'+metric(hits,total("mark_hits"));
+  const stack=weights.filter(w=>w.id===unit.id);
+  el("weights").insertRow().innerHTML='<td>'+unit.count+' × '+unit.name+'</td>'+metric(unit.price*unit.count,5000)+
+    metric(stack.reduce((v,w)=>v+w.games*w.threat_share,0),n)+metric(sum(stack,"damage"),sum(weights,"damage"))+
+    metric(sum(stack,"taken"),sum(weights,"taken"))+'<td>'+pct(sum(stack,"without"),n)+'</td>';
+ }
+ el("foes").replaceChildren();
+ for(const f of new Set(selected.map(r=>r.opponent))){
+  const against=list=>list.filter(r=>r.opponent===f);
+  const count=sum(against(original),"games"),a=sum(against(original),"wins"),b=sum(against(selected),"wins");
+  el("foes").insertRow().innerHTML='<td>'+names[f]+'</td><td>'+pct(a,count)+'</td><td>'+pct(b,count)+'</td>'+delta(b-a,count);
+ }
+}
+for(const id of ["opponent","layout","seat"]) el(id).onchange=render;
+render();
+</script>
+</body>
+</html>
