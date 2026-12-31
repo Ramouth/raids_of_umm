@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit weights · Elite troop trials</title>
+<style>
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+:root { color-scheme:dark; --paper:#f3efe4; --gold:#efc37a; --air:#93d6e8; --mint:#95d6b8; --earth:#f3a78a; --muted:#a9bac0; --line:#33454e; --panel:#16252c }
+body { margin:auto; padding:32px clamp(16px,4vw,60px); max-width:1420px; background:radial-gradient(ellipse at 30% 0%, #1b2c33, transparent 62%),#0e181e; color:var(--paper); font:15px/1.5 system-ui,sans-serif; font-variant-numeric:tabular-nums }
+header,nav,.line,.filters,footer { display:flex; flex-wrap:wrap; align-items:center; gap:14px; justify-content:space-between }
+header { border-bottom:1px solid var(--line); padding-bottom:21px }
+h1,h2 { font:normal clamp(34px,4vw,50px)/1.1 Georgia,serif; margin:6px 0 }
+h2 { font-size:26px }
+p { margin:5px 0; color:var(--muted) }
+.kicker, label, th, .tier { font:650 11px/1.4 system-ui; letter-spacing:1.35px; text-transform:uppercase; color:var(--muted) }
+.kicker, .tier, a { color:var(--gold) }
+a { text-underline-offset:4px }
+#record { display:flex; gap:17px; align-items:center }
+#rate { color:var(--gold); font:normal 45px/1 Georgia,serif }
+#record p { margin:0 }
+nav { margin:17px 0 12px }
+.filters { gap:12px }
+label { display:flex; gap:8px; align-items:center }
+select,button { color:inherit; font:inherit; cursor:pointer; padding:0; border:0; background:none }
+select { font:500 14px system-ui; padding:7px; color:var(--paper); background:var(--panel); border:1px solid #485b63; border-radius:5px }
+button:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visible { outline:2px solid var(--air); outline-offset:2px }
+#opponents { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:8px; margin-bottom:16px }
+#compare { display:flex; flex-wrap:wrap; gap:4px 20px; margin:0 0 16px; font-size:14px; color:var(--muted) }
+#compare b { color:var(--paper); font-weight:550 }
+#compare .active b { color:var(--gold) }
+#burst { margin:8px 0 0; color:var(--air); font-size:14px }
+#opponents button { text-align:left; background:#192830; border:1px solid var(--line); padding:10px 14px; border-radius:6px; color:var(--muted); font-size:14px }
+#opponents button:hover { border-color:var(--gold) }
+#opponents button[aria-pressed=true] { border-color:var(--gold); color:var(--gold); background:#342f26 }
+#opponents strong { display:block; font-size:21px; font-weight:550; color:var(--paper); margin-top:1px }
+#opponents button[aria-pressed=true] strong { color:inherit }
+section { margin:0 0 24px }
+.panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden }
+table { width:100%; border-collapse:collapse; text-align:right }
+th { background:#1e3039; padding:14px 16px; vertical-align:bottom }
+td { padding:9px 16px; border-top:1px solid var(--line) }
+th:first-child,td:first-child { text-align:left }
+.unit { display:flex; align-items:center; gap:11px; text-align:left; width:100% }
+.sprite { flex:none; width:56px; height:56px; background-size:400% 400%; background-repeat:no-repeat }
+.unit strong { display:block; font-size:16px; font-weight:600 }
+.sub { display:block; margin-top:2px; font-size:13px; color:var(--muted) }
+.tier { margin-right:6px }
+#weights tr.selected { background:#22353c; box-shadow:inset 3px 0 var(--gold) }
+#weights tbody tr:hover { background:#263940; cursor:pointer }
+#weights .selected .unit strong { color:var(--gold) }
+.metric { min-width:105px; font-size:16px; width:12% }
+.track { height:4px; background:#34464e; border-radius:1px; margin-top:6px; display:block; overflow:hidden }
+.track i { display:block; height:100%; background:var(--tint) }
+.change { color:var(--mint); font-weight:650; white-space:nowrap }
+.negative { color:var(--earth) }
+#readout { padding:15px 20px; border-top:1px solid var(--line); background:#111e25 }
+#readout b { color:var(--paper); font-weight:550 }
+#readout p { margin:0 }
+.legend { font-size:14px; margin:10px 1px 0 }
+details { border-block:1px solid var(--line); margin-bottom:23px; padding:13px 0 }
+summary { color:var(--gold); cursor:pointer }
+details p { max-width:90ch; margin-top:12px }
+#levy h2 { margin-bottom:5px }
+#levy .panel { margin-top:13px }
+#levy td { padding-block:12px }
+#levy tbody tr:first-child { background:#1a2c34 }
+footer { font-size:13px; color:var(--muted) }
+footer a { margin-right:12px }
+@media(max-width:1060px) {
+  #opponents { grid-template-columns:repeat(4,1fr) }
+  th,td { padding:10px 8px }
+  .metric { min-width:76px }
+  .unit { gap:6px }
+  .sprite { width:44px; height:44px }
+  .unit strong { font-size:15px }
+}
+@media(max-width:850px) {
+  body { padding:21px 14px }
+  #weights thead { display:none }
+  #weights table, #weights tbody { display:block }
+  #weights tr { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:8px; border-top:1px solid var(--line) }
+  #weights tr:first-child { border-top:0 }
+  #weights td { border:none; display:block; width:auto; min-width:0; text-align:left; padding:6px 9px }
+  #weights td:first-child { grid-column:1/-1 }
+  #weights td[data-label]::before { content:attr(data-label); display:block; color:var(--muted); font:550 12px/1.45 system-ui; margin-bottom:2px }
+  .unit strong { font-size:17px }
+  .filters { flex-wrap:wrap; justify-content:flex-start }
+  #levy .panel { overflow-x:auto }
+  #levy table { min-width:520px }
+  #readout { padding:14px }
+  #rate { font-size:36px }
+}
+@media(max-width:580px) {
+  #opponents { grid-template-columns:repeat(2,1fr) }
+  #opponents button { display:flex; justify-content:space-between; align-items:center; padding:8px; font-size:13px }
+  #opponents button:first-child { grid-column:1/-1 }
+  #opponents strong { font-size:16px; margin:0 }
+  .filters label { flex-direction:column; align-items:flex-start; gap:4px }
+  .filters { gap:8px }
+  .metric { font-size:15px }
+  .change { font-size:14px }
+  #levy th:nth-child(2),#levy td:nth-child(2),#levy th:nth-child(3),#levy td:nth-child(3) { display:none }
+  #levy table { min-width:0; font-size:14px }
+  #levy th { letter-spacing:.7px }
+}
+</style>
+<body>
+<header>
+  <div>
+    <div class="kicker">Raids of Umm’Natur &nbsp; / &nbsp; Elite troop trials</div>
+    <h1 id="title">Unit weights</h1>
+    <p id="budget"></p>
+    <a href="../symmachy-diagnosis/index.html">Battle diagnosis · Spearmen and Ice Arrow ↗</a>
+  </div>
+  <div id="record" aria-live="polite">
+    <span id="rate"></span>
+    <div><b>Full army win rate</b><p id="score"></p></div>
+  </div>
+</header>
+<nav aria-label="Battle filters">
+  <h2>Opponent</h2>
+  <div class="filters">
+    <label id="iceMode" hidden>Lineup <select id="ice"><option value="arrow">Ice Arrow + Charge</option><option value="knight">Ice Charge</option></select></label>
+    <label>Field <select id="layout"><option value="">All battlefields</option></select></label>
+    <label>Start <select id="side"><option value="">Both sides</option><option value="player">Player side</option><option value="enemy">Enemy side</option></select></label>
+  </div>
+</nav>
+<div id="opponents" role="group" aria-label="Opponent and full army win rate"></div>
+<div id="compare" hidden></div>
+<section id="weights">
+  <div class="panel">
+    <table aria-label="Stack weights in the selected battles">
+      <thead><tr><th>Unit &amp; stack</th><th>Gold</th><th>Opening AI threat</th><th>Damage dealt</th><th>Damage taken</th><th>Wins without</th><th>Win lift</th></tr></thead>
+      <tbody id="stacks"></tbody>
+    </table>
+    <div id="readout" aria-live="polite"></div>
+  </div>
+  <p id="burst" hidden></p>
+  <p class="legend">Choose a unit for the paired results. Bars show shares of the army total. Win lift measures the change in percentage points when the stack joins the other four.</p>
+</section>
+<section id="levy" hidden>
+  <div class="kicker">Tier 1 &nbsp; / &nbsp; Ice Charge lineup only</div>
+  <h2>Levy Spearman options</h2>
+  <p>These comparisons use the original Ice Charge lineup. Each trial changes only the levy.</p>
+  <div class="panel">
+    <table aria-label="Changes from the full army baseline">
+      <thead><tr><th>Stack</th><th>Stack HP</th><th>Stack gold</th><th>Wins</th><th>Win rate</th><th>Change</th></tr></thead>
+      <tbody id="options"></tbody>
+    </table>
+  </div>
+  <p class="legend">Eleven at 77 gold cost 847 gold, leaving 8 of the army’s 5,000 gold unspent. These options apply to the fixed trial army.</p>
+</section>
+<details>
+  <summary>How the simulator measures each stack</summary>
+  <p><b>Gold</b> uses skirmish prices. <b>AI threat</b> is the stack’s share of the opening threat score, averaged over the selected battles. The AI averages expected damage against living enemy stacks and multiplies it by 1.25 for a shooter with ammunition. It recalculates during battle. Special attacks, position and retaliation also affect its choices.</p>
+  <p><b>Dealt</b> is the share of enemy HP loss credited to the army’s stacks, including counters. <b>Taken</b> is the share of the army’s HP loss, including friendly fire and hazards. Overkill is excluded. Both use total HP across the selected full battles.</p>
+  <p><b>Wins without</b> is the win rate with one starting hex vacant and no replacement. Each replay keeps the seed, opponent, positions and starting initiative rolls. Subsequent choices and random rolls can diverge. <b>Win lift</b> subtracts this rate from the full army rate. The effects overlap and cannot be summed. Close results can change with a different sample.</p>
+  <p>These fixed AI armies use Mounted Archery, a 9–15 damage Knight, and Ride-by for the Cruths. In the Ice Arrow trial the Desert Archer fires one arrow and the Knight keeps physical Charge. The alternative puts the burst on the Knight. Both bursts hit adjacent allies and enemies for half normal damage. Each survivor has a 25% base chance of Slow for one turn. The ice ability and Charge each have a three-turn cooldown. The playable roster is unchanged.</p>
+  <p>Charge normally adds 10% per hex ridden, up to 50%. Pinning adds another 50% and prevents retaliation. In the double damage trial a pinned Charge gets the full 50% run-up bonus at any legal distance. A base hit of 20 becomes 40. An ordinary pinned hit still deals 30.</p>
+</details>
+<footer><span id="source"></span><span><a href="weights.csv" id="weightsLink" download>Stack data ↓</a><a href="pin.csv" id="pinLink" download>Pin trials ↓</a><a href="arrow.csv" id="arrowLink" download>Ice trials ↓</a><a href="levy.csv" id="levyLink" download>Levy trials ↓</a></span></footer>
+<script src="data.js"></script>
+<script src="ice-arrow.js"></script>
+<script src="pin-charge.js"></script>
+<script>
+const el = id => document.getElementById(id);
+const labels = {below:"The Veined", djinn_courts:"Djinn Courts", field:"Open Field",
+                narrow_ford:"Narrow Ford", broken_ground:"Broken Ground"};
+const label = key => labels[key] ?? key.charAt(0).toUpperCase()+key.slice(1);
+const num = n => n.toLocaleString("en-US");
+const pct = n => (100*n).toFixed(2)+"%";
+const sum = (rows, key) => rows.reduce((total,row) => total+row[key],0);
+const {faction,levy,seed,runs} = trial;
+function paired(base,next,key) {
+  return next && next.seed===seed && next.runs===runs && base.rows.length===next.rows.length &&
+    base.rows.every((r,i)=>["id","count","hp","price","player","enemy","layout","games"].every(k=>r[k]===next.rows[i][k])
+      && r.wins===next.groups[Math.floor(i/5)][key]);
+}
+const hasArrow = faction==="symmachy" && paired(trial,arrowTrial,"knight");
+const hasPin = hasArrow && paired(arrowTrial,pinTrial,"arrow");
+el("iceMode").hidden=el("compare").hidden=el("arrowLink").hidden=!hasArrow;
+el("pinLink").hidden=!hasPin;
+if (hasPin) {
+  el("ice").add(new Option("Ice Arrow + double on pin","pin"),0);
+  el("ice").value=location.hash==="#arrow" ? "arrow" : "pin";
+}
+if (!hasArrow || location.hash==="#knight") el("ice").value="knight";
+let rows=trial.rows;
+const enemy = r => r.player===faction ? r.enemy : r.player;
+const unique = values => [...new Set(values)];
+const roster = unique(rows.map(r => r.id)).map(id => rows.find(r => r.id===id));
+const budget = roster.reduce((n,r) => n+r.price*r.count,0);
+const opponents = ["", ...unique(rows.map(enemy))];
+let opponent="", selected=roster[0].id;
+
+el("title").textContent=label(faction)+" · Unit weights";
+document.title=el("title").textContent;
+el("budget").textContent=num(budget)+" gold   ·   "+sum(roster,"count")+" troops   ·   "+
+                         roster.length+" stacks   ·   "+sum(roster.map(r=>({hp:r.count*r.hp})),"hp")+" HP";
+el("source").textContent="Seeds "+seed+"–"+(seed+runs-1)+"   ·   "+num(sum(rows,"games")/roster.length)+" full battles   ·   "+num(sum(rows,"games"))+" replays with one stack removed";
+for (const key of unique(rows.map(r => r.layout))) el("layout").add(new Option(label(key),key));
+for (const key of opponents) {
+  const button = document.createElement("button");
+  button.textContent = key ? label(key) : "All opponents";
+  button.append(document.createElement("strong"));
+  button.onclick = () => { opponent=key; render(); };
+  el("opponents").append(button);
+}
+function metric(name, amount, total, color) {
+  const share = total ? (100*amount/total) : 0;
+  return '<td class="metric" data-label="'+name+'">'+(total ? share.toFixed(1)+"%" : "—")+
+    '<span class="track" aria-hidden="true"><i style="--tint:var(--'+color+');width:'+share+'%"></i></span></td>';
+}
+function change(diff,n,title) {
+  return '<td data-label="'+title+'" class="change '+(diff<0?"negative":"")+'">'+
+         (diff>0?"+":"")+(100*diff/n).toFixed(2)+' pp</td>';
+}
+function render() {
+  const mode=el("ice").value;
+  const arrow=mode!=="knight";
+  const active=mode==="pin" ? pinTrial : arrow ? arrowTrial : trial;
+  rows=active.rows;
+  el("weightsLink").href=arrow ? mode+"-weights.csv" : "weights.csv";
+  el("burst").hidden=!arrow;
+  const layout=el("layout").value, side=el("side").value;
+  const matches = r => (!layout || layout===r.layout) && (!side || r[side]===faction);
+  const filter = r => matches(r) && (!opponent || enemy(r)===opponent);
+  const totals=rows.filter(r=>matches(r) && r.id===roster[0].id);
+  opponents.forEach((key,i)=>{
+    const subset=totals.filter(r=>!key || enemy(r)===key);
+    const button=el("opponents").children[i];
+    button.setAttribute("aria-pressed",opponent===key);
+    button.lastChild.textContent=pct(sum(subset,"wins")/sum(subset,"games"));
+  });
+  const scope=rows.filter(filter);
+  const games=sum(scope,"games")/roster.length, wins=sum(scope,"wins")/roster.length;
+  el("rate").textContent=pct(wins/games);
+  el("score").textContent=num(wins)+" wins in "+num(games)+" battles";
+  if (hasArrow) {
+    const subset=arrowTrial.groups.filter(filter);
+    if (arrow) {
+      const current=active.groups.filter(filter);
+      el("burst").textContent=num(sum(current,"pinned_charges"))+" of "+num(sum(current,"charges"))+
+        " charges hit pinned enemies. Of "+num(sum(current,"shots"))+" Ice Arrows, "+
+        num(sum(current,"multi_casts"))+" hit an extra enemy and "+num(sum(current,"friendly_casts"))+
+        " hit an ally.";
+    }
+    const variants=[["physical","Physical Charge",subset],["knight","Ice Charge",subset],["arrow","Ice Arrow",subset]];
+    if (hasPin) variants.push(["pin","Ice Arrow + double on pin",pinTrial.groups.filter(filter)]);
+    const diff=mode==="pin" ? wins-sum(subset,"arrow") : sum(subset,"arrow")-sum(subset,"knight");
+    el("compare").innerHTML=variants.map(
+      ([key,name,group])=>'<span class="'+(key===mode ? "active" : "")+'">'+name+
+        ' &nbsp;<b>'+pct(sum(group,key)/games)+'</b></span>').join("")+
+      '<span>'+(mode==="pin" ? "Pin change" : "Moving ice to the archer")+' &nbsp;<b>'+(diff*100/games)
+        .toLocaleString("en-US",{signDisplay:"exceptZero",minimumFractionDigits:2,maximumFractionDigits:2})+' pp</b></span>';
+  }
+  el("stacks").replaceChildren();
+  for (const unit of roster) {
+    const {id,count,price,hp,tier,name}=unit;
+    const stack=scope.filter(r=>r.id===id);
+    const gold=count*price, without=sum(stack,"without");
+    const threat=stack.reduce((n,r)=>n+r.threat_share*r.games,0);
+    const row=el("stacks").insertRow();
+    const button=document.createElement("button");
+    button.className="unit";
+    if (faction==="symmachy") {
+      const portrait=document.createElement("span");
+      portrait.className="sprite";
+      portrait.style.backgroundImage="url('../../../godot/themes/battle/motion/"+id+".png')";
+      button.append(portrait);
+    }
+    const identity=document.createElement("span");
+    identity.innerHTML='<strong></strong><span class="sub"><span class="tier">T'+tier+'</span> '+
+                       count+' × '+price+' gold</span>';
+    identity.firstChild.textContent=name;
+    button.append(identity);
+    row.insertCell().append(button);
+    row.insertAdjacentHTML("beforeend",metric("Gold",gold,budget,"gold")+metric("AI threat",threat,games,"air")+
+      metric("Dealt",sum(stack,"damage"),sum(scope,"damage"),"mint")+
+      metric("Taken",sum(stack,"taken"),sum(scope,"taken"),"earth")+
+      '<td data-label="Wins without">'+pct(without/games)+'</td>'+change(wins-without,games,"Win lift"));
+    const choose = () => {
+      selected=id;
+      for (const child of el("stacks").rows) {
+        child.classList.toggle("selected",child===row);
+        child.querySelector("button").setAttribute("aria-pressed",child===row);
+      }
+      el("readout").innerHTML='<p><b></b> &nbsp;·&nbsp; '+num(gold)+' gold &nbsp;·&nbsp; '+count*hp+
+        ' HP &nbsp;·&nbsp; '+(sum(stack,"damage")/games).toFixed(1)+' damage dealt and '+
+        (sum(stack,"taken")/games).toFixed(1)+' taken per battle.</p><p>Adding this stack turned <b>'+
+        num(sum(stack,"gains"))+' losses into wins</b> and <b>'+num(sum(stack,"losses"))+
+        ' wins into losses</b>. The army won '+num(without)+' of '+num(games)+' battles without it.</p>';
+      el("readout").querySelector("b").textContent=name;
+    };
+    row.onclick=choose;
+    if (selected===id) choose();
+    else button.setAttribute("aria-pressed","false");
+  }
+  el("levy").hidden=el("levyLink").hidden=!levy.length;
+  if (!levy.length) return;
+  const original=sum(trial.rows.filter(r=>r.id===roster[0].id && filter(r)),"wins");
+  el("options").replaceChildren();
+  for (const [key,label,hp,gold] of [
+    ["","9 at 8 HP · 5 defence",72,855],
+    ["defence","9 at 8 HP · 7 defence",72,855],
+    ["health","9 at 10 HP · 5 defence",90,855],
+    ["numbers","11 at 8 HP · 5 defence",88,847]
+  ]) {
+    const n=key ? sum(levy.filter(r=>r.variant===key && filter(r)),"wins") : original;
+    el("options").insertRow().innerHTML='<td>'+label+'</td><td>'+hp+'</td><td>'+gold+
+      '</td><td>'+num(n)+'</td><td>'+pct(n/games)+'</td>'+(key ? change(n-original,games,"Change") : '<td>—</td>');
+  }
+}
+el("layout").onchange=el("side").onchange=el("ice").onchange=render;
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Symmachy · Battle diagnosis</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#101a20;--surface:#16252c;--rule:#33474f;--gold:#efc37a;--blue:#93d6e8;--green:#99d9b8;--red:#f0a58b;--muted:#aec0c6;--ink:#f4efe4}
+body{margin:auto;max-width:1510px;padding:32px clamp(14px,4vw,60px);background:radial-gradient(ellipse at 18% 0%,#1d3038,transparent 58%),var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,.filters,.line,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+h1,h2,h3{font:normal clamp(31px,4vw,46px)/1.15 Georgia,serif;margin:3px 0}
+h2{font-size:26px}h3{font-size:21px}
+p{margin:5px 0;color:var(--muted)}
+small,th,.eyebrow,label{font:650 11px/1.4 system-ui;letter-spacing:1.15px;text-transform:uppercase;color:var(--muted)}
+a,summary,.eyebrow{color:var(--gold);text-underline-offset:4px}
+select,button{font:inherit;color:var(--ink);border:1px solid var(--rule);border-radius:5px;background:var(--surface);padding:8px 11px;cursor:pointer}
+select{font:500 14px system-ui;max-width:100%}
+label{display:flex;align-items:center;gap:8px}
+button:hover,select:hover{border-color:var(--gold)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.filters{justify-content:flex-start;padding:15px 0;border-block:1px solid var(--rule);margin:18px 0}
+#sample{margin-left:auto;color:var(--muted);font-size:14px}
+main{display:grid;grid-template-columns:minmax(335px,.86fr) minmax(0,1.62fr);gap:22px;align-items:start}
+aside,section{background:var(--surface);border:1px solid var(--rule);border-radius:7px;overflow:hidden}
+aside header{padding:16px 15px 8px}
+aside p{font-size:13px;margin:0 15px 8px}
+.cat{padding:10px 15px;color:var(--gold);background:#1e3039;border-block:1px solid var(--rule)}
+.choice{display:grid;grid-template-columns:minmax(0,1fr) 64px 65px;align-items:center;gap:7px;width:100%;border:0;border-bottom:1px solid #273c44;border-radius:0;text-align:left;padding:9px 14px;font-size:14px}
+.choice:last-child{border-bottom:0}
+.choice span:nth-child(n+2){text-align:right}
+.choice span:last-child{font-size:13px}
+.choice:hover{background:#263a43}
+.choice[aria-pressed=true]{background:#293c43;box-shadow:inset 3px 0 var(--gold);color:var(--gold)}
+.pos{color:var(--green)}.neg{color:var(--red)}
+article{min-width:0}
+section{padding:18px;margin-bottom:16px}
+#trialName{font-size:29px}
+#win{font:normal 40px/1 Georgia,serif;color:var(--gold)}
+#summary{font-size:14px}
+#overview{background:linear-gradient(115deg,#20363e,#142229)}
+#overview .line{align-items:flex-start}
+#roster{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;text-align:center;padding:12px 0;border-block:1px solid var(--rule);margin:14px 0;overflow-wrap:anywhere}
+.sprite{width:clamp(54px,6vw,82px);aspect-ratio:1;margin:auto;background-size:400%;background-repeat:no-repeat}
+#roster span{display:block;color:var(--muted);font-size:13px}
+#roster b{color:var(--ink);font-size:19px}
+#ice{color:var(--blue);font-size:14px}
+.chart{margin-top:15px}
+.phase{display:grid;grid-template-columns:86px minmax(0,1fr) 50px;gap:12px;align-items:center;margin:14px 0}
+.phase strong{text-align:right}
+.linebars{display:grid;gap:4px}
+.bar{background:#2c414b;border-radius:3px;height:20px;position:relative;overflow:hidden}
+.fill{height:100%;opacity:.64}
+.bar b{position:absolute;inset:0 auto 0 7px;font:700 13px/20px system-ui;color:white;text-shadow:0 1px 3px #0e171c}
+.legend{display:flex;flex-wrap:wrap;gap:18px;margin-top:12px;font-size:13px;color:var(--muted)}
+.legend span::before{display:inline-block;content:"";height:9px;width:9px;background:var(--tone);margin-right:7px;border-radius:2px}
+.note{font-size:13px;line-height:1.55}
+section table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+td,th{text-align:right;padding:8px 6px;border-bottom:1px solid var(--rule)}
+th{font-size:10px;letter-spacing:.6px}
+td:first-child,th:first-child{text-align:left;padding-left:0}
+td:last-child,th:last-child{padding-right:0}
+td:first-child{color:var(--ink)}
+#allies tbody tr:first-child td{color:var(--gold)}
+tbody tr:last-child td{border-bottom:0}
+.scroll{overflow:auto}
+details{border-block:1px solid var(--rule);padding:15px 0;margin-top:8px}
+summary{cursor:pointer}
+details p{max-width:90ch;margin:12px 0}
+footer{justify-content:flex-start;font-size:14px;margin-top:16px}
+#fast{display:none}
+[hidden]{display:none!important}
+@media(max-width:1000px){
+ main{grid-template-columns:1fr}
+ aside{order:2}
+ #fast{display:flex;margin-bottom:14px;flex-wrap:wrap}
+ #fast select{flex:1}
+ #sample{margin-left:0}
+ .sprite{width:70px}
+}
+@media(max-width:560px){
+ body{padding-top:18px}
+ .filters{gap:9px}
+ label{flex-direction:column;align-items:flex-start;gap:4px}
+ select{font-size:13px;padding:7px 5px}
+ #fast{flex-direction:row;align-items:center}
+ .sprite{width:min(100%,13vw,60px)}
+ #roster span{font-size:11px}
+ #roster b{font-size:16px}
+ .phase{grid-template-columns:66px minmax(0,1fr) 42px;gap:6px;font-size:13px}
+ .choice{padding:10px;font-size:13px;grid-template-columns:minmax(0,1fr) 54px 58px}
+ #trialName{font-size:22px}
+ #win{font-size:32px}
+ section{padding:13px}
+ section table{min-width:480px}
+}
+</style>
+<body>
+<header>
+ <div><div class="eyebrow">Raids of Umm’Natur &nbsp; / &nbsp; Elite troop trials</div>
+ <h1>Symmachy · Battle diagnosis</h1></div>
+ <a href="../unit-weights/index.html">Unit weights ↗</a>
+</header>
+<div class="filters">
+ <label>Opponent <select id="opponent"><option value="">All opponents</option></select></label>
+ <label>Field <select id="layout"><option value="">All battlefields</option></select></label>
+ <label>Start <select id="seat"><option value="">Both sides</option><option value="player">Player side</option><option value="enemy">Enemy side</option></select></label>
+ <span id="sample"></span>
+</div>
+<label id="fast">Trial <select id="picker"></select></label>
+<main>
+ <aside>
+  <header><h2>Trial armies</h2><small>Wins &nbsp; / &nbsp; Δ pp</small></header>
+  <p>Changes are in percentage points from the original lineup. Select a row to inspect the battle.</p>
+  <div id="options"></div>
+ </aside>
+ <article>
+  <section id="overview">
+   <div class="line"><div><div class="eyebrow" id="budget"></div><h2 id="trialName"></h2></div><div id="win"></div></div>
+   <p id="summary" aria-live="polite"></p>
+   <div id="roster"></div>
+   <p id="rule"></p>
+   <p id="ice"></p>
+  </section>
+  <section>
+   <h3>How fast each army loses HP</h3>
+   <div class="legend"><span style="--tone:var(--blue)">Symmachy</span><span id="foeName" style="--tone:var(--red)"></span></div>
+   <div class="chart" id="chart"></div>
+   <p class="note">Average HP remaining across all battles. The number on the right is Symmachy’s lead or deficit.</p>
+  </section>
+  <section>
+   <h3>Who holds the line?</h3>
+   <div id="allies" class="scroll"></div>
+   <p id="cover" class="note"></p>
+   <p class="note">HP shows the average left after round two against the starting total. Out by R2 counts stacks completely lost by then. HP lost and damage dealt are averages over the whole battle. Attacks count turns with at least one attack, excluding counters.</p>
+  </section>
+  <section id="enemyPanel">
+   <h3 id="enemyTitle"></h3>
+   <p class="note" id="enemyHint">Select an opponent to see its five stacks.</p>
+   <div id="opposition" class="scroll"></div>
+  </section>
+ </article>
+</main>
+<details>
+ <summary>Rules and measurement</summary>
+ <p>The baseline has nine Levy Spearmen, six Desert Archers, six Armoured Warriors, three Rider Archers and one Rider Knight. A pinned Charge deals double damage. Each enemy and ally hit by Ice Arrow rolls independently after taking damage. The primary target takes the ordinary shot. The six surrounding hexes take half normal damage.</p>
+ <p>The baseline has a 25% chance of Slow. Stronger ice always applies Slow before resistance, with the displayed percentage upgraded to Freeze. Slow caps movement at two hexes. Freeze prevents movement on the victim’s next turn. Both permit attacks from the current hex. Resistance and Ice Ward reduce the chances of both effects.</p>
+ <p>All variants keep the same opponent, layout, starting side and seed in each comparison. Later decisions and rolls can diverge. The graphs use actual HP lost, including friendly fire. The simulator carries the final board forward when a battle ends early. An attack turn can include several hits. A stack can also deal damage by retaliation.</p>
+ <p>These are AI battles with fixed lineups. Changing a formation can also change the order of initiative rolls. Cost uses skirmish prices. The remaining gold is unspent. The playable roster is unchanged.</p>
+</details>
+<footer><a href="README.md">Findings</a><a href="comparisons.csv" download>Paired changes ↓</a><a href="games.csv" download>Winners ↓</a><a href="groups.csv" download>Matchups ↓</a><a href="stacks.csv" download>Stack records ↓</a></footer>
+<script src="data.js"></script>
+<script>
+const el = id => document.getElementById(id);
+const fmt = x => x.toLocaleString("en-US");
+const pct = n => (n*100).toFixed(2)+"%";
+const pp = x => (x>0?"+":"")+(100*x).toFixed(2);
+const sum = (rs,k) => rs.reduce((a,r)=>a+r[k],0);
+const names = {cruths:"Cruths",below:"The Veined",giantkin:"Giantkin",djinn_courts:"Djinn Courts",reedfolk:"Reedfolk",shariw:"Shariw",field:"Open Field",narrow_ford:"Narrow Ford",broken_ground:"Broken Ground"};
+const titles = {
+ baseline:"Original lineup",slow:"Area Slow",freeze10:"Slow + 10% Freeze",freeze25:"Slow + 25% Freeze",freeze50:"Slow + 50% Freeze",
+ levy_hp:"10 HP spearmen",levy12:"12 HP spearmen",levy_cover:"12 HP + allied defence",
+ levy10_ice:"10 HP + ice",levy12_ice:"12 HP + ice",levy_cover_ice:"12 HP + defence + ice",
+ guard_move:"Warriors move four hexes",swap:"Swap spears and warriors",
+ two_knights:"Second Knight · mixed cuts",levies_to_knight:"Spears → Knight",foot_bows_to_knight:"Foot archers → Knight",
+ riders_to_knight:"Rider Archers → Knight",knights_and_ice:"Two Knights + ice",
+ line10_ice:"Two Knights + 10 HP + ice",line12_ice:"Two Knights + 12 HP + ice",
+ cover10_ice:"10 HP + defence + ice",line_cover_ice:"Two Knights + 10 HP + defence + ice",
+ support_ice:"12 HP + defence + ice + faster warriors",
+ more_bows:"More ranged troops",more_guards:"Ten Armoured Warriors",foot_bows_to_guards:"Foot archers → warriors",
+ riders_to_guards:"Rider Archers → warriors",guards_and_ice:"Ten warriors + ice"
+};
+const categories=[
+ ["Reference & ice",["baseline","slow","freeze10","freeze25","freeze50"]],
+ ["Levy Spearmen",["levy_hp","levy12","levy_cover","levy10_ice","levy12_ice","cover10_ice","levy_cover_ice","support_ice"]],
+ ["Second Knight",["two_knights","levies_to_knight","foot_bows_to_knight","riders_to_knight","knights_and_ice","line10_ice","line12_ice","line_cover_ice"]],
+ ["Infantry & deployment",["swap","guard_move","more_bows","more_guards","foot_bows_to_guards","riders_to_guards","guards_and_ice"]]
+];
+function unpack([keys,rows]) {
+ return rows.map(values=>Object.fromEntries(keys.map((k,i)=>[k,values[i]])));
+}
+const groups=unpack(study.groups), stacks=unpack(study.stacks);
+const buttons={};
+for(const key of study.opponents) el("opponent").add(new Option(names[key],key));
+for(const key of study.layouts) el("layout").add(new Option(names[key],key));
+let chosen=Object.hasOwn(study.counts,location.hash.slice(1)) ? location.hash.slice(1) :
+  (study.counts.line10_ice ? "line10_ice" : "baseline");
+for(const [title,keys] of categories) {
+ const included=keys.filter(k=>study.counts[k]);
+ if(!included.length) continue;
+ const heading=document.createElement("div");
+ heading.className="eyebrow cat";heading.textContent=title;
+ el("options").append(heading);
+ const menu=document.createElement("optgroup");menu.label=title;
+ el("picker").append(menu);
+ for(const key of included) {
+  const button=document.createElement("button");
+  button.className="choice";
+  button.innerHTML="<span>"+titles[key]+"</span><span></span><span></span>";
+  button.onclick=()=>{
+   chosen=key;render();
+   if(el("overview").getBoundingClientRect().top<0) el("overview").scrollIntoView();
+  };
+  el("options").append(button);
+  menu.append(new Option(titles[key],key));
+  buttons[key]=button;
+ }
+}
+function rules(key) {
+ const spec=study.rules[key], spears=spec.stats?.levy_spearman;
+ const text=[(spears?.hitPoints ?? 8)+" HP per spearman at 95 gold and 1–3 damage."];
+ if(spears?.aura) text.push("Allies next to the spearmen gain "+spears.aura.defense+" defence.");
+ if(spec.order) text.push("Spearmen and Armoured Warriors trade deployment slots.");
+ if(spec.stats?.armoured_warrior) text.push("Armoured Warriors move four hexes instead of three.");
+ if(spec.freeze) text.push("Each Ice Arrow victim rolls "+(spec.slow-spec.freeze)+"% Slow or "+spec.freeze+"% Freeze before resistance.");
+ else text.push("Ice Arrow has a "+(spec.slow ?? 25)+"% chance of Slow before resistance.");
+ return text.join(" ");
+}
+function table(rows,army) {
+ const sorted=army==="symmachy" ? study.ids : [...new Set(rows.map(r=>r.unit))];
+ let html="<table><thead><tr><th>Stack</th><th>HP · R2 / Start</th><th>Out by R2</th><th>HP lost</th><th>Dealt</th><th>Attacks</th></tr></thead><tbody>";
+ for(const id of sorted) {
+  const batch=rows.filter(r=>r.unit===id), n=sum(batch,"games");
+  const mean=k=>(sum(batch,k)/n).toFixed(1);
+  html+="<tr><td>"+study.names[id]+"</td><td>"+mean("hp2")+" / "+sum(batch,"hp")/n+"</td><td>"+(sum(batch,"dead2")*100/n).toFixed(2)+"%</td><td>"+mean("taken")+"</td><td>"+mean("dealt")+"</td><td>"+mean("attacks")+"</td></tr>";
+ }
+ return html+"</tbody></table>";
+}
+function render() {
+ el("picker").value=chosen;
+ const foe=el("opponent").value;
+ function matches(r){return ["opponent","seat","layout"].every(k=>!el(k).value || r[k]===el(k).value)}
+ const matchesGroup=groups.filter(matches);
+ const selection=key=>matchesGroup.filter(r=>r.case===key);
+ const sample=selection(chosen), original=selection("baseline");
+ const n=sum(sample,"games"), win=sum(sample,"wins"), start=sum(original,"wins");
+ const mean=k=>sum(sample,k)/n;
+ el("sample").textContent=fmt(n)+" battles per trial";
+ for(const [key,button] of Object.entries(buttons)){
+  const wins=sum(selection(key),"wins");
+  button.setAttribute("aria-pressed",key===chosen);
+  button.children[1].textContent=pct(wins/n);
+  button.children[2].textContent=key==="baseline"?"—":pp((wins-start)/n);
+  button.children[2].className=wins>start ? "pos" : wins<start ? "neg" : "";
+ }
+ const counts=study.counts[chosen];
+ el("budget").textContent=fmt(sample[0].gold)+" gold  ·  "+counts.reduce((a,b)=>a+b,0)+" troops  ·  "+mean("us_hp")+" HP";
+ el("trialName").textContent=titles[chosen];el("win").textContent=pct(win/n);
+ el("summary").textContent=fmt(win)+(win===1?" win":" wins")+" in "+fmt(n)+" battles"+(chosen==="baseline" ? "." : "  ·  "+(win===start?"Same total as":fmt(Math.abs(win-start))+(win>start?" more than":" fewer than"))+" the original lineup.");
+ el("roster").innerHTML=study.ids.map((id,i)=>'<div><div class="sprite" style="background-image:url(../../../godot/themes/battle/motion/'+id+'.png)"></div><b>'+counts[i]+'</b><span>'+(counts[i]===1?study.names[id]:["Spearmen","Desert Archers","Armoured Warriors","Rider Archers","Rider Knights"][i])+'</span></div>').join("");
+ el("rule").textContent=rules(chosen);
+ const frozen=sum(sample,"foe_frozen");
+ el("ice").textContent=fmt(sum(sample,"us_shots"))+" Ice Arrows. "+fmt(sum(sample,"foe_slowed"))+" enemy turns slowed. "+
+  (frozen?fmt(frozen)+" enemy turns frozen, with attacks on "+fmt(sum(sample,"foe_frozen_attacks"))+" of them. "+fmt(sum(sample,"us_frozen"))+" friendly turns frozen.":"");
+ const opponent=names[foe] || "Opponents";
+ el("foeName").textContent=opponent;
+ const max=Math.max(mean("us_hp"),mean("foe_hp"));
+ function bar(value,color) {
+  return '<div class="bar"><div class="fill" style="background:var(--'+color+');width:'+value*100/max+'%"></div><b>'+value.toFixed(1)+'</b></div>';
+ }
+ el("chart").innerHTML=["","1","2"].map((suffix,i)=>{
+  const left=mean("us_hp"+suffix),right=mean("foe_hp"+suffix),diff=left-right;
+  return '<div class="phase"><span>'+["Start","After R1","After R2"][i]+'</span><div class="linebars">'+bar(left,"blue")+bar(right,"red")+
+    '</div><strong class="'+(diff<0?"neg":"pos")+'">'+(diff>0?"+":"")+diff.toFixed(1)+'</strong></div>';
+ }).join("");
+ const selected=stacks.filter(r=>r.case===chosen && matches(r));
+ el("allies").innerHTML=table(selected.filter(r=>r.army==="symmachy"),"symmachy");
+ function bowTurns(key) {
+  return (sum(stacks.filter(r=>r.case===key && r.army==="symmachy" && r.unit==="desert_archer" && matches(r)),"attacks")/n).toFixed(2);
+ }
+ const spears=selected.filter(r=>r.army==="symmachy" && r.unit==="levy_spearman");
+ el("cover").textContent="Spearmen absorb "+(sum(spears,"taken")/n).toFixed(1)+" damage per battle, including "+
+  ((sum(spears,"hp")-sum(spears,"hp2"))/n).toFixed(1)+" by round two. Desert Archers average "+
+  bowTurns(chosen)+" attack turns per battle, compared with "+bowTurns("baseline")+" in the original lineup.";
+ el("enemyTitle").textContent=foe?opponent+" stacks":"Results by opponent";
+ el("enemyHint").hidden=Boolean(foe);
+ if(foe) el("opposition").innerHTML=table(selected.filter(r=>r.army===foe),foe);
+ else {
+  let html="<table><thead><tr><th>Opponent</th><th>Original</th><th>Selected</th><th>Δ pp</th><th>Top damage source</th></tr></thead><tbody>";
+  for(const enemy of study.opponents) {
+   const byFoe=rows=>rows.filter(r=>r.opponent===enemy);
+   const count=sum(byFoe(sample),"games"),a=sum(byFoe(original),"wins")/count,b=sum(byFoe(sample),"wins")/count;
+   const byUnit={};
+   for(const r of selected.filter(r=>r.army===enemy)) byUnit[r.unit]=(byUnit[r.unit]||0)+r.dealt;
+   const [id,damage]=Object.entries(byUnit).sort((a,b)=>b[1]-a[1])[0];
+   html+='<tr><td>'+names[enemy]+'</td><td>'+pct(a)+'</td><td>'+pct(b)+'</td><td class="'+(b>=a?"pos":"neg")+'">'+pp(b-a)+'</td><td>'+study.names[id]+' · '+(damage/count).toFixed(1)+'</td></tr>';
+  }
+  el("opposition").innerHTML=html+"</tbody></table>";
+ }
+}
+el("picker").onchange=()=>{chosen=el("picker").value;render()};
+for(const k of ["opponent","layout","seat"]) el(k).onchange=render;
+render();
+</script>
+</body>
+</html>
