@@ -25,6 +25,13 @@
 //       battle by each side, the share of battles it was used in at all, and,
 //       of the carriers' turns it was not used on, why (BattleLab's AbilityUse).
 //
+//   battle_sim <data_dir> weights '<army>' '<guards>' [runs] [--weigh-enemy] [options]
+//       One full battle and a replay without each stack on the selected side.
+//       Keep the other units' deployment and initiative. See scripts/unit_weights.py.
+//
+//   battle_sim <data_dir> profile '<army>' '<guards>' [runs] [options]
+//       Per-stack attrition, attacks and ice control in one full battle per seed.
+//
 //   battle_sim <data_dir> outcomes|tactics|trace '<army>' '<guards>' [runs] [options]
 //       One JSON record per battle. Tactics adds paired continuations to
 //       outcomes. Trace also includes each board, scored choice and event.
@@ -61,7 +68,8 @@ int usage() {
                  "       battle_sim <data_dir> arena [runs per side, default 20] [--seed N]\n"
                  "       battle_sim <data_dir> mirror '<army>' [runs] [...]\n"
                  "       battle_sim <data_dir> abilities '<army>' '<guards>' [runs] [...]\n"
-                 "       battle_sim <data_dir> tactics|outcomes|trace '<army>' '<guards>' [runs] [--repeats N] [...]\n"
+                 "       battle_sim <data_dir> weights '<army>' '<guards>' [runs] [--weigh-enemy] [...]\n"
+                 "       battle_sim <data_dir> profile|tactics|outcomes|trace '<army>' '<guards>' [runs] [--repeats N] [...]\n"
                  "       battle_sim <data_dir> worth '<base army>' '<class entry>' [runs] [--repeats N] [...]\n";
     return 2;
 }
@@ -157,6 +165,37 @@ int arena(const ResourceManager& resources, const std::string& dir, int runs, st
     return 0;
 }
 
+// All outcomes here are from the selected army's perspective. The opening
+// scores and damage record belong to the full battle only.
+Json weights(const ResourceManager& resources, const CombatArmy& a, const CombatArmy& b,
+             const CombatLayout& layout, uint32_t seed, bool side) {
+    auto play = [side](CombatEngine& e) {
+        e.drainEvents();
+        for (int turn = 0; !e.isOver() && turn < 4000; ++turn) {
+            CombatAI::takeTurn(e);
+            e.drainEvents();
+        }
+        if (!e.isOver()) throw std::runtime_error("Unfinished unit weight trial");
+        return (e.result() == CombatResult::PlayerWon) == side;
+    };
+    CombatEngine full(a, b, 6, seed, layout, &resources.abilities());
+    const auto& units = TacticsTrial::army(full, side);
+    Json rows = Json::array();
+    for (const auto& unit : units) {
+        rows.push_back({{"id", unit.type->id}, {"count", unit.count},
+                        {"threat", CombatAI::threatOf(unit, TacticsTrial::army(full, !side))}});
+    }
+    const bool won = play(full);
+    const auto& stats = side ? full.stats().player : full.stats().enemy;
+    for (int i = 0; i < int(rows.size()); ++i) {
+        CombatEngine fewer(a, b, 6, seed, layout, &resources.abilities(), TurnSlot{side, i});
+        rows[i]["without"] = play(fewer);
+        rows[i]["damage"] = stats.at(i).damage;
+        rows[i]["taken"] = stats.at(i).damageTaken;
+    }
+    return {{"seed", seed}, {"won", won}, {"stacks", std::move(rows)}};
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -164,12 +203,13 @@ int main(int argc, char** argv) {
     std::string layoutId = "field", abilitiesFile, classesFile, layoutsFile;
     uint32_t seed = 1;
     int repeats = 5;
-    bool swap = false, explicitSeed = false;
+    bool swap = false, explicitSeed = false, weighEnemy = false;
     try {
         for (int i = 1; i < argc; ++i) {
             const std::string a = argv[i];
             auto value = [&] { if (i + 1 >= argc) throw std::runtime_error(a + " needs a value"); return std::string(argv[++i]); };
             if (a == "--swap") swap = true;
+            else if (a == "--weigh-enemy") weighEnemy = true;
             else if (a == "--seed") { seed = static_cast<uint32_t>(std::stoul(value())); explicitSeed = true; }
             else if (a == "--layout") layoutId = value();
             else if (a == "--abilities") abilitiesFile = value();
@@ -208,7 +248,7 @@ int main(int argc, char** argv) {
         const CombatLayout layout = shape ? *shape : CombatLayout::field();
         std::string error;
 
-        if (args[1] == "tactics" || args[1] == "outcomes" || args[1] == "trace") {
+        if (args[1] == "tactics" || args[1] == "outcomes" || args[1] == "trace" || args[1] == "weights" || args[1] == "profile") {
             if (args.size() < 4) return usage();
             CombatArmy a, b;
             if (auto err = buildArmy(CombatSession::army_spec(Json::parse(args[2])), resources, true, a)) throw std::runtime_error(*err);
@@ -216,7 +256,10 @@ int main(int argc, char** argv) {
             const int runs = args.size() > 4 ? std::stoi(args[4]) : 1;
             for (int i = 0; i < runs; ++i) {
                 std::cout.setstate(std::ios::failbit);
-                const auto row = TacticsTrial::play(resources, a, b, layout, seed + i, args[1] == "outcomes" ? 0 : repeats, args[1] == "trace");
+                const auto row = args[1] == "weights"
+                    ? weights(resources, a, b, layout, seed + i, !weighEnemy)
+                    : args[1] == "profile" ? TacticsTrial::profile(resources, a, b, layout, seed + i)
+                    : TacticsTrial::play(resources, a, b, layout, seed + i, args[1] == "outcomes" ? 0 : repeats, args[1] == "trace");
                 std::cout.clear();
                 std::cout << row.dump() << '\n';
             }

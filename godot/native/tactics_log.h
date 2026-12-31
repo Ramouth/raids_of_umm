@@ -59,6 +59,7 @@ inline Json scores(const CombatEngine& e) {
             break;
         }
         if (c.target >= 0) row["target"] = key(!e.activeUnit().isPlayer, c.target);
+        if (c.secondTarget >= 0) row["second_target"] = key(!e.activeUnit().isPlayer, c.secondTarget);
         list.push_back(std::move(row));
     }
     return list;
@@ -102,6 +103,11 @@ struct Trace {
                     marks.erase(target);
                 }
                 break;
+            case Event::BloodFrenzy:
+                row["type"] = "blood_frenzy";
+                row["how"] = ev.how;
+                row["healed"] = ev.healed;
+                break;
             case Event::UnitDamaged:
                 row["type"] = "damage";
                 row["kills"] = ev.kills;
@@ -109,7 +115,7 @@ struct Trace {
                 break;
             case Event::StatusApplied:
                 row["type"] = "status";
-                if (ev.abilityId == "ancestral_mark") marks[unit] = turn;
+                if (CombatUnit::isAncestralMark(ev.abilityId)) marks[unit] = turn;
                 if (ev.abilityId == "venom_strike" || ev.condition == "poisoned") poisons[unit] = turn;
                 break;
             case Event::PoisonTick:

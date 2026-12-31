@@ -73,7 +73,8 @@ def fire_results(game, layout, a, b):
             zones[event["zone"]] = (event, Counter())
         elif event["type"] == "zone_triggered":
             shot, hits = zones[event["zone"]]
-            if shot["turn"] != event["setup_turn"] or event["unit"][0] == shot["unit"][0]:
+            if (shot["turn"] != event["setup_turn"] or event["unit"][0] == shot["unit"][0]
+                    or event["hex"] not in shot["path"]):
                 raise ValueError(f"Misattributed fire tick on seed {game['seed']}")
             hits[event["unit"]] += 1
     for shot, hits in zones.values():
@@ -146,16 +147,18 @@ def run(args, folder):
                 results.append(dict(layout=layout, player=a, enemy=b, seed=g["seed"],
                                     winner={1: a, -1: b, 0: "unfinished"}[g["winner"]], rounds=g["rounds"]))
                 audit.write((json.dumps(dict(layout=layout, armies=[a, b], **g), separators=(",", ":")) + "\n").encode())
-                if a not in main or b not in main:
-                    continue
                 shots = list(fire_results(g, layout, a, b))
-                fires.extend(shots)
-                if "cruths" in (a, b):
-                    cruths = g["player" if a == "cruths" else "enemy"]
+                for faction, side in ((a, "player"), (b, "enemy")):
+                    if faction not in ("cruths", "fire_t4"):
+                        continue
+                    cruths = g[side]
                     if (len(shots) != cruths.get("fire_arrows", 0) or
                             len(shots) > cruths.get("arrows", 0) // 3 or
                             sum(s["ticks"] for s in shots) != cruths.get("burns", 0)):
                         raise ValueError(f"Fire mismatch for {(layout, a, b)} on seed {g['seed']}")
+                if a not in main or b not in main:
+                    continue
+                fires.extend(shots)
                 for side, faction in [("player", a), ("enemy", b)]:
                     effects[faction].update(g[side])
                     for power, reasons in g["opportunities"][side].items():
