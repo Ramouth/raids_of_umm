@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veined · Unit effects</title>
+<link rel="stylesheet" href="../mix/report.css">
+<main>
+<header>
+  <div><small>Raids of Umm · Elite trials</small><h1>The Veined</h1>
+    <p>Original 5,000-gold armies · Blood Frenzy enabled</p></div>
+  <a href="../mix/index.html">All factions · 5,000 and 10,000 gold ↗</a>
+</header>
+<div class="line"><h2 id="rate"></h2>
+  <div class="filters">
+    <select id="opponent" aria-label="Opponent"><option value="">All opponents</option></select>
+    <select id="layout" aria-label="Map"><option value="">All maps</option></select>
+    <select id="seat" aria-label="Side"><option value="">Both sides</option></select>
+  </div>
+</div>
+<p>Choose a stack to see its actions and ability tests. Removing a stack leaves its gold unspent and the other four in place.</p>
+<div class="scroll"><table id="weights">
+  <thead><tr><th>Stack</th><th>Budget</th><th>AI threat</th><th>Damage share</th><th>Taken share</th><th>Dead by round 2</th><th>Win rate without</th></tr></thead>
+  <tbody></tbody>
+</table></div>
+<div id="detail" aria-live="polite"></div>
+<p class="note">Damage includes enemy HP lost to Blight. The battle engine credits direct damage separately. Threat is the opening AI estimate. A stack is dead when its last member falls.</p>
+<section>
+  <h2>Same budget, different armies</h2>
+  <p>Each row costs exactly 5,000 gold. The opposing army stays fixed.</p>
+  <div class="scroll"><table id="options"><thead><tr><th>Army</th><th>Grubs</th><th>Spitters</th><th>Feeders</th><th>Callers</th><th>Hunters</th><th>Win rate</th><th>Change</th></tr></thead><tbody></tbody></table></div>
+  <h2>One change at a time</h2>
+  <p>Keep the original counts and prices. Each result shows what happens after applying just the change in that row.</p>
+  <div class="scroll"><table id="abilities"><thead><tr><th>Test</th><th>Wins</th><th>Win rate</th><th>Change</th></tr></thead><tbody></tbody></table></div>
+</section>
+<footer><a href="README.md">Findings and method</a><a href="weights.csv">Weights CSV</a><a href="events.csv">Event counts CSV</a><a href="comparisons.csv">Paired results CSV</a></footer>
+</main>
+<script src="data.js"></script>
+<script>
+const el=id=>document.getElementById(id), num=x=>x.toLocaleString("en-US");
+const names={cruths:"Cruths",symmachy:"Symmachy",shariw:"Shariw",djinn_courts:"Djinn Courts",giantkin:"Giantkin",reedfolk:"Reedfolk",field:"Open Field",broken_ground:"Broken Ground",narrow_ford:"Narrow Ford",player:"Player side",enemy:"Enemy side"};
+const filters=["opponent","layout","seat"];
+const sum=(list,fn)=>list.reduce((v,g)=>v+Number(fn(g)),0);
+const pct=x=>(100*x).toFixed(1)+"%";
+const delta=x=>(x>0?"+":"")+(100*x).toFixed(2)+" pp";
+let selected=1;
+function render(){
+  const groups=trial.groups.filter(g=>filters.every(k=>!el(k).value||g[k]===el(k).value));
+  const total=k=>sum(groups,g=>g[k]||0), size=total("games");
+  const wins=k=>sum(groups,g=>g.wins[k]), main=wins("blood_frenzy");
+  const effects=k=>delta((main-wins(k))/size);
+  const units=groups[0].stacks;
+  const stat=(i,k)=>sum(groups,g=>g.stacks[i][k]);
+  const dealt=sum(groups,g=>sum(g.stacks,s=>s.damage))+total("blight_hp");
+  const taken=sum(groups,g=>sum(g.stacks,s=>s.taken));
+  el("rate").textContent=pct(main/size)+"  ·  "+num(main)+" wins in "+num(size);
+  el("weights").tBodies[0].innerHTML=units.map((u,i)=>{
+    const damage=stat(i,"damage")+(i===3?total("blight_hp"):0);
+    return '<tr class="'+(i===selected?'on':'')+'"><th><button class="unit" aria-pressed="'+(i===selected)+'"><i style="background-image:url(../../../godot/themes/battle/motion/'+u.id+'.png)"></i><span>'+u.name+
+      '<small>T'+u.tier+' · '+u.count+' × '+u.price+'</small></span></button></th><td>'+pct(u.count*u.price/5000)+'</td><td>'+
+      pct(sum(groups,g=>g.stacks[i].threat_share*g.games)/size)+'</td><td>'+pct(damage/dealt)+'</td><td>'+pct(stat(i,"taken")/taken)+
+      '</td><td>'+pct(stat(i,"dead2")/size)+'</td><td>'+pct(stat(i,"without")/size)+'</td></tr>';
+  }).join("");
+  const u=units[selected];
+  const actions=[
+    "Grubs hit a pinned enemy in "+pct(total("grub_pins_games")/size)+" of battles.",
+    "Spitters fired in "+pct(total("shots_games")/size)+" of battles and averaged "+(total("shots")/size).toFixed(2)+" shots per game.",
+    "Consume triggered in "+pct(total("consume_games")/size)+" of battles. Feeders attacked on their turn with the bonus in "+pct(total("fed_attacks_games")/size)+". Keeping Consume was worth "+effects("no_consume")+".",
+    "The Caller used at least one spell in "+pct(total("any_cast")/size)+" of battles and both in "+pct(total("both_cast")/size)+". Blight removed "+num(total("blight_hp"))+" enemy HP. Keeping both spells was worth "+effects("no_spells")+".",
+    "Blood Frenzy earned a second strike in "+pct(total("strikes")/size)+" of battles and healed during combat in "+pct(total("midfight_heals")/size)+". Keeping the full ability was worth "+effects("current")+"."
+  ];
+  el("detail").innerHTML="<strong>"+u.name+"</strong> · Adding the stack turned "+num(stat(selected,"gains"))+" losses into wins and "+num(stat(selected,"losses"))+" wins into losses.<p>"+actions[selected]+"</p>";
+  const title={blood_frenzy:"Original",grubs:"More Grubs",spitters:"More Spitters",feeders:"More Feeders",callers:"More Callers",elites:"Two of each elite"};
+  const lineups={blood_frenzy:units.map(u=>u.count),...trial.lineups};
+  const cells=k=>"<td>"+pct(wins(k)/size)+"</td><td>"+(k==="blood_frenzy"?"—":delta((wins(k)-main)/size))+"</td>";
+  el("options").tBodies[0].innerHTML=Object.entries(lineups).map(([k,list])=>"<tr><th>"+title[k]+"</th>"+list.map(v=>"<td>"+v+"</td>").join("")+cells(k)+"</tr>").join("");
+  const tests={no_consume:"Remove Consume",no_burst:"Remove Spore Burst",no_blight:"Remove Blight",no_spells:"Remove both Caller spells",current:"Remove Blood Frenzy",pursuit:"Remove only the heal",hunter65:"Hunter HP from 55 to 65",spitter5:"Spitter damage from 2–4 to 2–5"};
+  el("abilities").tBodies[0].innerHTML=Object.entries(tests).map(([k,title])=>"<tr><th>"+title+"</th><td>"+num(wins(k))+"</td>"+cells(k)+"</tr>").join("");
+}
+for(const k of filters){
+  for(const key of new Set(trial.groups.map(g=>g[k]))) el(k).add(new Option(names[key],key));
+  el(k).onchange=render;
+}
+el("weights").tBodies[0].onclick=e=>{const tr=e.target.closest("tr");if(tr){selected=tr.sectionRowIndex;render()}};
+render();
+</script>
+</html>
