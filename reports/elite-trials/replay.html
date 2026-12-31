@@ -30,6 +30,7 @@ p { margin:7px 0; color:var(--muted) }
 #events { padding-left:19px; margin:0 }
 #events li { padding:3px 0 }
 #result { font:normal 26px/1.25 Georgia,serif }
+#riderStats button { padding:5px 8px; text-align:left }
 table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:14px }
 td,th { text-align:left; border-bottom:1px solid var(--line); padding:6px 3px }
 th { font-weight:500; color:var(--muted) }
@@ -56,9 +57,11 @@ summary { cursor:pointer; color:var(--muted) }
 <main>
   <article>
     <div class="row"><strong id="teams"></strong><span id="seed" class="muted"></span></div>
+    <section id="focus" hidden><h2 id="troop"></h2><div id="rule"></div><p id="watch"></p></section>
     <p id="actor"></p>
     <div class="row" id="modes">
       <button data-mode="before">Before</button>
+      <button data-mode="aim" id="aim" hidden>Firing hex</button>
       <button data-mode="after">AI choice</button>
       <button data-mode="alternative_after">Simple choice</button>
     </div>
@@ -68,7 +71,13 @@ summary { cursor:pointer; color:var(--muted) }
     <section><h2 id="heading">Turn events</h2><ol id="events"></ol></section>
   </article>
   <aside>
-    <section><h2>Paired continuations</h2><div id="result"></div><p id="note"></p>
+    <section id="riderStats" hidden>
+      <h2>8,640 battles per rule</h2>
+      <table id="variants"></table>
+      <p class="muted" id="variantNote"></p>
+      <button id="cooldown">Follow the cooldown</button>
+    </section>
+    <section id="paired"><h2>Paired continuations</h2><div id="result"></div><p id="note"></p>
       <table id="delta"></table>
       <p class="muted">Both armies use the regular AI after this turn. HP lost includes any effects at the start of the next stack’s turn.</p>
     </section>
@@ -80,19 +89,36 @@ summary { cursor:pointer; color:var(--muted) }
   </aside>
 </main>
 <script src="samples.js"></script>
+<script src="2026-12-30/units.js"></script>
+<script src="riders/examples.js"></script>
+<script src="mounted-archery/examples.js"></script>
+<script src="ice-charge/examples.js"></script>
 <script>
 "use strict";
 const el = id => document.getElementById(id);
-const cases = typeof samples === "undefined" ? [] : samples;
+const comparisons = [
+  typeof riderExamples!=="undefined" && {examples:riderExamples,results:riderResults,columns:["Rule","Wins","Doubles"],
+    cooldown:true,note:"Select a rule to compare turn 11 on the same board. Doubles count battles with at least one completed two-target strike."},
+  typeof archerExamples!=="undefined" && {examples:archerExamples,results:archerResults,columns:["Rule","Wins","Screened"],
+    note:"Compare turn 7 on the same board. Gold marks the approach and blue shows the shot. Screened shots pass through troops and deal half damage."},
+  typeof knightExamples!=="undefined" && {examples:knightExamples,results:knightResults,columns:["Rule","Damage","Wins"],
+    note:"Compare turn 14 with the same Knight and target. The blue outline marks the ice burst. A red badge marks damage to a friendly stack."}
+].filter(Boolean);
+const cases = [...(typeof samples === "undefined" ? [] : samples),
+               ...(typeof unitExamples === "undefined" ? [] : unitExamples),
+               ...comparisons.flatMap(c=>c.examples)];
 const title = s => (s || "").replaceAll("_"," ").replace(/\b\w/g,c=>c.toUpperCase());
 const name = s => ({giant_slinger:"Stone Slinger",giant_guard:"Stone Guard",giant_mauler:"Mauler",
   woad_runner:"Woad Runners",cruth_slinger:"Cruth Slingers",painted_blade:"Painted Blades",
   gododdin_rider:"Gododdin Riders",teulu:"The Teulu",shariw_scout:"Shariw’a Scout",
   vein_spitter:"Spitter",vein_feeder:"Feeder",vein_caller:"Blight Caller",reed_poler:"Poler",
   reed_hunter:"Marsh Hunter",reed_weaver:"Screen Weaver",reed_bow:"Skiff Bowman",reed_pilot:"Channel Pilot",
-  below:"The Veined",fire_archer:"Fire Archer",fire_cluster:"Fire on a cluster",mark_pin:"Mark and pin",
+  below:"The Veined",fire_archer:"Fire Archer",fire_archer_t4:"Fire Archer",fire_t4:"Cruths",original:"Cruths",
+  fire_cluster:"Fire on a cluster",mark_pin:"Mark and pin",ride_by:"Ride-by",
   lightning_jump:"Chain Lightning",field:"Open Field"})[s] || title(s);
 let current, mode = "after";
+const duration = n => n+" target turn"+(n===1?"":"s");
+const lifetime = n => n===0?"expires this round":n===1?"through next round":"this round and "+n+" more";
 function table(id, headings, rows) {
   const t = el(id);
   t.replaceChildren();
@@ -111,7 +137,7 @@ function svg(tag, attrs, parent=el("board")) {
   parent.append(s);
   return s;
 }
-function draw(state, actor) {
+function draw(state, actor, iceCentre) {
   const [w,h] = current.size;
   const board = el("board");
   board.replaceChildren();
@@ -123,31 +149,88 @@ function draw(state, actor) {
     const zone=state.zones.find(z=>z.cells.some(match)), wall=state.obstacles.find(o=>match(o.hex));
     const g=svg("g",{transform:"translate("+(39+54*q)+" "+(33+y*62+31*(q%2))+")"});
     const friendly=key?.startsWith("P");
+    const dq=q-iceCentre?.[0], dr=r-iceCentre?.[1];
+    const ice=iceCentre && Math.max(Math.abs(dq),Math.abs(dr),Math.abs(dq+dr))<=1;
     const fill=wall ? "#596055" : zone ? (zone.ability==="fire_arrows" ? "#994021" : "#594072") :
       u ? (friendly ? "#224b60" : "#653a36") : "#192932";
     svg("polygon",{points:"-34,0 -17,-29 17,-29 34,0 17,29 -17,29",
-        fill,stroke:key===actor?"#ffcd70":u?(friendly?"#84d2f5":"#e58d70"):"#3a4b52",
-        "stroke-width":key===actor?3:1},g);
+        fill,stroke:key===actor?"#ffcd70":ice?"#a8e8ff":u?(friendly?"#84d2f5":"#e58d70"):"#3a4b52",
+        "stroke-width":key===actor || ice?3:1},g);
     if(u || wall) {
       svg("text",{y:-2},g).textContent=key || name(wall.kind);
       svg("text",{y:13,class:"hp"},g).textContent= u ? u.hp+" HP" : wall.hp ? wall.hp+" HP" : "";
     }
     const info=["("+q+", "+r+")",u?key+" "+name(u.unit)+" × "+u.count:"",wall?name(wall.kind):"",
-      zone?name(zone.ability):"",...Object.keys(u?.statuses || {}).map(name)].filter(Boolean).join(" · ");
+      ...state.zones.filter(z=>z.cells.some(match)).map(z=>name(z.ability)+" · "+lifetime(z.rounds_left)),
+      ...Object.entries(u?.statuses || {}).map(([id,n])=>name(id)+" · "+duration(n))].filter(Boolean).join(" · ");
     svg("title",{},g).textContent=info;
     g.onclick=()=>el("details").textContent=info;
   }
 }
+const centre = ([q,r])=>[39+54*q, 33+62*(r+q/2)];
+function drawShot(t) {
+  const layer=svg("g",{"pointer-events":"none","aria-hidden":"true"});
+  const path=[t.before.stacks[t.actor].hex];
+  for (const e of t.events) {
+    if (e.unit!==t.actor) continue;
+    if (e.type==="move") path.push(...e.path);
+    if (e.type!=="attack") continue;
+    const [x,y]=centre(t.aim.stacks[t.actor].hex);
+    const [tx,ty]=centre(t.aim.stacks[e.target].hex);
+    const length=Math.hypot(tx-x,ty-y), dx=(tx-x)/length, dy=(ty-y)/length;
+    const tip=[tx-36*dx,ty-36*dy];
+    svg("line",{x1:x+36*dx,y1:y+36*dy,x2:tip[0],y2:tip[1],stroke:"#99d9ed",
+      "stroke-width":2.5,"stroke-dasharray":"6 5"},layer);
+    svg("polygon",{points:[tip,...[-1,1].map(s=>[tip[0]-11*dx+s*5*dy,tip[1]-11*dy-s*5*dx])].join(" "),
+      fill:"#99d9ed"},layer);
+    break;
+  }
+  drawRoute(path,layer);
+}
+function drawRoute(route,layer) {
+  if (route.length<=1) return;
+  const points=route.map(centre);
+  const [x,y]=points.at(-1), [a,b]=points.at(-2);
+  points[points.length-1]=[(x+a)/2,(y+b)/2];
+  svg("polyline",{points:points.join(" "),stroke:"#ffcd70","stroke-width":3,
+    "stroke-linecap":"round","stroke-dasharray":"2 6",fill:"none"},layer);
+  for (const [cx,cy] of points.slice(0,-1)) svg("circle",{cx,cy,r:4,fill:"#ffcd70"},layer);
+}
+function drawCharge(t) {
+  const knight=["knight_charge","ice_charge"].includes(t.chosen?.power);
+  if (!knight && !["ride_by","double_engagement"].includes(t.chosen?.power)) return;
+  const layer=svg("g",{"pointer-events":"none","aria-hidden":"true"});
+  const route=[t.before.stacks[t.actor].hex];
+  const hits=[];
+  for (const e of t.events) {
+    if (e.unit!==t.actor) continue;
+    if (e.type==="move" && e.path) route.push(...e.path);
+    if (e.type==="attack") hits.push(e.target);
+  }
+  drawRoute(route,layer);
+  hits.forEach((id,i)=>{
+    const [x,y]=centre(t.before.stacks[id].hex);
+    const cx=x+(knight?21:17), cy=y-(knight?18:15);
+    const ally=id[0]===t.actor[0];
+    const damage=t.events.find(e=>e.type==="damage" && e.unit===id)?.damage;
+    svg("circle",{cx,cy,r:knight?14:10,fill:ally?"#982e30":"#3a241c",
+      stroke:ally?"#ffabab":"#ffcd70","stroke-width":2},layer);
+    svg("text",{x:cx,y:cy+4},layer).textContent=knight && damage?"−"+damage:i+1;
+  });
+}
 function describe(e) {
   const who = e.unit || "";
   const notes=[e.pin?"pin +50%":"",e.charge_pct?"charge +"+e.charge_pct+"%":"",e.collision?"includes collision":"",
+    e.type==="attack" && e.ability==="ice_charge" && who[0]===e.target?.[0]?"friendly fire":"",
     e.retaliation?"counter":"",e.mark_turn?"mark +50% from turn "+e.mark_turn:"",
-    e.setup_turn?"setup on turn "+e.setup_turn:""].filter(Boolean);
+    e.setup_turn?"setup on turn "+e.setup_turn:"",
+    e.type==="zone_placed"?lifetime(e.turns || 0):"",
+    e.type==="status" && e.turns?duration(e.turns):""].filter(Boolean);
   const actions={
     attack:who+(e.ranged?" shoots ":" hits ")+e.target, damage:who+" takes "+(e.damage||0)+" damage"+(e.kills?", "+e.kills+" slain":""),
     power:who+" uses "+name(e.ability),move:who+" moves to "+e.to,displacement:who+" displaced to "+e.to,
     zone_placed:(e.ability==="fire_arrows"?"Fire":name(e.ability))+" covers "+(e.path?.length||0)+" hexes", zone_triggered:who+" triggers "+name(e.ability),
-    zone_expired:name(e.ability)+" expires",status:who+" gains "+name(e.ability), poison:who+" suffers poison",
+    zone_expired:name(e.ability)+" expires",status:e.condition?who+" is "+e.condition+" by "+name(e.ability):who+" gains "+name(e.ability), poison:who+" suffers poison",
     place:who+" raises cover at "+e.hex,clear:"Cover removed at "+e.hex,defend:who+" defends",death:who+" falls",end:"Battle ends"
   };
   return [actions[e.type] || who+" · "+name(e.type),...notes].join(" · ");
@@ -158,6 +241,8 @@ function render() {
   el("prev").disabled=i<=0;
   el("next").disabled=i>=game.turns.length-1;
   if (!fork && mode==="alternative_after") mode="after";
+  el("aim").hidden=!t.aim;
+  if (!t.aim && mode==="aim") mode="after";
   for (const b of el("modes").children) {
     b.disabled=b.dataset.mode==="alternative_after" && !fork;
     b.setAttribute("aria-pressed",String(mode===b.dataset.mode));
@@ -165,7 +250,10 @@ function render() {
   const actor=t.before.stacks[t.actor], state=t[mode];
   el("actor").textContent=t.actor+" · "+name(actor.unit)+" · Round "+t.round+" · Turn "+t.turn;
   el("details").textContent=actor.hp+" HP before acting · "+(actor.ammo?actor.ammo+" shots left":"Melee or magic");
-  draw(state,t.actor);
+  const iceCentre=mode==="after" && t.chosen?.power==="ice_charge" ? t.events.find(e=>e.type==="power" && e.ability==="ice_charge")?.aim : null;
+  draw(state,t.actor,iceCentre);
+  if (mode==="aim") drawShot(t);
+  if (mode==="after") drawCharge(t);
   el("events").replaceChildren();
   const simple=mode==="alternative_after";
   el("heading").textContent=simple?"Simple choice":"AI choice";
@@ -179,13 +267,42 @@ function render() {
   if (fork) table("delta",["HP lost","AI","Simple"],[["Enemy",fork.chosen.enemy_hp_lost,fork.simple.enemy_hp_lost],
     ["Allied",fork.chosen.allied_hp_lost,fork.simple.allied_hp_lost]]);
   el("powers").textContent=Object.entries(t.powers).map(([k,v])=>name(k)+" · "+(v.blocked || name(v.result))).join(" / ");
-  const rows=t.candidates.map(c=>[name(c.action)+(c.target?" → "+c.target:""),(c.from || c.hex).join(", "),c.score.toFixed(2)]);
+  const rows=t.candidates.map(c=>[name(c.action)+(c.target?" → "+c.target:"")+(c.second_target?" → "+c.second_target:""),
+    (c.from || c.hex).join(", ")+(c.second_target && c.action==="ride_by"?" → "+c.destination.join(", "):""),c.score.toFixed(2)]);
   for (const id of ["scores","all"]) table(id,["Option","Hex","Score"],id==="all"?rows:rows.slice(0,4));
   table("roster",["ID","Stack","HP"],Object.entries(state.stacks).sort(([a],[b])=>b[0].localeCompare(a[0])||a.localeCompare(b))
         .map(([k,u])=>[k,name(u.unit),u.hp]));
 }
 function choose() {
   current=cases[el("cases").selectedIndex];
+  const focus=current.focus;
+  const comparison=comparisons.find(c=>c.examples.includes(current));
+  el("riderStats").hidden=!comparison;
+  el("paired").hidden=!!comparison;
+  if(comparison) {
+    const select=id=>{
+      el("cases").selectedIndex=cases.findIndex(c=>c.focus?.id===id);
+      choose();
+    };
+    const {results,columns,note}=comparison;
+    el("variantNote").textContent=note;
+    table("variants",columns,results.map(r=>r.slice(1)));
+    results.forEach(([id,label],i)=>{
+      const b=document.createElement("button");
+      b.textContent=label;
+      b.setAttribute("aria-pressed",String(focus.id===id));
+      b.onclick=()=>select(id);
+      el("variants").rows[i+1].cells[0].replaceChildren(b);
+    });
+    el("cooldown").onclick=()=>select("rider_cooldown");
+    el("cooldown").hidden=!comparison.cooldown || focus.id==="rider_cooldown";
+  }
+  el("focus").hidden=!focus;
+  if(focus) {
+    el("troop").textContent=focus.label;
+    el("rule").textContent=focus.rule;
+    el("watch").textContent=focus.watch;
+  }
   el("teams").replaceChildren();
   current.armies.forEach((v,i)=>{
     const s=document.createElement("span");s.className=i?"earth":"air";s.textContent=(i?"E · ":"P · ")+name(v);
@@ -193,12 +310,14 @@ function choose() {
   });
   el("seed").textContent=name(current.layout)+" · Seed "+current.battle.seed;
   el("turn").replaceChildren(...current.battle.turns.map(t=>new Option("Turn "+t.turn+" · "+(name(t.tactic)||t.actor))));
-  mode="after";render();
+  mode=current.battle.turns[0].aim?"aim":"after";render();
 }
 for(const sample of cases) {
   const f=sample.battle.forks[0];
-  el("cases").add(new Option(name(f.tactic)+" · "+(f.gains?"AI wins":"Simple wins")+" · "+sample.battle.seed));
+  el("cases").add(new Option(sample.focus?.label || name(f.tactic)+" · "+(f.gains?"AI wins":"Simple wins")+" · "+sample.battle.seed));
 }
+const initial=cases.findIndex(c=>c.focus?.id===location.hash.slice(1));
+if(initial>=0) el("cases").selectedIndex=initial;
 el("cases").onchange=choose;
 el("turn").onchange=render;
 for(const b of el("modes").children) b.onclick=()=>{mode=b.dataset.mode;render()};

@@ -1,0 +1,277 @@
+{
+  "schema": 1,
+  "first_seed": 122800,
+  "seeds": 24,
+  "repeats": 3,
+  "layouts": [
+    "field",
+    "narrow_ford",
+    "broken_ground"
+  ],
+  "factions": [
+    "cruths",
+    "symmachy",
+    "shariw",
+    "djinn_courts",
+    "giantkin",
+    "below",
+    "reedfolk"
+  ],
+  "controls": [
+    "fire_t4",
+    "plain_t4",
+    "plain_t5",
+    "original"
+  ],
+  "armies": {
+    "cruths": [
+      {
+        "id": "woad_runner",
+        "count": 16
+      },
+      {
+        "id": "cruth_slinger",
+        "count": 11
+      },
+      {
+        "id": "painted_blade",
+        "count": 4
+      },
+      {
+        "id": "gododdin_rider",
+        "count": 2
+      },
+      {
+        "id": "fire_archer",
+        "count": 1
+      }
+    ],
+    "symmachy": [
+      {
+        "id": "levy_spearman",
+        "count": 9
+      },
+      {
+        "id": "desert_archer",
+        "count": 6
+      },
+      {
+        "id": "armoured_warrior",
+        "count": 6
+      },
+      {
+        "id": "rider_archer",
+        "count": 3
+      },
+      {
+        "id": "rider_knight",
+        "count": 1
+      }
+    ],
+    "shariw": [
+      {
+        "id": "shariw_scout",
+        "count": 5
+      },
+      {
+        "id": "scorpion_rider",
+        "count": 6
+      },
+      {
+        "id": "dune_stalker",
+        "count": 4
+      },
+      {
+        "id": "oasis_shaman",
+        "count": 3
+      },
+      {
+        "id": "rhino_rider",
+        "count": 1
+      }
+    ],
+    "djinn_courts": [
+      {
+        "id": "sand_wraith",
+        "count": 12
+      },
+      {
+        "id": "dust_sprite",
+        "count": 10
+      },
+      {
+        "id": "wind_stalker",
+        "count": 4
+      },
+      {
+        "id": "storm_caller",
+        "count": 2
+      },
+      {
+        "id": "djinn",
+        "count": 1
+      }
+    ],
+    "giantkin": [
+      {
+        "id": "hill_giant",
+        "count": 1
+      },
+      {
+        "id": "giant_slinger",
+        "count": 2
+      },
+      {
+        "id": "giant_mauler",
+        "count": 1
+      },
+      {
+        "id": "giant_guard",
+        "count": 2
+      },
+      {
+        "id": "frost_giant",
+        "count": 1
+      }
+    ],
+    "below": [
+      {
+        "id": "vein_grub",
+        "count": 22
+      },
+      {
+        "id": "vein_spitter",
+        "count": 8
+      },
+      {
+        "id": "vein_feeder",
+        "count": 6
+      },
+      {
+        "id": "vein_caller",
+        "count": 1
+      },
+      {
+        "id": "vein_hunter",
+        "count": 1
+      }
+    ],
+    "reedfolk": [
+      {
+        "id": "reed_poler",
+        "count": 7
+      },
+      {
+        "id": "reed_hunter",
+        "count": 7
+      },
+      {
+        "id": "reed_weaver",
+        "count": 3
+      },
+      {
+        "id": "reed_bow",
+        "count": 1
+      },
+      {
+        "id": "reed_pilot",
+        "count": 5
+      }
+    ],
+    "fire_t4": [
+      {
+        "id": "woad_runner",
+        "count": 16
+      },
+      {
+        "id": "cruth_slinger",
+        "count": 11
+      },
+      {
+        "id": "painted_blade",
+        "count": 4
+      },
+      {
+        "id": "fire_archer_t4",
+        "count": 2
+      },
+      {
+        "id": "teulu",
+        "count": 1
+      }
+    ],
+    "plain_t4": [
+      {
+        "id": "woad_runner",
+        "count": 16
+      },
+      {
+        "id": "cruth_slinger",
+        "count": 11
+      },
+      {
+        "id": "painted_blade",
+        "count": 4
+      },
+      {
+        "id": "plain_archer_t4",
+        "count": 2
+      },
+      {
+        "id": "teulu",
+        "count": 1
+      }
+    ],
+    "plain_t5": [
+      {
+        "id": "woad_runner",
+        "count": 16
+      },
+      {
+        "id": "cruth_slinger",
+        "count": 11
+      },
+      {
+        "id": "painted_blade",
+        "count": 4
+      },
+      {
+        "id": "gododdin_rider",
+        "count": 2
+      },
+      {
+        "id": "plain_archer_t5",
+        "count": 1
+      }
+    ],
+    "original": [
+      {
+        "id": "woad_runner",
+        "count": 16
+      },
+      {
+        "id": "cruth_slinger",
+        "count": 11
+      },
+      {
+        "id": "painted_blade",
+        "count": 4
+      },
+      {
+        "id": "gododdin_rider",
+        "count": 2
+      },
+      {
+        "id": "teulu",
+        "count": 1
+      }
+    ]
+  },
+  "sha256": {
+    "battle_sim": "1776f6da5961041b0c2ad0b1bf9a15d9eb404eaeae71bd7968524a164e7061b2",
+    "elite_troops.json": "126759ac59a19e229e1497d7765cd4252022a9d558ab8f715da2614a59e6b840",
+    "units.json": "6bb0a0ad5b3dec2148296099348866cdc3d15406a43a8f22c19f3c24245579a0",
+    "abilities.json": "4767c26ca1fa23d18e24a9dfc2ed8527673a62b48c34f5edbf53a0b0892b3f7d",
+    "combat_layouts.json": "7f72f0f67b37c66e4b973d6866a965e53682e0b408e724f34abcbecb593277eb"
+  }
+}
