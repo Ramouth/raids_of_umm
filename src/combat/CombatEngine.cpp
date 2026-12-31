@@ -142,7 +142,7 @@ bool CombatEngine::clearTerrainSight(HexCoord from, HexCoord to) const {
 
 std::vector<HexCoord> CombatEngine::obstacleAttackHexes(HexCoord cell) const {
     std::vector<HexCoord> out;
-    if (isOver()) return out;
+    if (isOver() || hasPendingFrenzy()) return out;
     const Obstacle* o = obstacleAt(cell);
     if (!o || o->maxHp <= 0) return out;
     const CombatUnit& actor = activeUnit();
@@ -155,7 +155,7 @@ std::vector<HexCoord> CombatEngine::obstacleAttackHexes(HexCoord cell) const {
 }
 
 bool CombatEngine::canAttackObstacle(HexCoord cell) const {
-    if (isOver() || hasPendingChoice() || hasPendingSteps()) return false;
+    if (isOver() || hasPendingChoice() || hasPendingSteps() || hasPendingFrenzy()) return false;
     const Obstacle* o = obstacleAt(cell);
     if (!o || o->maxHp <= 0) return false;
     const CombatUnit& actor = activeUnit();
@@ -308,7 +308,7 @@ const CombatUnit& CombatEngine::activeUnit() const {
 }
 
 std::vector<HexCoord> CombatEngine::reachableTiles() const {
-    if (isOver()) return {};
+    if (isOver() || hasPendingFrenzy()) return {};
     return reachableFor(activeUnit());
 }
 
@@ -424,6 +424,7 @@ bool CombatEngine::stormReach(HexCoord from, HexCoord to) const {
 }
 
 std::vector<HexCoord> CombatEngine::attackHexesFor(int targetIndex) const {
+    if (hasPendingFrenzy()) return strikeHexesFor(targetIndex);
     std::vector<HexCoord> out;
     if (isOver()) return out;
     const CombatUnit& actor = activeUnit();
@@ -462,7 +463,7 @@ std::vector<HexCoord> CombatEngine::strikeHexesFor(int targetIndex) const {
     const HexCoord at = enemies[targetIndex].pos;
     if (actor.pos.distanceTo(at) == 1) out.push_back(actor.pos);
     if (actor.strikeMove() == 0) return out;
-    for (const HexCoord& h : reachableTiles())
+    for (const HexCoord& h : m_frenzy ? reachableFor(actor, frenzyMove()) : reachableTiles())
         if (h.distanceTo(at) == 1) out.push_back(h);
     return out;
 }
@@ -534,7 +535,7 @@ bool CombatEngine::canMoveTo(HexCoord dest) const {
 }
 
 void CombatEngine::doMove(HexCoord dest) {
-    if (hasPendingSteps()) return;
+    if (hasPendingSteps() || hasPendingFrenzy()) return;
     if (activeUnit().flies() && !canMoveTo(dest)) return;
     TurnSlot& slot = m_queue[m_turn];
     CombatUnit& actor = slot.isPlayer ? m_player.stacks[slot.stackIndex]
@@ -551,7 +552,7 @@ bool CombatEngine::isLegalRoute(const std::vector<HexCoord>& route) const {
     if (isOver() || route.empty() || hasPendingSteps()) return false;
     const CombatUnit& actor = activeUnit();
     if (actor.flies()) return route.size() == 1 && canMoveTo(route.back());
-    if (static_cast<int>(route.size()) > actor.effectiveMove()) return false;
+    if (static_cast<int>(route.size()) > (m_frenzy ? frenzyMove() : actor.effectiveMove())) return false;
     if (obstacleAt(route.back())) return false;
     const auto occupied = blockedHexes(&actor);
     std::unordered_set<HexCoord> seen{actor.pos};
@@ -566,7 +567,7 @@ bool CombatEngine::isLegalRoute(const std::vector<HexCoord>& route) const {
 }
 
 bool CombatEngine::doMoveAlong(const std::vector<HexCoord>& route) {
-    if (!isLegalRoute(route)) return false;
+    if (hasPendingFrenzy() || !isLegalRoute(route)) return false;
     arrive(route.back(), route);
     advance();
     return true;
@@ -595,6 +596,7 @@ bool CombatEngine::doAttackAt(HexCoord targetHex) {
 
     for (int i = 0; i < static_cast<int>(enemies.size()); ++i) {
         if (!enemies[i].isDead() && enemies[i].pos == targetHex) {
+            if (hasPendingFrenzy() && !canAttack(i)) return false;
             doAttack(i);
             return true;
         }
@@ -610,7 +612,7 @@ void CombatEngine::doAttack(int targetIndex) {
         doAttackFrom(bestAttackHex(targetIndex), targetIndex);
         return;
     }
-    resolveAttack(targetIndex);   // unreachable: legacy strike in place
+    if (!hasPendingFrenzy()) resolveAttack(targetIndex);   // unreachable: legacy strike in place
 }
 
 bool CombatEngine::doAttackFrom(HexCoord from, int targetIndex) {
@@ -639,7 +641,49 @@ void CombatEngine::resolveAttackOn(bool targetIsPlayer, int targetIndex) {
     if (!strikeOnce(targetIsPlayer, targetIndex, StrikeMode::Normal)) return;
     strikeReturn();
     if (!m_freeSteps.empty()) return;   // a parting shot's step first; it ends the turn
+    const auto& actor = activeUnit();
+    if (!m_frenzy && !actor.isDead() && actor.isPlayer != targetIsPlayer && !actor.type->isRanged()
+        && (targetIsPlayer ? m_player : m_enemy).stacks[targetIndex].isDead() && beginFrenzy()) return;
     advance();
+}
+
+int CombatEngine::frenzyMove() const {
+    return std::min(activeUnit().strikeMove(), m_frenzy->effects.front().distance);
+}
+
+int CombatEngine::frenzyDamage(int damage) const {
+    return std::max(1, damage * m_frenzy->effects.front().strikePct / 100);
+}
+
+bool CombatEngine::beginFrenzy() {
+    m_frenzy = activeUnit().abilityWithEffect(AbilityEffect::Type::BloodFrenzy);
+    if (!m_frenzy) return false;
+    const auto slot = currentTurn();
+    auto& hunter = (slot.isPlayer ? m_player : m_enemy).stacks[slot.stackIndex];
+    const auto& foes = (slot.isPlayer ? m_enemy : m_player).stacks;
+    CombatEvent ev;
+    ev.type = CombatEvent::Type::BloodFrenzy;
+    ev.isPlayer = slot.isPlayer;
+    ev.stackIndex = slot.stackIndex;
+    ev.abilityId = m_frenzy->id;
+    // Recompute after the kill. The vacated hex can open a path to another enemy.
+    for (int i = 0; i < int(foes.size()); ++i) {
+        if (!canAttack(i)) continue;
+        ev.how = "pursue";
+        m_events.push_back(ev);
+        return true;
+    }
+    ev.how = "feed";
+    const int amount = hunter.maxHp() * m_frenzy->effects.front().healPct / 100;
+    ev.healed = std::min(amount, hunter.maxHp() - hunter.hpLeft);
+    hunter.hpLeft += ev.healed;
+    m_events.push_back(ev);
+    m_frenzy = nullptr;
+    return false;
+}
+
+void CombatEngine::endFrenzy() {
+    if (m_frenzy) advance();
 }
 
 int CombatEngine::chargeBonus(const AbilityDef* skill, HexCoord from, const CombatUnit& target, int walked, bool pinned) const {
@@ -771,6 +815,7 @@ bool CombatEngine::strikeOnce(bool targetIsPlayer, int targetIndex, StrikeMode m
         ev.wasFlanked     = pinned;
         ev.comboPct       = combo;
         ev.isDoubleStrike = followUp;
+        if (m_frenzy) ev.abilityId = m_frenzy->id;
         if (skill) ev.abilityId = skill->id;
         if (bolt) ev.abilityId = "storm_bolt";
         ev.ancestralMark  = marked;
@@ -789,6 +834,7 @@ bool CombatEngine::strikeOnce(bool targetIsPlayer, int targetIndex, StrikeMode m
     if (!isRanged && !followUp && attacker.type->hasAbility("charge")) damage = damage * (100 + chargePct(m_walked)) / 100;
     if (!isRanged && meleePenalty(attacker)) damage = std::max(1, damage / 2);   // shooter hand to hand
     if (isRanged) damage = shotDamage(damage, attacker.pos.distanceTo(target.pos), blocked);
+    if (m_frenzy) damage = frenzyDamage(damage);
 
     // Build attack-type annotation for the log.
     static const char* kAttackTypeNames[] = { "physical", "piercing", "magical" };
@@ -878,7 +924,7 @@ bool CombatEngine::strikeOnce(bool targetIsPlayer, int targetIndex, StrikeMode m
         attacker.statuses.erase(std::remove_if(attacker.statuses.begin(), attacker.statuses.end(),
                                                [](const CombatUnit::Status& st) { return st.untilStrike; }),
                                 attacker.statuses.end());
-    if (!followUp && !isRanged && !friendlyFire && !attacker.isDead() && !target.isDead()
+    if (!m_frenzy && !followUp && !isRanged && !friendlyFire && !attacker.isDead() && !target.isDead()
         && attacker.auraDoubleStrikePct > 0
         && std::uniform_int_distribution<int>(1, 100)(m_rng) <= attacker.auraDoubleStrikePct) {
         strikeOnce(targetIsPlayer, targetIndex, StrikeMode::Melee, true);
@@ -979,7 +1025,7 @@ void CombatEngine::rollMadness(const TurnSlot& slot) {
 }
 
 bool CombatEngine::doMadTurn() {
-    if (isOver() || hasPendingChoice() || hasPendingSteps() || !activeUnit().mad) return false;
+    if (isOver() || hasPendingChoice() || hasPendingSteps() || hasPendingFrenzy() || !activeUnit().mad) return false;
     const TurnSlot slot = currentTurn();
     CombatUnit& actor = (slot.isPlayer ? m_player : m_enemy).stacks[slot.stackIndex];
     // The nearest living stack, friend or foe.
@@ -1156,6 +1202,7 @@ std::string CombatEngine::abilityBlocked(const std::string& id) const {
     if (isOver()) return "The battle has already ended.";
     if (hasPendingChoice()) return "Resolve the pending character choice first.";
     if (hasPendingSteps()) return "Finish the free steps first.";
+    if (hasPendingFrenzy()) return "Take the Blood Frenzy strike or pass first.";
     const CombatUnit& actor = activeUnit();
     const int index = actor.abilityIndex(id);
     if (index < 0 || actor.isDead()) return actor.type->name + " does not have that ability.";
@@ -2034,6 +2081,7 @@ void CombatEngine::applyEffects(const AbilityDef& def, const TurnSlot& slot, boo
         case E::Chain:  // resolved as part of the blow, before retaliation
         case E::Aura:
         case E::FrostSweep:
+        case E::BloodFrenzy:
         case E::OpportunityStrike:
             break;   // always in effect: never part of an active ability
         }
@@ -2086,6 +2134,7 @@ CombatEngine::Hazard CombatEngine::hazardAt(bool isPlayer, HexCoord at) const {
 
 std::vector<HexCoord> CombatEngine::routeTo(HexCoord to, int distance) const {
     if (isOver()) return {};
+    if (m_frenzy && (distance < 0 || distance > frenzyMove())) distance = frenzyMove();
     return routeFor(activeUnit(), to, distance);
 }
 
@@ -2400,12 +2449,16 @@ AttackPreview CombatEngine::previewAttackUnchecked(int targetIndex, HexCoord fro
         p.damage = shotDamage(p.damage, distance, p.blocked);
     } else if (meleePenalty(actor))
         p.damage = {std::max(1, p.damage.min / 2), std::max(1, p.damage.max / 2), std::max(1.0, p.damage.avg / 2)};
+    if (m_frenzy) {
+        const int low = frenzyDamage(p.damage.min), high = frenzyDamage(p.damage.max);
+        p.damage = {low, high, std::clamp(p.damage.avg * m_frenzy->effects.front().strikePct / 100., double(low), double(high))};
+    }
     p.guarded = !p.ranged && bodyguardFor(enemies, targetIndex) >= 0;
     if (p.guarded) split(p.damage, p.guardDamage);
     p.killsMin = killsFor(target, p.damage.min);
     p.killsMax = killsFor(target, p.damage.max);
 
-    if (!p.ranged && p.killsMin < target.count) p.doubleStrikePct = actor.auraDoubleStrikePct;
+    if (!m_frenzy && !p.ranged && p.killsMin < target.count) p.doubleStrikePct = actor.auraDoubleStrikePct;
 
     const bool canRetaliate = !p.ranged && !p.pinned && !target.hasRetaliated
                               && !actor.type->hasAbility("no_retaliation");
@@ -2928,6 +2981,7 @@ void CombatEngine::expirePillars() {
 
 void CombatEngine::doDefend() {
     if (hasPendingSteps()) return;
+    if (hasPendingFrenzy()) { endFrenzy(); return; }
     TurnSlot& slot = m_queue[m_turn];
     CombatUnit& actor = slot.isPlayer ? m_player.stacks[slot.stackIndex]
                                       : m_enemy.stacks[slot.stackIndex];
@@ -2954,6 +3008,7 @@ void CombatEngine::doDefend() {
 
 void CombatEngine::doRetreat() {
     if (isOver()) return;
+    m_frenzy = nullptr;
     std::cout << "[CombatEngine] Player retreats\n";
     m_result = CombatResult::Retreated;
 
@@ -2965,6 +3020,7 @@ void CombatEngine::doRetreat() {
 
 void CombatEngine::doEnemyConcede() {
     if (isOver()) return;
+    m_frenzy = nullptr;
     std::cout << "[CombatEngine] " << m_enemy.ownerName << " concedes\n";
     m_result = CombatResult::PlayerWon;
     m_enemyConceded = true;
@@ -3012,6 +3068,7 @@ bool CombatEngine::setOpeningOrder(const std::vector<int>& playerStacks, int lim
 
 void CombatEngine::advance() {
     if (isOver()) return;
+    m_frenzy = nullptr;
     {   // the record of the turn that ends here (the winning blow's too)
         const auto& slot = currentTurn();
         m_thisTurn.serial     = m_lastTurn.serial + 1;

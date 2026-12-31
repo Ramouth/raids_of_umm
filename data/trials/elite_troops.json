@@ -31,6 +31,9 @@
     {"id": "wind_stalker", "name": "Wind Stalker", "faction": "djinn_courts", "tier": 3, "attack": 10, "defense": 5, "minDamage": 4, "maxDamage": 7, "hitPoints": 22, "speed": 8, "moveRange": 5, "attackType": "physical", "cost": {"Gold": 235}, "abilities": []}
   ],
   "abilities": [
+    {"id": "blood_frenzy", "name": "Blood Frenzy", "kind": "passive",
+     "description": "Destroy an enemy stack on your turn to move up to 3 hexes and strike another enemy for 75% damage. If none can be reached, restore up to 20% of one Hunter's HP. Once per turn.",
+     "effects": [{"type": "blood_frenzy", "distance": 3, "strike_pct": 75, "heal_pct": 20}]},
     {"id": "ride_by", "name": "Ride-by Attack", "kind": "active", "targeting": "enemy", "attack": "strike", "cooldown": 3,
      "description": "Ride up to one enemy and strike, then use remaining movement to ride to a different enemy and strike again.",
      "effects": [{"type": "ride_by"}]},

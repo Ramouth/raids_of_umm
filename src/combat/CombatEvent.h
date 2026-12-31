@@ -139,6 +139,7 @@ struct CombatEvent {
                           // `damage` (the UnitDamaged follows), `condition` ("" = none)
         ZoneExpired,      // zone `zoneId` is gone
         PoisonTick,       // damage to the acting stack before zones, followed by UnitDamaged
+        BloodFrenzy,      // how = pursue or feed, healed = actual HP restored
     };
 
     Type         type           = Type::BattleEnded;
@@ -163,7 +164,8 @@ struct CombatEvent {
     bool         isPunish        = false;  // a marker striking (or shooting) its marked stack that struck someone else
     bool         freeStep        = false;  // UnitMoved: a free step another's ability gave (no reactions)
     std::string  condition;                // StatusApplied: slowed | immobilized | dazed | weakened | marked ("" = stat changes)
-    std::string  how;                      // UnitShoved
+    std::string  how;                      // UnitShoved or BloodFrenzy
+    int          healed         = 0;
     int          zoneId         = -1;      // Zone*
     bool         ranged          = false;  // UnitAttacked or ObstacleAttacked: shot
 

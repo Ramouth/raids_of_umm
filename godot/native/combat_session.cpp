@@ -592,6 +592,7 @@ Json CombatSession::snapshot() const {
             {"affects_all", zone.affectsAll}, {"stops_walk", zone.stopsWalk}, {"on_enter", zone.onEnter}, {"on_start", zone.onStart}, {"damage", zone.damage}, {"conditions", conditions}});
     }
     state["free_steps"] = Json::array();
+    if (engine_->hasPendingFrenzy()) state["blood_frenzy"] = true;
     for (const auto& step : engine_->pendingSteps()) {
         Json targets = Json::array();
         for (const auto& cell : engine_->freeStepTargets(step.stackIndex)) targets.push_back(hex(cell));
@@ -938,7 +939,7 @@ Json CombatSession::response() {
     static const char* names[] = {"move", "attack", "damage", "death", "defend", "end", "xp", "level", "ability", "choice",
                                   "bitten", "madness", "obstacle_attack", "obstacle_damage",
                                   "status", "obstacle_placed", "obstacle_cleared", "shove",
-                                  "zone_placed", "zone", "zone_expired", "poison"};
+                                  "zone_placed", "zone", "zone_expired", "poison", "blood_frenzy"};
     Json events = Json::array();
     // Each action's events are read right after it (paths and shots follow the
     // field as it stands then); `automatic` marks a turn the session played itself.
@@ -974,6 +975,10 @@ Json CombatSession::response() {
                 item["ability_name"] = def ? def->name : event.abilityId;
             }
             switch (event.type) {
+            case CombatEvent::Type::BloodFrenzy:
+                item["how"] = event.how;
+                item["healed"] = event.healed;
+                break;
             case CombatEvent::Type::ScXpGained:
                 item["xp"] = event.xpAmount;
                 break;

@@ -338,6 +338,9 @@ public:
     struct FreeStep { int stackIndex = -1; int distance = 0; };
     const std::vector<FreeStep>& pendingSteps() const { return m_freeSteps; }
     bool hasPendingSteps() const { return !m_freeSteps.empty(); }
+    // Blood Frenzy keeps the current turn open for one melee attack or a pass.
+    bool hasPendingFrenzy() const { return m_frenzy != nullptr; }
+    void endFrenzy();
     bool freeStepSide() const { return m_freeStepSide; }
     std::vector<HexCoord> freeStepTargets(int stackIndex) const;
     bool doFreeStep(int stackIndex, HexCoord to);
@@ -612,6 +615,9 @@ private:
     // The blow itself: the attack, a marker's punishment, the retaliation. False
     // = not a living target (nothing happened). Does not advance.
     bool strikeOnce(bool targetIsPlayer, int targetIndex, StrikeMode mode, bool followUp = false, const AbilityDef* skill = nullptr);
+    bool beginFrenzy();
+    int frenzyMove() const;
+    int frenzyDamage(int damage) const;
     int chargeBonus(const AbilityDef* skill, HexCoord from, const CombatUnit& target, int walked, bool pinned) const;
     std::vector<AttackPreview::Secondary> secondaryHits(const CombatUnit& attacker, int primary, const AbilityDef& skill) const;
     void resolveSweep(const CombatUnit& attacker, int primary, const AbilityDef& skill, bool retaliation);
@@ -722,6 +728,7 @@ private:
     BattleStats              m_stats;
 
     int                   m_walked = 0;   // hexes the active stack walked this turn (charge)
+    const AbilityDef*     m_frenzy = nullptr;  // bound passive for the follow-up only
     std::vector<Zone>     m_zones;
     int                   m_nextZone = 1;
     std::vector<FreeStep> m_freeSteps;

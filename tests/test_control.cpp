@@ -590,6 +590,123 @@ SUITE("Elite trials — a shared landing is required for Double Engagement, and 
     }
 }
 
+SUITE("Elite trials — Blood Frenzy uses the vacated hex and grants one three-step strike") {
+    const auto here = at(3, 2), kill = here.neighbor(0), from = step(here, 0, 3);
+    auto hunter = elite(troop("Hunter", 10, 20, 55, 6), "blood_frenzy");
+    hunter.hpLeft = 30;
+    const auto prey = stack(troop("Prey", 3, 1, 15), 1, false);
+    for (bool side : {true, false}) {
+        hunter.isPlayer = side;
+        auto victim = prey;
+        victim.isPlayer = !side;
+        std::vector<CombatUnit> pack{hunter}, targets(3, victim);
+        auto e = side ? battle(pack, targets) : battle(targets, pack);
+        e.teleportUnit(side, 0, here);
+        e.teleportUnit(!side, 0, kill);
+        e.teleportUnit(!side, 1, step(here, 0, 4));
+        e.teleportUnit(!side, 2, step(here, 0, 5));
+        REQUIRE(e.doAttackFrom(here, 0));
+        REQUIRE(e.hasPendingFrenzy() && isTurn(e, side, 0));
+        CHECK_EQ(e.activeUnit().hpLeft, 30);
+        CHECK(!e.canAttack(0) && !e.canAttack(2));
+        CHECK(!e.canMoveTo(kill) && !e.doMoveAlong({kill}));
+        CHECK(!e.doAttackAlong({here.neighbor(1), kill, step(here, 0, 2), from}, 1));
+        e.doAttack(2);
+        CHECK(e.hasPendingFrenzy());
+        const auto p = e.previewAttack(1, from);
+        REQUIRE(p.valid);
+        CHECK_EQ(p.damage.min, 15);
+        CHECK_EQ(p.damage.max, 15);
+        CHECK(!p.retaliation);
+        auto passed = e;
+        passed.doDefend();
+        const auto& rested = (side ? passed.playerArmy() : passed.enemyArmy()).stacks[0];
+        CHECK(!passed.hasPendingFrenzy() && !rested.isDefending);
+        CHECK_EQ(rested.hpLeft, 30);
+        auto ended = e;
+        if (side) ended.doRetreat();
+        else ended.doEnemyConcede();
+        CHECK(ended.isOver() && !ended.hasPendingFrenzy());
+        REQUIRE(e.doAttackFrom(from, 1));
+        CHECK(!e.hasPendingFrenzy() && isTurn(e, !side, 2));
+        const auto& foes = (side ? e.enemyArmy() : e.playerArmy()).stacks;
+        CHECK(foes[1].isDead() && !foes[2].isDead());
+        const auto events = e.drainEvents();
+        CHECK_EQ(count(events, CombatEvent::Type::BloodFrenzy), 1);
+        CHECK_EQ(count(events, CombatEvent::Type::UnitAttacked), 2);
+        for (const auto& event : events) if (event.type == CombatEvent::Type::UnitMoved) {
+            REQUIRE(event.path.size() == 3);
+            CHECK(event.path.front() == kill);
+        }
+    }
+}
+
+SUITE("Elite trials — Blood Frenzy heals only the wounded lead Hunter when no strike is legal") {
+    const auto here = at(3, 2);
+    const auto prey = stack(troop("Prey", 3, 1, 15), 1, false);
+    for (int hp : {30, 50, 55}) {
+        auto hunter = elite(troop("Hunter", 10, 20, 55, 6), "blood_frenzy");
+        hunter.hpLeft = hp;
+        auto e = battle({hunter}, {prey, prey}, wide({step(here, 0, 2)}));
+        e.teleportUnit(true, 0, here);
+        e.teleportUnit(false, 0, here.neighbor(0));
+        e.teleportUnit(false, 1, step(here, 0, 4)); // a detour needs a fourth step
+        REQUIRE(e.doAttackFrom(here, 0));
+        CHECK(!e.hasPendingFrenzy() && isTurn(e, false, 1));
+        const auto& healed = e.playerArmy().stacks[0];
+        CHECK_EQ(healed.hpLeft, std::min(hp + 11, 55));
+        CHECK_EQ(healed.count, 1);
+        const auto events = e.drainEvents();
+        CHECK_EQ(count(events, CombatEvent::Type::BloodFrenzy), 1);
+        for (const auto& event : events) if (event.type == CombatEvent::Type::BloodFrenzy) {
+            CHECK_EQ(event.how, "feed");
+            CHECK_EQ(event.healed, healed.hpLeft - hp);
+        }
+    }
+    CHECK(has(parseError(R"({"id":"bad","name":"Bad","kind":"passive","effects":[{"type":"blood_frenzy","heal_pct":101}]})"), "heal_pct"));
+    CHECK(has(parseError(R"({"id":"bad","name":"Bad","kind":"passive","effects":[{"type":"blood_frenzy","strike_pct":0}]})"), "strike_pct"));
+}
+
+SUITE("Elite trials — Blood Frenzy respects control, permits counters and skips retaliation kills") {
+    const auto here = at(3, 2);
+    const auto prey = stack(troop("Prey", 3, 1, 15), 1, false);
+    const auto big = stack(troop("Big", 2, 4, 70), 1, false);
+    for (auto condition : {kSlowed, kFrozen}) {
+        auto hunter = elite(troop("Hunter", 10, 20, 55, 6), "blood_frenzy");
+        hunter.hpLeft = 30;
+        hunter.statuses.push_back({"ice_arrow", {}, 1, false, condition});
+        auto e = battle({hunter}, {prey, big});
+        e.teleportUnit(true, 0, here);
+        e.teleportUnit(false, 0, here.neighbor(0));
+        e.teleportUnit(false, 1, step(here, 0, 4));
+        REQUIRE(e.doAttackFrom(here, 0));
+        CHECK(!e.hasPendingFrenzy());
+        CHECK_EQ(e.playerArmy().stacks[0].hpLeft, 41);
+    }
+    auto hunter = elite(troop("Hunter", 10, 20, 55, 6), "blood_frenzy");
+    hunter.hpLeft = 30;
+    auto e = battle({hunter}, {prey, big});
+    e.teleportUnit(true, 0, here);
+    e.teleportUnit(false, 0, here.neighbor(0));
+    e.teleportUnit(false, 1, here.neighbor(3));
+    REQUIRE(e.doAttackFrom(here, 0));
+    REQUIRE(e.hasPendingFrenzy());
+    CHECK(e.previewAttack(1, here).retaliation);
+    auto automatic = e;
+    CombatAI::takeTurn(automatic);
+    CHECK(!automatic.hasPendingFrenzy() && isTurn(automatic, false, 1));
+    REQUIRE(e.doAttackFrom(here, 1));
+    CHECK_EQ(e.enemyArmy().stacks[1].hpLeft, 55);
+    CHECK_EQ(e.playerArmy().stacks[0].hpLeft, 26);
+    auto quick = stack(troop("Fast", 12, 1, 10), 1, false);
+    auto counter = battle({hunter}, {quick, big});
+    counter.teleportUnit(true, 0, here);
+    counter.teleportUnit(false, 0, here.neighbor(0));
+    REQUIRE(counter.doAttackFrom(here.neighbor(0), 0));
+    CHECK(counter.enemyArmy().stacks[0].isDead());
+    CHECK_EQ(count(counter.drainEvents(), CombatEvent::Type::BloodFrenzy), 0);
+}
+
 SUITE("Elite trials — rhino AI can charge, push and collide without pushing on normal hits") {
     const auto rhino = elite(troop("Rhino", 10, 20, 200, 6), "rhino_charge");
     for (int blocked : {0, 1}) {

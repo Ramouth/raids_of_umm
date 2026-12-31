@@ -92,6 +92,9 @@
  *                   with that stack's next strike or shot (a +2 attack on its next blow).
  *   opportunity_strike   kind passive: once per round, strike an enemy stack that steps
  *                   out of reach (before the step, no retaliation).
+ *   blood_frenzy    kind passive. After a killing melee attack, walk up to distance
+ *                   to strike once at strike_pct of normal damage. With no legal
+ *                   target, restore heal_pct of one creature's HP without reviving.
  *   frost_sweep     kind passive. Melee attacks and counters also hit both flanks
  *                   for half damage. Roll for ice once per surviving enemy hit.
  *   ice_burst       on a charge or an ammunition shot with shot_interval.
@@ -244,7 +247,7 @@ struct StatPool {
 struct AbilityEffect {
     enum class Type { Aura, Status, PlaceObstacle, ClearObstacle, Push, Pull, OpportunityStrike, Charge, Chain,
                       Condition, Mark, Zone, Slide, Swap, StepIn, FreeStep, Scatter, IceBolt, FrostSweep,
-                      RideBy, DoubleEngagement, IceBurst };
+                      RideBy, DoubleEngagement, IceBurst, BloodFrenzy };
     enum class Shape { Single, Line, Ring, Area };
     Type     type = Type::Status;
     int      minLevel = 1;
@@ -260,7 +263,8 @@ struct AbilityEffect {
     bool     shotLine = false;    // keep the shot's fire connected to the impact
     bool     fullOnPin = false;   // charge: +50% on a pin, alongside the normal +50% pin bonus
     int      length = 1;
-    int      distance = 0;         // push, pull, slide, free_step
+    int      distance = 0;         // push, pull, slide, free_step, blood_frenzy
+    int      strikePct = 100, healPct = 0; // blood_frenzy
     unsigned condition = 0;        // condition; zone (what a trigger gives)
     int      conditionRounds = 1;  // zone: how long a trigger's condition lasts
     std::string zone;              // zone: its kind (what Godot draws); one use's zones of a kind merge

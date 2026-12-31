@@ -757,6 +757,11 @@ func _consume(reply: Dictionary) -> void:
             charging = ""
             board.highlight_key = ""
         match event.type:
+            "blood_frenzy":
+                if event.how == "pursue":
+                    _log("%s can strike again with Blood Frenzy." % _unit_label(event.unit), GOLD, event.unit)
+                elif int(event.healed) > 0:
+                    _log("%s recovers %d HP from Blood Frenzy." % [_unit_label(event.unit), event.healed], GOLD, event.unit)
             "bitten":
                 var cure := (" " + CURE_RULE + ".") if units.has(event.unit) and units[event.unit].player else ""
                 _log("%s is BITTEN by %s and carries the rabies: %s.%s" % [_unit_label(event.unit), _unit_label(event.target), BITE_RULE, cure], MAD)
@@ -1654,11 +1659,12 @@ func _build_abilities() -> void:
     board.step_key = _step_key
     # Ability buttons share their row with Defend: it narrows beside them, and has the row to itself otherwise.
     defend.clip_text = true
-    defend.text = "Defend\nkey D" if _ability_box.visible else DEFEND_TEXT
+    var frenzy: bool = state.get("blood_frenzy", false)
+    defend.text = "Pass · D\nBlood Frenzy" if frenzy else ("Defend\nkey D" if _ability_box.visible else DEFEND_TEXT)
     defend.add_theme_font_size_override("font_size", 13 if _ability_box.visible else 16)
     defend.position = Vector2(1100, 458) if _ability_box.visible else Vector2(830, 458)
     defend.size = Vector2(130, 46) if _ability_box.visible else Vector2(400, 46)
-    defend.tooltip_text = "Defend: +25% defence until this stack's next turn. Ends its turn."
+    defend.tooltip_text = "Skip the extra strike. Passing grants no healing or defence." if frenzy else "Defend: +25% defence until this stack's next turn. Ends its turn."
 
 ## The hexes lit for the ability being aimed, at the step it is at: its targets, then
 ## (for the target chosen) the standing hexes of an attack or a slide's destinations.
@@ -2175,6 +2181,8 @@ func _update_status() -> void:
         var how := "shoot" if active.get("ranged", false) and int(active.get("shots", 0)) > 0 and not active.get("engaged", false) else "strike"
         text = "%s: click enemy = %s · green hex = move · [b]Ctrl+click green = waypoint[/b] · D = defend" % [_unit_name(state.active), how]
         if _hotseat(): text = "%s · %s: enemy = %s · green hex = move · [b]Ctrl+click = waypoint[/b] · D = defend" % [_side_name(_side()).to_upper(), _unit_name(state.active), how]
+        if state.get("blood_frenzy", false):
+            text = "[b]Blood Frenzy[/b] · Choose an enemy for one more strike or press D to pass."
         if not waypoints.is_empty():
             text = "Route: %d waypoint%s · click green hex or enemy to go · Esc clears" % [waypoints.size(), "" if waypoints.size() == 1 else "s"]
 
@@ -2471,6 +2479,7 @@ func _reaction_text(shots: Array) -> String:
     return text
 
 func _defend_explanation(unit: Dictionary) -> String:
+    if state.get("blood_frenzy", false): return "Pass on the extra strike. No healing or defence bonus."
     var defence := int(unit.get("defense", 0))
     var braced := defence + defence / 4
     var worst := {}

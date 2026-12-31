@@ -295,6 +295,16 @@ AbilityEffect effectFrom(const json& j, const AbilityDef& def, const std::map<st
     } else if (type == "opportunity_strike") {
         needKind(AbilityDef::Kind::Passive);
         e.type = AbilityEffect::Type::OpportunityStrike;
+    } else if (type == "blood_frenzy") {
+        needKind(AbilityDef::Kind::Passive);
+        if (e.minLevel != 1) throw Bad{at + "blood_frenzy must be available from level 1"};
+        e.type = AbilityEffect::Type::BloodFrenzy;
+        e.distance = intField(j, "distance", 3, at);
+        e.strikePct = intField(j, "strike_pct", 75, at);
+        e.healPct = intField(j, "heal_pct", 20, at);
+        if (e.distance < 0) throw Bad{at + "distance must be non-negative"};
+        if (e.strikePct < 1 || e.strikePct > 100) throw Bad{at + "strike_pct must be 1 to 100"};
+        if (e.healPct < 0 || e.healPct > 100) throw Bad{at + "heal_pct must be 0 to 100"};
     } else if (type == "frost_sweep") {
         needKind(AbilityDef::Kind::Passive);
         if (e.minLevel != 1) throw Bad{at + "frost_sweep must be available from level 1"};
@@ -478,6 +488,8 @@ AbilityDef abilityFrom(const json& j, const std::map<std::string, ObstacleKind>*
     int n = 0;
     for (const auto& e : j.at("effects"))
         def.effects.push_back(effectFrom(e, def, kinds, "effects[" + std::to_string(n++) + "]."));
+    if (def.has(AbilityEffect::Type::BloodFrenzy) && def.effects.size() != 1)
+        throw Bad{"blood_frenzy must be the only effect"};
     if (def.doubleCharge() && (def.effects.size() != 1 || !def.endsTurn))
         throw Bad{"a two-target charge must be the only effect and end the turn"};
     if (def.has(AbilityEffect::Type::IceBurst)) {

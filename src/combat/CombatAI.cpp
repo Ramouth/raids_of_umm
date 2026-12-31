@@ -1577,6 +1577,12 @@ std::vector<CombatAI::Candidate> CombatAI::scoreActions(const CombatEngine& engi
             out.push_back({Candidate::Kind::Attack, i, from, attackScore(c, i, from, p) + (p.ranged ? parting : 0.0)});
         }
     }
+    if (engine.hasPendingFrenzy()) {
+        // Passing gives neither defence nor healing. Compare the real cost of
+        // the approach and counterattack with simply staying on the kill hex.
+        out.push_back({Candidate::Kind::Defend, -1, here, holdValue(c, here)});
+        return out;
+    }
     const bool canStrike = !out.empty();
 
     // Moves.  A shooter with a clear shot never walks away from it.
@@ -1805,7 +1811,12 @@ bool CombatAI::useCandidate(CombatEngine& engine, const Candidate& c) {
 }
 
 void CombatAI::takeTurn(CombatEngine& engine) {
-    playTurn(engine);
+    if (!engine.hasPendingFrenzy()) playTurn(engine);
+    if (engine.hasPendingFrenzy()) {
+        const auto choice = chooseAction(engine);
+        if (choice.kind != Candidate::Kind::Attack || !engine.doAttackFrom(choice.hex, choice.target))
+            engine.endFrenzy();
+    }
     // A parting shot's step (or an ability's free steps) left waiting: take them now.
     if (!engine.isOver() && engine.hasPendingSteps()) stepFriends(engine);
 }
