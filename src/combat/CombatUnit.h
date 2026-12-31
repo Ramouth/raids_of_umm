@@ -99,10 +99,11 @@ struct CombatUnit {
         for (int i = 0; i < static_cast<int>(abilities.size()); ++i) if (abilities[i]->id == id) return i;
         return -1;
     }
-    bool hasEffect(AbilityEffect::Type t) const {
-        for (const auto* a : abilities) if (a->has(t)) return true;
-        return false;
+    const AbilityDef* abilityWithEffect(AbilityEffect::Type t) const {
+        for (const auto* a : abilities) if (a->has(t)) return a;
+        return nullptr;
     }
+    bool hasEffect(AbilityEffect::Type t) const { return abilityWithEffect(t) != nullptr; }
 
     // Timed statuses (weaken, slow, a blessing...), one per ability that cast it.
     // turns: own turns left, counted down after this stack acts; fresh = cast
@@ -118,8 +119,22 @@ struct CombatUnit {
         bool untilStrike = false;
     };
     std::vector<Status> statuses;
-    bool ancestralMark() const {
-        for (const auto& s : statuses) if (s.id == "ancestral_mark") return true;
+    // The Shariw trial can reserve the next marked hit for a Rhino Rider.
+    // Its normal strike still qualifies while Heavy Charge is on cooldown.
+    static bool isAncestralMark(const std::string& id) {
+        return id == "ancestral_mark" || id == "rhino_mark";
+    }
+    const char* markOnShot() const {
+        if (type->hasAbility("ancestral_mark")) return "ancestral_mark";
+        if (type->hasAbility("rhino_mark")) return "rhino_mark";
+        return nullptr;
+    }
+    bool canClaimMark(const std::string& id) const {
+        return id == "ancestral_mark" || (id == "rhino_mark" && abilityIndex("rhino_charge") >= 0);
+    }
+    bool ancestralMark(const CombatUnit* striker = nullptr) const {
+        for (const auto& s : statuses)
+            if (striker ? striker->canClaimMark(s.id) : isAncestralMark(s.id)) return true;
         return false;
     }
     bool flies() const { return type->hasAbility("flight"); }
@@ -190,7 +205,19 @@ struct CombatUnit {
 
     // Effective stats (base + item bonuses) — convenience used by CombatEngine.
     int effectiveAttack()  const { return type->attack  + attackBonus + renown + auraAttack + statusMods().attack; }
-    int resisted(int amount) const { return (amount * (100 - type->resistance) + 50) / 100; }
+    int resisted(int amount, int protection = 0) const {
+        // A ward reduces what gets past natural resistance. Round only once.
+        return static_cast<int>((1LL * amount * (100 - type->resistance) * (100 - protection) + 5000) / 10000);
+    }
+    int afterIceResistance(int amount) const { return resisted(amount, statusMods().iceResist); }
+    // One roll per surviving stack. Freeze replaces Slow on the low rolls.
+    struct IceChances { int slow, freeze; };
+    IceChances iceChances(const AbilityDef& skill) const {
+        const int affected = afterIceResistance(skill.slowChance);
+        const int frozen = skill.iceCondition == kFrozen ? affected :
+            (skill.freezeChance ? afterIceResistance(skill.freezeChance) : 0);
+        return {affected - frozen, frozen};
+    }
     int effectiveDefense() const { return std::max(0, type->defense + defenseBonus + auraBonus + statusMods().defense); }
     int maxHp()            const { return type->hitPoints + hpBonus; }
     int effectiveSpeed()   const { return type->speed   + speedBonus + auraSpeed + statusMods().speed; }
@@ -200,7 +227,7 @@ struct CombatUnit {
     int effectiveMove() const {
         int m = type->moveRange > 0 ? std::max(1, type->moveRange + statusMods().move) : type->moveRange;
         if (statuses.empty()) return m;
-        if (hasCondition(kImmobilized)) return 0;
+        if (hasCondition(kImmobilized | kFrozen)) return 0;
         if (hasCondition(kSlowed)) m = std::min(m, kSlowedMove);
         return m;
     }

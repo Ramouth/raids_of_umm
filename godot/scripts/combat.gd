@@ -2224,6 +2224,10 @@ func _update_status() -> void:
             if preview.get("guarded", false):
                 text += " · [color=#%s]a bodyguard takes %s of the blow[/color]" % [GOLD.to_html(false), _range_text(int(preview.guard_min), int(preview.guard_max))]
                 label += " · shielded"
+            if preview.ranged and int(preview.get("range_pct", 100)) < 100:
+                var penalty := "−%d%% at range" % (100 - int(preview.range_pct))
+                text += " · " + penalty
+                label += " · " + penalty
             if preview.ranged and preview.get("blocked", false):
                 text += " · [color=#%s]BLOCKED SHOT: half damage[/color] (a stack is in the line of fire)" % FOE.to_html(false)
                 label += " · blocked ½"

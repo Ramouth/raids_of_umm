@@ -38,7 +38,11 @@ struct DamageRange {
  * range spans "target took the high roll" .. "target took the low roll".
  */
 struct AttackPreview {
-    struct Secondary { int index; DamageRange damage; };
+    struct Secondary {
+        int index;
+        DamageRange damage;
+        bool friendly = false;  // index into the attacker's own army
+    };
     std::vector<Secondary> secondary;
     bool ancestralMark = false;
     int chargePct = 0;
@@ -47,6 +51,7 @@ struct AttackPreview {
     bool        ranged      = false;  // shot (no retaliation) vs melee strike
     int         comboPct    = 0;
     bool        pinned      = false;  // flanked: +50% damage, no retaliation
+    int         rangePct    = 100;
     bool        blocked     = false;  // shot with no clear line of sight: half damage
     DamageRange damage;
     int         killsMin    = 0;
@@ -81,10 +86,13 @@ public:
     // who acts first (default: the open field).
     // `abilities`: the book that turns unit ability tags into definitions
     // (nullptr = AbilityBook::builtin()); it must outlive the engine.
+    // Paired trials may leave a slot vacant after deployment and initiative
+    // rolls, before auras, the first turn and the battle record are set up.
     CombatEngine(CombatArmy player, CombatArmy enemy, int initiativeDie = 0,
                  std::optional<uint32_t> seed = std::nullopt,
                  const CombatLayout& layout = CombatLayout::field(),
-                 const AbilityBook* abilities = nullptr);
+                 const AbilityBook* abilities = nullptr,
+                 std::optional<TurnSlot> vacant = std::nullopt);
 
     // Reseed damage rolls and the AI's tie-break RNG.  Same seed + same
     // commands ⇒ identical damage/AI. Pass the constructor seed to reproduce
@@ -141,6 +149,9 @@ public:
     bool doAttackObstacleAlong(const std::vector<HexCoord>& route, HexCoord cell);
     // Damage `attacker` does to an obstacle: its own damage roll, nothing to
     // beat; halved for a shooter hand to hand.
+    static int shotPercent(int distance);
+    static int shotDamage(int raw, int distance, bool blocked = false);
+    static DamageRange shotDamage(DamageRange raw, int distance, bool blocked = false);
     static DamageRange obstacleDamage(const CombatUnit& attacker, bool melee);
 
     // ── The turn just played ─────────────────────────────────────────────────
@@ -203,8 +214,8 @@ public:
 
     // Legal standing hexes for the active unit to strike enemy `targetIndex`
     // from: its current hex if already adjacent, plus every reachable empty
-    // hex adjacent to the target.  Shooters with ammo never walk-and-strike,
-    // so for them this is only the current hex (when adjacent).
+    // hex adjacent to the target. Mounted Archery also offers legal firing
+    // positions within its shared move-and-shoot budget.
     std::vector<HexCoord> attackHexesFor(int targetIndex) const;
 
     // True if the active unit may attack enemy `targetIndex` standing on `from`
@@ -266,7 +277,15 @@ public:
     bool useAbility(const std::string& id, HexCoord target, std::optional<HexCoord> dest = std::nullopt);
     // The same, an attack ability struck from `from` (one of abilityStrikeHexes;
     // for any other ability `from` must be where the caster stands).
-    bool useAbilityFrom(const std::string& id, HexCoord from, HexCoord target, std::optional<HexCoord> dest = std::nullopt);
+    // On a two-target charge, dest and secondTarget select the second strike.
+    bool useAbilityFrom(const std::string& id, HexCoord from, HexCoord target,
+                        std::optional<HexCoord> dest = std::nullopt, int secondTarget = -1);
+    struct DoubleCharge {
+        int first, second;
+        HexCoord from, finish;
+        std::vector<HexCoord> continuation;  // empty for two strikes from the same hex
+    };
+    std::vector<DoubleCharge> doubleCharges(const std::string& id) const;
     // Where an attack ability on `target` may be struck from (a shot: the
     // caster's hex). Empty for other abilities or an illegal target.
     std::vector<HexCoord> abilityStrikeHexes(const std::string& id, HexCoord target) const;
@@ -309,7 +328,7 @@ public:
     bool zonesAgainst(bool isPlayer, bool entering = false) const;
     // The way the active stack would walk to `to` when the engine routes it
     // (round enemy zones if it can), and what that walk would set off.
-    std::vector<HexCoord> routeTo(HexCoord to) const;
+    std::vector<HexCoord> routeTo(HexCoord to, int distance = -1) const;
     Hazard walkHazard(HexCoord to) const;
 
     // ── Free steps (Ability.h "free_step") ───────────────────────────────────
@@ -343,8 +362,9 @@ public:
                                          const AbilityDef* skill = nullptr) const;
     std::vector<HexCoord> stonewallCells() const;
     bool stormReach(HexCoord from, HexCoord to) const;
-    // Hexes the unit can reach, ignoring its own starting position.
-    std::vector<HexCoord> reachableFor(const CombatUnit& unit, int distance = -1) const;
+    // Ignore the unit's own starting position when planning from a future hex.
+    std::vector<HexCoord> reachableFor(const CombatUnit& unit, int distance = -1,
+                                       std::optional<HexCoord> origin = std::nullopt) const;
 
     // Damage bounds for `attacker` striking `defender` with the current stats
     // (defending bonus, item bonuses, bypass).  `pinned` applies the ×1.5.
@@ -404,6 +424,8 @@ public:
     // charge:       +kChargePerHex% damage per hex walked before a melee strike that
     //               turn (its walk-and-strike), at most +kChargeMax%.
     static constexpr int kShieldWall = 2, kPartingStep = 2, kChargePerHex = 5, kChargeMax = 25;
+    // Mounted Archery replaces Parting Shot. One allowance covers both legs.
+    static int mountedShotMove(const CombatUnit& u) { return std::min(3, u.strikeMove()); }
     static bool carriesControl(const CombatUnit& u) { return !u.statuses.empty() && (u.conditions() || u.mark()); }
     static int specialistPct(const CombatUnit& u);
     static int comboPct(const CombatUnit& u, bool ranged, unsigned conditions, bool marked);
@@ -524,6 +546,7 @@ public:
     // Returns all events produced since the last drain, then clears the queue.
     // Call once per update() tick; consume each event to drive animations.
     std::vector<CombatEvent> drainEvents();
+    const std::vector<CombatEvent>& pendingEvents() const { return m_events; }
 
     // ── Setup helpers (tests / scenario editor) ───────────────────────────────
 
@@ -589,9 +612,10 @@ private:
     // The blow itself: the attack, a marker's punishment, the retaliation. False
     // = not a living target (nothing happened). Does not advance.
     bool strikeOnce(bool targetIsPlayer, int targetIndex, StrikeMode mode, bool followUp = false, const AbilityDef* skill = nullptr);
-    int chargeBonus(const AbilityDef* skill, HexCoord from, const CombatUnit& target, int walked) const;
-    std::vector<AttackPreview::Secondary> secondaryHits(const CombatUnit& attacker, int primary, bool chain) const;
-    void resolveSweep(const CombatUnit& attacker, int primary, bool chain, bool retaliation);
+    int chargeBonus(const AbilityDef* skill, HexCoord from, const CombatUnit& target, int walked, bool pinned) const;
+    std::vector<AttackPreview::Secondary> secondaryHits(const CombatUnit& attacker, int primary, const AbilityDef& skill) const;
+    void resolveSweep(const CombatUnit& attacker, int primary, const AbilityDef& skill, bool retaliation);
+    void rollIce(bool side, int index, const AbilityDef& skill, std::vector<const CombatUnit*>& cleared);
     void expirePillars();
     // Hit and run (strike_and_return) after a walk-and-strike; forgets the origin.
     void strikeReturn();

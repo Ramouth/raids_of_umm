@@ -33,6 +33,10 @@
  *     "unengaged": false,            true = not while a living enemy stands next to the caster
  *     "ends_turn": true,             false = the unit may still act this turn (once per turn at most)
  *     "roll": {"die": 6, "success": 3},   optional: fails (turn and cooldown still spent) below `success`
+ *     "slow_chance": 25,             ice_bolt, frost_sweep, ice_burst or displacement, percent before resistance
+ *     "freeze_chance": 10,           ice_burst only, percentage points of slow_chance upgraded to Freeze
+ *     "ice_turns": 1,                duration on success, in the victim's own turns
+ *     "freeze": false,               true upgrades a successful ice roll to no movement
  *     "effects": [ ... ]             required, at least one
  * } ] }
  *
@@ -48,6 +52,7 @@
  *             interval N, this replaces every Nth arrow from the stack's quiver.
  *   charge    strike effect: +10% per hex travelled (up to 50%). With push,
  *             a blocked push adds another 25% of base damage on impact.
+ *             With full_on_pin, a pin always gives the full run-up bonus.
  *   chain     strike effect: one adjacent enemy takes a half-strength hit.
  * The effects are riders: applied after the blow (and its retaliation), in
  * order, only if the blow landed (the unit was not cut down on the way in) and
@@ -87,6 +92,12 @@
  *                   with that stack's next strike or shot (a +2 attack on its next blow).
  *   opportunity_strike   kind passive: once per round, strike an enemy stack that steps
  *                   out of reach (before the step, no retaliation).
+ *   frost_sweep     kind passive. Melee attacks and counters also hit both flanks
+ *                   for half damage. Roll for ice once per surviving enemy hit.
+ *   ice_burst       on a charge or an ammunition shot with shot_interval.
+ *                   Half normal damage to each stack beside the
+ *                   target, including friends except the attacker. Roll for ice
+ *                   on each survivor, including the primary target.
  *
  * Control (D&D 4e, docs/special_characters.md). Conditions and marks land on
  * enemies only and last "rounds" of the target's own turns (default 1: until the
@@ -194,7 +205,7 @@
  * choice node up to that level (buildScUnit).
  */
 
-// The five control conditions (bit flags: a stack may carry several). Each is
+// Control conditions (bit flags: a stack may carry several). Each is
 // a status that lasts until the end of the target's next turn unless data says
 // otherwise (see "condition" above). Marked is not a flag: it names its marker.
 enum ControlCondition : unsigned {
@@ -203,7 +214,9 @@ enum ControlCondition : unsigned {
     kDazed       = 4u,   // walks or strikes, not both
     kPoisoned    = 16u,  // zone venom ticks on the next three turn starts
     kWeakened    = 8u,   // deals half damage
+    kFrozen      = 32u,  // ice prevents movement without spending the once-per-battle root
 };
+constexpr unsigned kControlConditions[] = {kSlowed, kImmobilized, kDazed, kWeakened, kPoisoned, kFrozen};
 constexpr int kPoisonDamage = 5;
 constexpr int kPoisonTurns = 3;
 constexpr int kSlowedMove  = 2;
@@ -215,9 +228,10 @@ const char* conditionName(unsigned condition);
 // Stat changes an aura or a status gives. damagePct is on damage dealt.
 struct StatMods {
     int attack = 0, defense = 0, speed = 0, move = 0, damagePct = 0, doubleStrikePct = 0;
-    bool any() const { return attack || defense || speed || move || damagePct || doubleStrikePct; }
+    int fireResist = 0, iceResist = 0, poisonResist = 0;
+    bool any() const { return attack || defense || speed || move || damagePct || doubleStrikePct || fireResist || iceResist || poisonResist; }
     bool harms() const { return attack < 0 || defense < 0 || speed < 0 || move < 0 || damagePct < 0; }
-    bool helps() const { return attack > 0 || defense > 0 || speed > 0 || move > 0 || damagePct > 0 || doubleStrikePct > 0; }
+    bool helps() const { return attack > 0 || defense > 0 || speed > 0 || move > 0 || damagePct > 0 || doubleStrikePct > 0 || fireResist || iceResist || poisonResist; }
 };
 
 // "Strongest applies": per stat, the best bonus plus the worst penalty seen.
@@ -229,7 +243,8 @@ struct StatPool {
 
 struct AbilityEffect {
     enum class Type { Aura, Status, PlaceObstacle, ClearObstacle, Push, Pull, OpportunityStrike, Charge, Chain,
-                      Condition, Mark, Zone, Slide, Swap, StepIn, FreeStep, Scatter };
+                      Condition, Mark, Zone, Slide, Swap, StepIn, FreeStep, Scatter, IceBolt, FrostSweep,
+                      RideBy, DoubleEngagement, IceBurst };
     enum class Shape { Single, Line, Ring, Area };
     Type     type = Type::Status;
     int      minLevel = 1;
@@ -243,6 +258,7 @@ struct AbilityEffect {
     bool     opaque = true;
     Shape    shape = Shape::Single;
     bool     shotLine = false;    // keep the shot's fire connected to the impact
+    bool     fullOnPin = false;   // charge: +50% on a pin, alongside the normal +50% pin bonus
     int      length = 1;
     int      distance = 0;         // push, pull, slide, free_step
     unsigned condition = 0;        // condition; zone (what a trigger gives)
@@ -273,7 +289,8 @@ struct AbilityDef {
     int    range = 0;
     int    shotInterval = 0;
     int    cooldown = 0;
-    int    spreadChance = 0, slowChance = 0;
+    int    spreadChance = 0, slowChance = 0, freezeChance = 0, iceTurns = 1;
+    ControlCondition iceCondition = kSlowed;
     int    rescueDistance = 0, rescueGuard = 0;
     bool   basicCast = false;
     std::string sharedUse;  // alternate target mode of the same action
@@ -287,6 +304,9 @@ struct AbilityDef {
     bool has(AbilityEffect::Type t) const {
         for (const auto& e : effects) if (e.type == t) return true;
         return false;
+    }
+    bool doubleCharge() const {
+        return has(AbilityEffect::Type::RideBy) || has(AbilityEffect::Type::DoubleEngagement);
     }
     static const char* kindName(Kind k);
     static const char* targetName(Target t);

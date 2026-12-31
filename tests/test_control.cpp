@@ -1,5 +1,5 @@
 // test_control.cpp — control after D&D 4e (docs/special_characters.md, Ability.h):
-// the five conditions, marks, zones, slides, swaps, attacks with riders,
+// conditions, marks, zones, slides, swaps, attacks with riders,
 // encounter powers and free steps, as data in this file's own ability book,
 // and how the battle computer scores them.
 //
@@ -183,6 +183,34 @@ SUITE("Elite trials — third and sixth arrows ignite ground, ordinary arrows an
     CHECK(!eng.canUseAbility("fire_arrows", centre));
 }
 
+SUITE("Elite trials — Cruth fire stays on the hex when its target leaves and burns a new occupant") {
+    auto archer = elite(troop("Archer", 10, 4, 50, 4, 12), "fire_arrows");
+    archer.shotsLeft -= 2;
+    auto eng = battle({archer}, {stack(troop("First", 6, 1, 100), 1, false),
+                                 stack(troop("Second", 5, 1, 100), 1, false)});
+    const auto centre = at(6, 3);
+    eng.teleportUnit(true, 0, at(2, 3));
+    eng.teleportUnit(false, 0, centre);
+    eng.teleportUnit(false, 1, step(centre, 0));
+    REQUIRE(eng.useAbility("fire_arrows", centre));
+    REQUIRE(isTurn(eng, false, 0));
+    const auto& foes = eng.enemyArmy().stacks;
+    const int afterImpact = foes[0].totalHp();
+    eng.doMove(step(centre, 3));
+    REQUIRE(isTurn(eng, false, 1));
+    REQUIRE(eng.zones().size() == 1 && eng.zones()[0].has(centre));
+    CHECK(!eng.zones()[0].has(foes[0].pos));
+    eng.doMove(centre);
+    CHECK_EQ(foes[1].totalHp(), 95);   // entry
+    until(eng, false, 1);
+    CHECK_EQ(foes[0].totalHp(), afterImpact);
+    CHECK_EQ(foes[1].totalHp(), 90);   // next start
+    eng.doDefend();
+    CHECK(eng.zones().empty());
+    until(eng, false, 1);
+    CHECK_EQ(foes[1].totalHp(), 90);
+}
+
 SUITE("Elite trials — fire spreads beside the ford without jumping a tree") {
     const auto archer = elite(troop("Archer", 10, 4, 50, 4, 6), "fire_arrows");
     const auto ford = wide({at(6, 0), at(6, 1), at(6, 3), at(6, 5), at(6, 6)});
@@ -220,6 +248,346 @@ SUITE("Elite trials — activated charge uses the run-up only on turns one and f
     CombatAI::takeTurn(easy);
     CHECK(easy.isOver());
     CHECK_EQ(count(easy.drainEvents(), CombatEvent::Type::AbilityUsed), 0);
+}
+
+SUITE("Elite trials — a Knight charging a pin doubles damage even on a short ride") {
+    const auto knight = elite(troop("Knight", 10, 20, 200, 6), "pin_charge");
+    const auto guard = troop("Guard", 4, 5, 200);
+    const auto centre = at(7, 3), from = centre.neighbor(3);
+    for (bool pin : {false, true}) for (int ride : {1, 2, 5}) {
+        auto eng = battle({knight, stack(guard, 1, true)}, {stack(guard, 1, false)});
+        eng.teleportUnit(true, 0, step(from, 3, ride));
+        eng.teleportUnit(true, 1, pin ? centre.neighbor(0) : at(3, 0));
+        eng.teleportUnit(false, 0, centre);
+        const auto* skill = knight.abilities.front();
+        const auto preview = eng.previewAttackUnchecked(0, from, CombatEngine::StrikeMode::Melee, skill);
+        const int expected = pin ? 40 : 20 + 2 * ride;
+        CHECK_EQ(preview.pinned, pin);
+        CHECK_EQ(preview.damage.min, expected);
+        CHECK_EQ(preview.damage.max, expected);
+        CHECK_EQ(eng.previewAttack(0, from).damage.min, pin ? 30 : 20);
+        REQUIRE(eng.useAbilityFrom("pin_charge", from, centre));
+        CHECK_EQ(eng.enemyArmy().stacks[0].totalHp(), 200 - expected);
+        CHECK_EQ(eng.playerArmy().stacks[0].totalHp(), pin ? 200 : 195);
+        const auto events = eng.drainEvents();
+        CHECK_EQ(count(events, CombatEvent::Type::UnitAttacked), pin ? 1 : 2);
+        for (const auto& event : events) CHECK(!event.collision);
+    }
+}
+
+SUITE("Elite trials — Ice Arrow spends ammo, bursts beside the target and cools down") {
+    auto archer = elite(troop("Archer", 10, 20, 50, 3, 5), "ice_arrow");
+    auto ice = *archer.abilities.front();
+    CHECK_EQ(ice.slowChance, 25);
+    CHECK_EQ(ice.cooldown, 3);
+    CHECK_EQ(ice.iceTurns, 1);
+    ice.slowChance = 100;
+    archer.grant(&ice);
+    const auto guard = troop("Guard", 4, 5, 200, 6);
+    const auto centre = at(6, 3), from = at(2, 3);
+    for (bool side : {true, false}) {
+        archer.isPlayer = side;
+        std::vector<CombatUnit> own{archer, stack(guard, 1, side)};
+        std::vector<CombatUnit> foes(2, stack(guard, 1, !side));
+        auto eng = side ? battle(own, foes) : battle(foes, own);
+        eng.teleportUnit(side, 0, from);
+        eng.teleportUnit(side, 1, centre.neighbor(1));
+        eng.teleportUnit(!side, 0, centre);
+        eng.teleportUnit(!side, 1, centre.neighbor(0));
+        const auto p = eng.previewAttackUnchecked(0, from, CombatEngine::StrikeMode::Shot, &ice);
+        REQUIRE(p.ranged && p.secondary.size() == 2);
+        CHECK_EQ(p.chargePct, 0);
+        CHECK_EQ(p.secondary[0].damage.min, 10);
+        CHECK_EQ(p.secondary[1].damage.min, 10);
+        REQUIRE(eng.useAbility("ice_arrow", centre));
+        const auto& allies = (side ? eng.playerArmy() : eng.enemyArmy()).stacks;
+        const auto& enemies = (side ? eng.enemyArmy() : eng.playerArmy()).stacks;
+        CHECK_EQ(allies[0].shotsLeft, 4);
+        CHECK_EQ(allies[0].totalHp(), 50);
+        CHECK_EQ(enemies[0].totalHp(), 200 - p.damage.min);
+        CHECK_EQ(allies[1].totalHp(), 190);
+        CHECK_EQ(enemies[1].totalHp(), 190);
+        CHECK_EQ(count(eng.drainEvents(), CombatEvent::Type::StatusApplied), 3);
+        for (int turns : {3, 2, 1, 0}) {
+            until(eng, side, 0);
+            CHECK_EQ(eng.canUseAbility("ice_arrow", centre), turns == 0);
+            REQUIRE(eng.doAttackFrom(from, 0));
+            CHECK_EQ(allies[1].totalHp(), 190);
+            CHECK_EQ(enemies[1].totalHp(), 190);
+        }
+        until(eng, side, 0);
+        CHECK_EQ(allies[0].shotsLeft, 0);
+        CHECK(!eng.canUseAbility("ice_arrow", centre));
+    }
+}
+
+SUITE("Elite trials — Ice Arrow rolls Slow or Freeze per survivor, including allies") {
+    AbilityBook spells;
+    REQUIRE(!parseAbilities(R"({"abilities":[{"id":"ice_arrow","name":"Ice Arrow","kind":"active",
+        "targeting":"enemy","attack":"shot","shot_interval":1,"range":20,"slow_chance":100,
+        "freeze_chance":25,"ice_turns":1,"effects":[{"type":"ice_burst"}]}]})",
+        "arrows", nullptr, spells));
+    const auto* ice = spells.find("ice_arrow");
+    REQUIRE(ice);
+    auto archer = stack(troop("Archer", 10, 4, 100, 4, 6), 1, true);
+    archer.grant(ice);
+    const auto guard = troop("Guard", 5, 2, 200, 6);
+    auto protectedUnit = stack(guard, 1, false);
+    StatMods ward;
+    ward.iceResist = 40;
+    protectedUnit.statuses.push_back({"ward", ward, 2});
+    CHECK_EQ(protectedUnit.iceChances(*ice).slow, 45);
+    CHECK_EQ(protectedUnit.iceChances(*ice).freeze, 15);
+    protectedUnit.statuses[0].mods.iceResist = 100;
+    const auto centre = at(6, 3);
+    int frozen = 0, mixed = 0;
+    for (unsigned seed = 1; seed <= 32; ++seed) {
+        auto eng = battle({archer, stack(guard, 1, true)},
+                          {stack(guard, 1, false), stack(guard, 1, false), protectedUnit}, wide(), seed);
+        eng.teleportUnit(true, 0, at(2, 3));
+        eng.teleportUnit(true, 1, centre.neighbor(1));
+        eng.teleportUnit(false, 0, centre);
+        eng.teleportUnit(false, 1, centre.neighbor(0));
+        eng.teleportUnit(false, 2, centre.neighbor(5));
+        REQUIRE(eng.useAbility("ice_arrow", centre));
+        const auto& foes = eng.enemyArmy().stacks;
+        const auto& friends = eng.playerArmy().stacks;
+        int locks = 0;
+        for (const auto* victim : {&foes[0], &foes[1], &friends[1]}) {
+            CHECK(victim->hasCondition(kFrozen) != victim->hasCondition(kSlowed));
+            CHECK_EQ(victim->effectiveMove(), victim->hasCondition(kFrozen) ? 0 : 2);
+            locks += victim->hasCondition(kFrozen);
+        }
+        CHECK(!foes[2].hasCondition(kSlowed | kFrozen));
+        CHECK(!friends[0].hasCondition(kSlowed | kFrozen));
+        frozen += locks;
+        mixed += locks > 0 && locks < 3;
+    }
+    CHECK(frozen > 0 && frozen < 96);
+    CHECK(mixed > 0);
+    CHECK(has(parseError(R"({"id":"bad","name":"Bad","kind":"active","targeting":"enemy","attack":"shot",
+        "shot_interval":1,"range":20,"slow_chance":25,"freeze_chance":30,"effects":[{"type":"ice_burst"}]})"),
+        "freeze_chance"));
+}
+
+SUITE("Elite trials — Freeze prevents the next move but still allows a shot") {
+    auto archer = elite(troop("Archer", 10, 4, 100, 4, 6), "ice_arrow");
+    auto ice = *archer.abilities.front();
+    ice.freezeChance = ice.slowChance = 100;
+    archer.grant(&ice);
+    auto eng = battle({archer}, {stack(troop("Bow", 5, 3, 100, 4, 6), 1, false)});
+    const auto from = at(2, 3), target = at(6, 3);
+    eng.teleportUnit(true, 0, from);
+    eng.teleportUnit(false, 0, target);
+    REQUIRE(eng.useAbility("ice_arrow", target));
+    REQUIRE(isTurn(eng, false, 0));
+    CHECK_EQ(eng.activeUnit().effectiveMove(), 0);
+    CHECK(!contains(eng.reachableTiles(), target.neighbor(0)));
+    REQUIRE(eng.doAttackFrom(target, 0));
+    CHECK(eng.playerArmy().stacks[0].totalHp() < 100);
+    until(eng, false, 0);
+    CHECK_EQ(eng.activeUnit().effectiveMove(), 4);
+    CHECK(!eng.activeUnit().hasCondition(kFrozen | kSlowed));
+}
+
+SUITE("Elite trials — Ice Charge hits the full ring on either side, excluding the Knight") {
+    auto knight = elite(troop("Knight", 10, 20, 200, 6), "ice_charge");
+    auto ice = *knight.abilities.front();
+    CHECK_EQ(ice.slowChance, 25);
+    CHECK_EQ(ice.iceTurns, 1);
+    CHECK_EQ(ice.cooldown, 3);
+    ice.slowChance = 100;
+    knight.grant(&ice);
+    const auto guard = troop("Guard", 4, 5, 100, 6);
+    const auto centre = at(6, 3), from = centre.neighbor(3);
+    for (bool side : {true, false}) {
+        knight.isPlayer = side;
+        auto ally = stack(guard, 1, side);
+        auto warded = ally;
+        StatMods ward;
+        ward.iceResist = 100;
+        warded.statuses.push_back({"ward", ward, 2});
+        std::vector<CombatUnit> own{knight, ally, warded, ally};
+        std::vector<CombatUnit> foes(5, stack(guard, 1, !side));
+        auto eng = side ? battle(own, foes) : battle(foes, own);
+        eng.teleportUnit(side, 0, step(from, 3, 2));
+        eng.teleportUnit(side, 1, centre.neighbor(1));
+        eng.teleportUnit(side, 2, centre.neighbor(5));  // avoid pinning the centre
+        eng.teleportUnit(side, 3, at(2, 0));
+        eng.teleportUnit(!side, 0, centre);
+        eng.teleportUnit(!side, 1, centre.neighbor(0));
+        eng.teleportUnit(!side, 2, centre.neighbor(2));
+        eng.teleportUnit(!side, 3, centre.neighbor(4));
+        eng.teleportUnit(!side, 4, at(10, 5));
+        const auto p = eng.previewAttackUnchecked(0, from, CombatEngine::StrikeMode::Melee, &ice);
+        CHECK_EQ(p.chargePct, 20);
+        CHECK_EQ(p.damage.min, 24);
+        REQUIRE(p.secondary.size() == 5);
+        int friends = 0;
+        for (const auto& hit : p.secondary) {
+            friends += hit.friendly;
+            CHECK_EQ(hit.damage.min, 10);
+            CHECK_EQ(hit.damage.max, 10);
+        }
+        CHECK_EQ(friends, 2);
+        CHECK(eng.previewAttack(0, from).secondary.empty());
+        eng.drainEvents();
+        REQUIRE(eng.useAbilityFrom("ice_charge", from, centre));
+        const auto& allies = (side ? eng.playerArmy() : eng.enemyArmy()).stacks;
+        const auto& enemies = (side ? eng.enemyArmy() : eng.playerArmy()).stacks;
+        CHECK_EQ(allies[0].totalHp(), 195);  // only the central defender retaliates
+        CHECK(!allies[0].hasCondition(kSlowed));
+        CHECK_EQ(allies[1].totalHp(), 90);
+        CHECK_EQ(allies[1].effectiveMove(), 2);
+        CHECK_EQ(allies[2].totalHp(), 90);
+        CHECK_EQ(allies[2].effectiveMove(), 6);
+        CHECK_EQ(allies[3].totalHp(), 100);
+        CHECK_EQ(enemies[0].totalHp(), 76);
+        for (int i = 1; i < 4; ++i) CHECK_EQ(enemies[i].totalHp(), 90);
+        for (int i = 0; i < 4; ++i) CHECK_EQ(enemies[i].effectiveMove(), 2);
+        CHECK_EQ(enemies[4].totalHp(), 100);
+        CHECK_EQ(count(eng.drainEvents(), CombatEvent::Type::StatusApplied), 5);
+        until(eng, side, 0);
+        CHECK_EQ(allies[1].effectiveMove(), 6);
+        CHECK_EQ(enemies[0].effectiveMove(), 6);
+    }
+}
+
+SUITE("Elite trials — Ice Charge bursts on a killing blow and sits out three Knight turns") {
+    auto knight = elite(troop("Knight", 10, 20, 200, 6), "ice_charge");
+    auto ice = *knight.abilities.front();
+    ice.slowChance = 100;
+    knight.grant(&ice);
+    const auto guard = troop("Guard", 3, 2, 200, 6);
+    auto eng = battle({knight, stack(guard, 1, true)},
+                      {stack(troop("Weak", 5, 1, 1), 1, false), stack(guard, 1, false)});
+    const auto centre = at(6, 3), from = centre.neighbor(3);
+    eng.teleportUnit(true, 0, from);
+    eng.teleportUnit(true, 1, centre.neighbor(1));
+    eng.teleportUnit(false, 0, centre);
+    eng.teleportUnit(false, 1, centre.neighbor(0));
+    CHECK(!eng.useAbilityFrom("ice_charge", from, centre));
+    eng.teleportUnit(true, 0, step(from, 3, 2));
+    REQUIRE(eng.useAbilityFrom("ice_charge", from, centre));
+    CHECK(eng.enemyArmy().stacks[0].isDead());
+    CHECK(!eng.enemyArmy().stacks[0].hasCondition(kSlowed));
+    CHECK_EQ(eng.enemyArmy().stacks[1].totalHp(), 190);
+    CHECK_EQ(eng.playerArmy().stacks[1].totalHp(), 190);
+    for (int left : {3, 2, 1, 0}) {
+        until(eng, true, 0);
+        CHECK_EQ(eng.activeUnit().cooldowns.front(), left);
+        CHECK_EQ(eng.canUseAbility("ice_charge", centre.neighbor(0)), left == 0);
+        if (left) REQUIRE(eng.doAttackFrom(centre, 1));
+    }
+    CHECK_EQ(eng.playerArmy().stacks[1].totalHp(), 190);
+}
+
+SUITE("Elite trials — the Knight AI avoids a lethal ice burst on a valuable ally") {
+    auto knight = elite(troop("Knight", 10, 20, 200, 6), "ice_charge");
+    const auto centre = at(6, 3);
+    auto eng = battle({knight, stack(troop("Ally", 5, 30, 5), 1, true)},
+                      {stack(troop("Guard", 4, 3, 100), 1, false)});
+    eng.teleportUnit(true, 0, step(centre, 3, 4));
+    eng.teleportUnit(true, 1, centre.neighbor(1));
+    eng.teleportUnit(false, 0, centre);
+    REQUIRE(eng.canUseAbility("ice_charge", centre));
+    CombatAI::takeTurn(eng);
+    CHECK_EQ(eng.playerArmy().stacks[1].totalHp(), 5);
+    CHECK_EQ(count(eng.drainEvents(), CombatEvent::Type::AbilityUsed), 0);
+}
+
+SUITE("Elite trials — Ride-by shares a movement budget and cannot double back or hit one target twice") {
+    const auto guard = stack(troop("Guard", 4, 3, 100), 1, false);
+    const auto start = at(4, 0), first = at(4, 2), finish = at(4, 5);
+    const auto a = first.neighbor(3), b = finish.neighbor(0);
+    for (int move : {4, 5}) {
+        const auto rider = elite(troop("Rider", 10, 10, 100, move), "ride_by");
+        auto eng = battle({rider}, {guard, guard});
+        eng.teleportUnit(true, 0, start);
+        eng.teleportUnit(false, 0, a);
+        eng.teleportUnit(false, 1, b);
+        for (const auto& charge : eng.doubleCharges("ride_by")) {
+            auto path = eng.routeTo(charge.from);
+            CHECK(!path.empty() && !charge.continuation.empty());
+            path.insert(path.end(), charge.continuation.begin(), charge.continuation.end());
+            CHECK(eng.isLegalRoute(path));
+            CHECK(charge.first != charge.second);
+        }
+        CHECK(!eng.useAbilityFrom("ride_by", first, a, finish, 0));
+        CHECK(!eng.useAbilityFrom("ride_by", first, a, first, 1));
+        eng.drainEvents();
+        CHECK_EQ(eng.useAbilityFrom("ride_by", first, a, finish, 1), move == 5);
+        if (move == 4) {
+            CHECK(eng.activeUnit().pos == start);
+            CHECK_EQ(eng.activeUnit().cooldowns.front(), 0);
+            continue;
+        }
+        CHECK_EQ(count(eng.drainEvents(), CombatEvent::Type::UnitMoved), 2);
+        CHECK(eng.playerArmy().stacks[0].pos == finish);
+        CHECK_EQ(eng.playerArmy().stacks[0].totalHp(), 94);
+        for (const auto& foe : eng.enemyArmy().stacks) CHECK_EQ(foe.totalHp(), 90);
+    }
+}
+
+SUITE("Elite trials — both Rider charges sit out three own turns and stop on a lethal counter") {
+    const auto start = at(4, 0), first = at(4, 2), a = first.neighbor(3);
+    const auto guard = stack(troop("Guard", 4, 3, 500), 1, false);
+    for (std::string id : {"ride_by", "double_engagement"}) {
+        const auto finish = id == "ride_by" ? at(4, 5) : first;
+        const auto b = finish.neighbor(0);
+        for (int hp : {1, 200}) {
+            const auto rider = elite(troop("Riders", 10, 10, hp, 7), id);
+            auto eng = battle({rider}, {guard, guard});
+            eng.teleportUnit(true, 0, start);
+            eng.teleportUnit(false, 0, a);
+            eng.teleportUnit(false, 1, b);
+            CHECK(!eng.useAbilityFrom(id, start, a, finish, 1));
+            REQUIRE(eng.useAbilityFrom(id, first, a, finish, 1));
+            CHECK_EQ(eng.enemyArmy().stacks[0].totalHp(), 490);
+            CHECK_EQ(eng.enemyArmy().stacks[1].totalHp(), hp == 1 ? 500 : 490);
+            if (hp == 1) {
+                CHECK(eng.isOver());
+                CHECK(eng.playerArmy().stacks[0].pos == first);
+                continue;
+            }
+            CHECK_EQ(eng.playerArmy().stacks[0].totalHp(), 194);
+            for (int left : {3, 2, 1, 0}) {
+                until(eng, true, 0);
+                eng.teleportUnit(true, 0, start);
+                CHECK_EQ(eng.activeUnit().cooldowns.front(), left);
+                CHECK_EQ(eng.canUseAbility(id, a), left == 0);
+                if (left) REQUIRE(eng.doAttackFrom(first, 0));
+            }
+            REQUIRE(eng.useAbilityFrom(id, first, a, finish, 1));
+        }
+        // A pair of guaranteed kills should beat the ordinary single strike.
+        const auto rider = elite(troop("Riders", 10, 10, 100, 7), id);
+        const auto weak = stack(troop("Weak", 4, 3, 5), 1, false);
+        auto easy = battle({rider}, {weak, weak});
+        easy.teleportUnit(true, 0, start);
+        easy.teleportUnit(false, 0, a);
+        easy.teleportUnit(false, 1, b);
+        easy.drainEvents();
+        CombatAI::takeTurn(easy);
+        CHECK(easy.isOver());
+        CHECK_EQ(count(easy.drainEvents(), CombatEvent::Type::AbilityUsed), 1);
+    }
+}
+
+SUITE("Elite trials — a shared landing is required for Double Engagement, and both charges need two foes") {
+    const auto guard = stack(troop("Guard", 4, 3, 100), 1, false);
+    for (std::string id : {"ride_by", "double_engagement"}) {
+        const auto rider = elite(troop("Riders", 10, 10, 100, 7), id);
+        auto eng = battle({rider}, {guard, guard});
+        eng.teleportUnit(true, 0, at(4, 0));
+        eng.teleportUnit(false, 0, at(3, 2));
+        eng.teleportUnit(false, 1, at(5, 5));
+        CHECK_EQ(eng.doubleCharges(id).empty(), id == "double_engagement");
+        auto solo = battle({rider}, {guard});
+        solo.teleportUnit(false, 0, at(3, 2));
+        CHECK(solo.canAttack(0));
+        CHECK(solo.abilityTargets(id).empty());
+    }
 }
 
 SUITE("Elite trials — rhino AI can charge, push and collide without pushing on normal hits") {
@@ -264,6 +632,47 @@ SUITE("Elite trials — ancestral mark stacks additively with a pin and is consu
     CHECK_EQ(foe.totalHp(), 150);
     CHECK(!foe.ancestralMark());
     CHECK_EQ(eng.previewAttack(0).damage.min, 30);
+}
+
+SUITE("Elite trials — a reserved mark survives a different ally's hit and rewards one Rhino hit") {
+    const auto shaman = stack(troop("Shaman", 12, 10, 50, 4, 12, {"rhino_mark"}), 1, true);
+    const auto blade = stack(troop("Blade", 11, 20, 50), 1, true);
+    const auto rhino = elite(troop("Rhino", 10, 20, 200, 6), "rhino_charge");
+    const auto guard = stack(troop("Guard", 1, 1, 500), 1, false);
+    const auto target = at(6, 3);
+    for (bool charge : {false, true}) {
+        auto eng = battle({shaman, blade, rhino}, {guard});
+        eng.teleportUnit(true, 0, at(6, 0));
+        eng.teleportUnit(true, 1, target.neighbor(0));
+        eng.teleportUnit(true, 2, step(target, 3, 3));
+        eng.teleportUnit(false, 0, target);
+        REQUIRE(eng.doAttackFrom(at(6, 0), 0));
+        const auto& foe = eng.enemyArmy().stacks[0];
+        CHECK(foe.ancestralMark());
+        CHECK(!eng.previewAttack(0).ancestralMark);
+        REQUIRE(eng.doAttackFrom(target.neighbor(0), 0));
+        CHECK_EQ(foe.totalHp(), 470);
+        CHECK(foe.ancestralMark());
+        const auto from = target.neighbor(3);
+        const auto p = charge ? eng.previewAttackUnchecked(0, from, CombatEngine::StrikeMode::Melee, rhino.abilities.front())
+                              : eng.previewAttack(0, from);
+        CHECK(p.ancestralMark && p.pinned && !p.retaliation);
+        CHECK_EQ(p.damage.min, charge ? 49 : 40); // +50% mark, +50% pin, +20% run and +25% collision
+        if (charge) REQUIRE(eng.useAbilityFrom("rhino_charge", from, target));
+        else REQUIRE(eng.doAttackFrom(from, 0));
+        CHECK_EQ(foe.totalHp(), 470 - p.damage.min);
+        CHECK(!foe.ancestralMark());
+    }
+
+    auto eng = battle({shaman, blade}, {guard});
+    eng.teleportUnit(true, 0, at(6, 0));
+    eng.teleportUnit(false, 0, target);
+    REQUIRE(eng.doAttackFrom(at(6, 0), 0));
+    until(eng, true, 0);
+    CHECK(eng.enemyArmy().stacks[0].ancestralMark());
+    eng.doDefend();
+    until(eng, true, 0);
+    CHECK(!eng.enemyArmy().stacks[0].ancestralMark());
 }
 
 SUITE("Elite trials — Scorpion poisons one victim without a cloud") {
@@ -326,9 +735,11 @@ SUITE("Elite trials — Djinn AI flies over a screen, lands legally and jumps to
 }
 
 SUITE("Elite trials — Frost Giant AI chooses the three-hex sweep, only the centre answers") {
-    const auto giant = troop("Frost", 10, 20, 100, 2, 0, {"frost_sweep"});
+    const auto giant = elite(troop("Frost", 10, 20, 100, 2), "frost_sweep");
+    CHECK_EQ(giant.abilities.front()->slowChance, 25);
+    CHECK_EQ(giant.abilities.front()->iceTurns, 1);
     const auto guard = troop("Guard", 5, 5, 100);
-    auto eng = battle({stack(giant, 1, true)}, {stack(guard, 1, false), stack(guard, 1, false), stack(guard, 1, false)});
+    auto eng = battle({giant}, {stack(guard, 1, false), stack(guard, 1, false), stack(guard, 1, false)});
     const auto centre = at(6, 3);
     eng.teleportUnit(true, 0, centre);
     for (int i = 0; i < 3; ++i) eng.teleportUnit(false, i, centre.neighbor(i));
@@ -338,6 +749,72 @@ SUITE("Elite trials — Frost Giant AI chooses the three-hex sweep, only the cen
     CHECK_EQ(eng.enemyArmy().stacks[0].totalHp(), 90);
     CHECK_EQ(eng.enemyArmy().stacks[1].totalHp(), 80);
     CHECK_EQ(eng.enemyArmy().stacks[2].totalHp(), 90);
+}
+
+SUITE("Elite trials — Frost Sweep checks each survivor's Ice Ward and counts the victim's turns") {
+    auto giant = elite(troop("Frost", 10, 20, 100, 2), "frost_sweep");
+    auto sweep = *giant.abilities.front();
+    sweep.slowChance = 100;
+    sweep.iceTurns = 2;
+    giant.grant(&sweep);
+    auto guard = stack(troop("Guard", 5, 1, 100, 6), 1, false);
+    auto immune = guard;
+    StatMods ward;
+    ward.iceResist = 100;
+    immune.statuses.push_back({"ward", ward, 2});
+    const auto centre = at(6, 3);
+    auto eng = battle({giant}, {immune, guard, guard});
+    eng.teleportUnit(true, 0, centre);
+    for (int i = 0; i < 3; ++i) eng.teleportUnit(false, i, centre.neighbor(i));
+    REQUIRE(eng.doAttackFrom(centre, 1));
+    const auto& foes = eng.enemyArmy().stacks;
+    CHECK_EQ(foes[0].effectiveMove(), 6);
+    CHECK_EQ(foes[1].effectiveMove(), 2);
+    CHECK_EQ(foes[2].effectiveMove(), 2);
+    CHECK_EQ(count(eng.drainEvents(), CombatEvent::Type::StatusApplied), 2);
+    until(eng, true, 0);
+    CHECK_EQ(foes[1].effectiveMove(), 2);
+    eng.doDefend();
+    until(eng, true, 0);
+    CHECK_EQ(foes[1].effectiveMove(), 6);
+    CHECK_EQ(foes[2].effectiveMove(), 6);
+
+    sweep.slowChance = 0;
+    auto dry = battle({giant}, {guard});
+    dry.teleportUnit(true, 0, centre);
+    dry.teleportUnit(false, 0, centre.neighbor(1));
+    REQUIRE(dry.doAttackFrom(centre, 0));
+    CHECK_EQ(dry.activeUnit().effectiveMove(), 6);
+}
+
+SUITE("Elite trials — a higher ice rank can freeze on retaliation without spending root") {
+    AbilityBook spells;
+    REQUIRE(!parseAbilities(R"({"abilities":[{"id":"frost_sweep","name":"Frost Sweep","kind":"passive",
+        "slow_chance":100,"ice_turns":2,"freeze":true,"effects":[{"type":"frost_sweep"}]}]})",
+        "ice.json", nullptr, spells));
+    auto giant = stack(troop("Frost", 5, 1, 100, 2), 1, false);
+    giant.grant(spells.find("frost_sweep"));
+    auto eng = battle({stack(troop("Rider", 10, 1, 100, 6), 1, true)}, {giant});
+    const auto centre = at(6, 3);
+    eng.teleportUnit(true, 0, centre);
+    eng.teleportUnit(false, 0, centre.neighbor(0));
+    REQUIRE(eng.doAttackFrom(centre, 0));
+    for (int turn : {1, 2}) {
+        until(eng, true, 0);
+        CHECK_EQ(eng.roundNumber(), turn + 1);
+        CHECK(eng.activeUnit().hasCondition(kFrozen));
+        CHECK(!eng.activeUnit().immobilizedOnce);
+        CHECK_EQ(eng.activeUnit().effectiveMove(), 0);
+        CHECK(eng.canAttackFrom(centre, 0));
+        eng.doDefend();
+    }
+    until(eng, true, 0);
+    CHECK_EQ(eng.activeUnit().effectiveMove(), 6);
+    CHECK(!eng.activeUnit().hasCondition(kFrozen));
+    CHECK(has(parseError(R"({"id":"f","name":"F","kind":"passive","slow_chance":101,
+        "effects":[{"type":"frost_sweep"}]})"), "slow_chance"));
+    CHECK(has(parseError(R"({"id":"f","name":"F","kind":"passive","ice_turns":0,
+        "effects":[{"type":"frost_sweep"}]})"), "ice_turns"));
 }
 
 SUITE("Elite trials — Stonewall skips occupied cells and expires before the guard acts") {
@@ -946,6 +1423,89 @@ SUITE("Traits — parting_shot: a step of up to 2 hexes after a shot, then the t
         return -1e9;
     };
     CHECK(shot(traited) >= shot(plain));
+}
+
+SUITE("Elite trials — Mounted Archery splits three hexes around one full-strength shot") {
+    const auto archer = stack(troop("Rider Archer", 10, 10, 30, 6, 12, {"mounted_archery"}), 1, true);
+    const auto foe = stack(troop("Foe", 5, 5, 100), 1, false);
+    for (int walked : {0, 1, 2, 3}) {
+        auto eng = battle({archer}, {foe});
+        eng.teleportUnit(true, 0, at(5, 0));
+        eng.teleportUnit(false, 0, at(5, 6));
+        CHECK(eng.canMoveTo(at(5, 4)));  // normal movement remains six
+        CHECK(!eng.canAttackFrom(at(5, 4), 0));
+        const auto from = at(5, walked);
+        const auto preview = eng.previewAttack(0, from);
+        REQUIRE(preview.valid && preview.ranged);
+        CHECK_EQ(preview.damage.min, CombatEngine::shotDamage(10, 6 - walked, false));
+        eng.drainEvents();
+        REQUIRE(eng.doAttackFrom(from, 0));
+        CHECK_EQ(eng.enemyArmy().stacks[0].totalHp(), 100 - preview.damage.min);
+        CHECK_EQ(eng.playerArmy().stacks[0].shotsLeft, 11);
+        CHECK_EQ(eng.hasPendingSteps(), walked < 3);
+        if (walked < 3) {
+            CHECK_EQ(eng.pendingSteps().front().distance, 3 - walked);
+            CHECK(!eng.doAttackFrom(from, 0));
+            CHECK(!eng.doFreeStep(0, at(5, 4)));
+            REQUIRE(eng.doFreeStep(0, at(5, 3)));
+        }
+        CHECK(isTurn(eng, false, 0));
+        const auto events = eng.drainEvents();
+        CHECK_EQ(count(events, CombatEvent::Type::UnitAttacked), 1);
+        int steps = 0;
+        for (const auto& ev : events)
+            if (ev.type == CombatEvent::Type::UnitMoved) steps += int(ev.path.size());
+        CHECK_EQ(steps, 3);
+        until(eng, true, 0);
+        CHECK(eng.canAttackFrom(at(5, 0), 0));  // usable on consecutive turns
+    }
+}
+
+SUITE("Elite trials — Mounted Archery obeys engagement, route length and movement conditions") {
+    auto archer = stack(troop("Rider Archer", 10, 10, 30, 6, 12, {"mounted_archery"}), 1, true);
+    const auto foe = stack(troop("Foe", 5, 5, 100), 1, false);
+    auto eng = battle({archer}, {foe, foe});
+    eng.teleportUnit(true, 0, at(5, 0));
+    eng.teleportUnit(false, 0, at(5, 6));
+    eng.teleportUnit(false, 1, at(5, 3));
+    CHECK(!eng.canAttackFrom(at(5, 2), 0));  // another enemy would engage the shooter
+    eng.teleportUnit(false, 1, at(10, 4));
+    const std::vector<HexCoord> detour = {at(4, 1), at(4, 2), at(4, 3), at(5, 2)};
+    REQUIRE(eng.isLegalRoute(detour));
+    CHECK(eng.canAttackFrom(detour.back(), 0));
+    CHECK(!eng.doAttackAlong(detour, 0));
+    eng.teleportUnit(false, 1, at(5, 1));
+    CHECK(!eng.canShoot(eng.activeUnit()));
+    CHECK(!eng.canAttackFrom(at(5, 3), 0));  // no Parthian Shot
+    CHECK(!eng.previewAttack(1, at(5, 0)).ranged);
+    for (auto condition : {kSlowed, kDazed, kFrozen}) {
+        archer.statuses = {{"test", {}, 2, false, condition}};
+        auto limited = battle({archer}, {foe});
+        limited.teleportUnit(true, 0, at(5, 0));
+        limited.teleportUnit(false, 0, at(5, 6));
+        CHECK(!limited.canAttackFrom(at(5, 3), 0));
+        REQUIRE(limited.doAttackFrom(at(5, 0), 0));
+        CHECK_EQ(limited.hasPendingSteps(), condition == kSlowed);
+        if (limited.hasPendingSteps()) CHECK_EQ(limited.pendingSteps().front().distance, 2);
+    }
+}
+
+SUITE("Elite trials — Mounted Archery AI rides around a blocked line to fire") {
+    const auto foe = stack(troop("Foe", 5, 5, 100), 1, false);
+    for (std::string trait : {"parting_shot", "mounted_archery"}) {
+        const auto archer = stack(troop("Rider Archer", 10, 10, 30, 6, 12, {trait}), 1, true);
+        auto eng = battle({archer}, {foe}, wide({at(5, 3)}));
+        eng.teleportUnit(true, 0, at(5, 0));
+        eng.teleportUnit(false, 0, at(5, 6));
+        CHECK(!eng.canAttackFrom(at(5, 0), 0));
+        CHECK_EQ(eng.canAttack(0), trait == "mounted_archery");
+        eng.drainEvents();
+        CombatAI::takeTurn(eng);
+        CHECK(!eng.hasPendingSteps());
+        CHECK(isTurn(eng, false, 0));
+        CHECK_EQ(eng.playerArmy().stacks[0].shotsLeft, trait == "mounted_archery" ? 11 : 12);
+        CHECK_EQ(eng.enemyArmy().stacks[0].totalHp() < 100, trait == "mounted_archery");
+    }
 }
 
 SUITE("Traits — charge: +5% per hex walked before the strike, at most +25%") {

@@ -47,7 +47,8 @@ struct SurvivorStack {
  * BattleStats — what each stack did in one battle, for the result screen.
  *
  * Damage is hit points actually taken (overkill on the last creature does not
- * count), so a side's total equals the hit points the other side lost. Every
+ * count). Terrain damage and friendly fire add to damageTaken without
+ * crediting an opposing stack. Every
  * blow counts: strikes, shots, retaliation, reaction fire and opportunity
  * strikes. A hit is one blow, bodyguard share included. A mad stack's blows on
  * its own side are not counted. The per-stack vectors run parallel to each
@@ -58,6 +59,7 @@ struct StackStats {
     int damage     = 0;
     int kills      = 0;   // creatures it slew
     int biggestHit = 0;
+    int damageTaken = 0;  // Actual HP lost, including bodyguard shares, hazards and friendly fire.
 };
 
 struct BattleHit {

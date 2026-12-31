@@ -89,7 +89,9 @@ struct Ctx {
     int cellIndex(HexCoord h) const { return eng.map().index(h); }
 };
 
-double threatOf(const CombatUnit& u, const std::vector<CombatUnit>& victims) {
+} // namespace
+
+double CombatAI::threatOf(const CombatUnit& u, const std::vector<CombatUnit>& victims) {
     double sum = 0; int n = 0;
     for (const auto& v : victims) {
         if (v.isDead()) continue;
@@ -101,15 +103,20 @@ double threatOf(const CombatUnit& u, const std::vector<CombatUnit>& victims) {
     return t;
 }
 
-// Threat removed by dealing `dmg` to foe i (+ chance of wiping the stack).
-double killValue(const Ctx& c, int i, const DamageRange& dmg) {
-    const CombatUnit& e = c.foes[i];
-    const double hp = std::max(1, e.totalHp());
-    double v = c.foeThreat[i] * std::min(dmg.avg, hp) / hp;
+namespace {
+// Value of casualties, including the chance of wiping a stack. Use the
+// same weights on both sides when a blast can also hit our own army.
+double casualtyValue(const CombatUnit& unit, double threat, const DamageRange& dmg) {
+    const double hp = std::max(1, unit.totalHp());
+    double v = threat * std::min(dmg.avg, hp) / hp;
     double wipe = 0;
     if (dmg.min >= hp)      wipe = 1;
     else if (dmg.max >= hp) wipe = double(dmg.max - hp) / std::max(1, dmg.max - dmg.min);
-    return v + kWipeBonus * c.foeThreat[i] * wipe;
+    return v + kWipeBonus * threat * wipe;
+}
+
+double killValue(const Ctx& c, int i, const DamageRange& dmg) {
+    return casualtyValue(c.foes[i], c.foeThreat[i], dmg);
 }
 
 // Threat the actor loses by taking `dmg`.
@@ -228,9 +235,7 @@ double futureAttackValue(const Ctx& c, int i, const CombatUnit& me, bool shot) {
     const HexCoord h = me.pos;
     const bool pinned = !shot && pinnedFrom(c, i, h);
     DamageRange dmg = shot ? CombatEngine::damageRange(me, e, pinned) : CombatEngine::meleeRange(me, e, pinned);
-    if (shot && !c.eng.hasLineOfSight(h, e.pos, &c.actor)) {   // a blocked shot loses half
-        dmg.min /= 2; dmg.max /= 2; dmg.avg /= 2;
-    }
+    if (shot) dmg = CombatEngine::shotDamage(dmg, h.distanceTo(e.pos), !c.eng.hasLineOfSight(h, e.pos, &c.actor));
     double v = killValue(c, i, dmg);
     if (!shot && !pinned && !me.type->hasAbility("no_retaliation")) {
         CombatUnit hurt = afterDamage(e, dmg.avg);
@@ -328,11 +333,11 @@ void prepare(Ctx& c) {
 
     c.foeThreat.resize(c.foes.size());
     for (int i = 0; i < (int)c.foes.size(); ++i)
-        c.foeThreat[i] = c.foes[i].isDead() ? 0 : threatOf(c.foes[i], c.own);
-    c.ownThreat = threatOf(c.actor, c.foes);
+        c.foeThreat[i] = c.foes[i].isDead() ? 0 : CombatAI::threatOf(c.foes[i], c.own);
+    c.ownThreat = CombatAI::threatOf(c.actor, c.foes);
     c.allyThreat.resize(c.own.size());
     for (int j = 0; j < (int)c.own.size(); ++j)
-        c.allyThreat[j] = c.own[j].isDead() ? 0 : threatOf(c.own[j], c.foes) * (c.own[j].isSpecialCharacter ? kCompanionValue : 1.0);
+        c.allyThreat[j] = c.own[j].isDead() ? 0 : CombatAI::threatOf(c.own[j], c.foes) * (c.own[j].isSpecialCharacter ? kCompanionValue : 1.0);
     // Hunt the other side's companions; keep our own out of harm's way.
     for (int i = 0; i < (int)c.foes.size(); ++i)
         if (c.foes[i].isSpecialCharacter) c.foeThreat[i] *= kCompanionValue;
@@ -758,9 +763,9 @@ double conditionValue(const Ctx& c, int i, unsigned conditions, int rounds, HexC
     if (fresh & kWeakened) v += kWeakenedShare * c.foeThreat[i] * overTurns(rounds);
     const int move = u.strikeMove();
     int left = move;
-    if ((fresh & kImmobilized) && u.effectiveMove() > 0)
+    if ((fresh & (kImmobilized | kFrozen)) && u.effectiveMove() > 0)
         v += kNextTurn * startHazard(c, false, i, at, 1);
-    if (fresh & (kImmobilized | kDazed)) left = 0;
+    if (fresh & (kImmobilized | kFrozen | kDazed)) left = 0;
     else if (fresh & kSlowed) left = std::min(move, kSlowedMove);
     if (left < move && !shootsNow(u)) {
         CombatUnit moved = u;
@@ -770,6 +775,14 @@ double conditionValue(const Ctx& c, int i, unsigned conditions, int rounds, HexC
         v += kReachDenied * std::max(0.0, denied) * overTurns(rounds);
     }
     return v;
+}
+
+double iceValue(const Ctx& c, int i, const AbilityDef& skill, HexCoord at) {
+    const auto chance = c.foes[i].iceChances(skill);
+    double value = 0;
+    if (chance.slow) value += chance.slow / 100.0 * conditionValue(c, i, kSlowed, skill.iceTurns, at);
+    if (chance.freeze) value += chance.freeze / 100.0 * conditionValue(c, i, kFrozen, skill.iceTurns, at);
+    return value;
 }
 
 // Foe i, standing on `at`, marked by the actor standing on `casterAt`: the
@@ -1122,18 +1135,38 @@ double clearValue(const Ctx& c, HexCoord cell) {
 // The actor's turn ending on `h` after a strike on foe i (preview p): the threat
 // removed, less the retaliation and the marker's answer, plus the prospects
 // of the hex less our exposure there (see the class comment).
-double attackScore(const Ctx& c, int i, HexCoord from, const AttackPreview& p) {
+double attackScore(const Ctx& c, int i, HexCoord from, const AttackPreview& p, const AbilityDef* skill = nullptr) {
     const double gain = killValue(c, i, p.damage);
-    double v = gain;
-    for (const auto& hit : p.secondary) v += killValue(c, hit.index, hit.damage);
+    double v = gain, friendlyLoss = 0;
+    const auto* ice = skill && skill->has(AbilityEffect::Type::IceBurst)
+        ? skill : (p.ranged ? nullptr : c.actor.abilityWithEffect(AbilityEffect::Type::FrostSweep));
+    if (ice && p.killsMin < c.foes[i].count)
+        v += iceValue(c, i, *ice, c.foes[i].pos);
+    for (const auto& hit : p.secondary) {
+        const int j = hit.index;
+        if (hit.friendly) {
+            const auto& ally = c.own[j];
+            friendlyLoss += casualtyValue(ally, c.allyThreat[j], hit.damage);
+            if (ice && hit.damage.min < ally.totalHp()) {
+                const auto chance = ally.iceChances(*ice);
+                const int move = ally.strikeMove();
+                const int impaired = (move > kSlowedMove ? chance.slow : 0) + (move > 0 ? chance.freeze : 0);
+                friendlyLoss += c.allyThreat[j] * kSelfSlowed * overTurns(ice->iceTurns) * impaired / 100.;
+            }
+        } else {
+            v += killValue(c, j, hit.damage);
+            if (ice && hit.damage.min < c.foes[j].totalHp()) v += iceValue(c, j, *ice, c.foes[j].pos);
+        }
+    }
     if (p.killsMin < c.foes[i].count) {
         const auto& foe = c.foes[i];
-        if (p.ranged && c.actor.type->hasAbility("ancestral_mark")) {
+        if (const auto* tag = p.ranged ? c.actor.markOnShot() : nullptr) {
             // Only one ally can cash in the mark. Discount distant follow-ups.
             double best = 0;
             for (int j = 0; j < int(c.own.size()); ++j) {
                 if (j == c.actorIdx || c.own[j].isDead()) continue;
                 const auto& ally = c.own[j];
+                if (!ally.canClaimMark(tag)) continue;
                 if (c.eng.canShoot(ally) && !c.eng.clearTerrainSight(ally.pos, foe.pos)) continue;
                 const double hit = strikeOn(c, ally, i, foe, true).avg;
                 const double extra = std::clamp(foe.totalHp() - p.damage.avg - hit, 0., hit * .5);
@@ -1143,11 +1176,6 @@ double attackScore(const Ctx& c, int i, HexCoord from, const AttackPreview& p) {
         }
         if (!p.ranged && c.actor.type->hasAbility("venom_strike") && !foe.hasCondition(kPoisoned))
             v += conditionValue(c, i, kPoisoned, kPoisonTurns, foe.pos);
-        if (c.actor.type->hasAbility("frost_sweep")) {
-            v += .25 * conditionValue(c, i, kSlowed, 1, foe.pos);
-            for (const auto& hit : p.secondary)
-                v += .25 * conditionValue(c, hit.index, kSlowed, 1, c.foes[hit.index].pos);
-        }
     }
     if (p.doubleStrikePct > 0) {
         const double hpLeft = std::max(0.0, c.foes[i].totalHp() - p.damage.avg);
@@ -1156,7 +1184,7 @@ double attackScore(const Ctx& c, int i, HexCoord from, const AttackPreview& p) {
     if (p.retaliation) v -= lossValue(c, p.retaliationDamage.avg);
     // Like HoMM3 creatures, never refuse a fight outright: an engaged
     // stack that only defends deadlocks against another that does too.
-    v = std::max(v, 0.15 * gain);
+    v = std::max(v, 0.15 * gain) - friendlyLoss;
     const bool wipes = p.killsMin >= c.foes[i].count;
     // A volley on the way in weakens (or stops) the strike and what follows.
     const double alive = survivesVolley(c, from);
@@ -1185,6 +1213,39 @@ std::pair<double, HexCoord> bestFreeStep(const CombatEngine& eng, bool side, int
         if (gain > best + 1e-9) { best = gain; where = h; }
     }
     return {best, where};
+}
+
+// Score the shot from its firing hex and the remaining repositioning just
+// once. Reconsider the actual free step after damage has resolved.
+void scoreMountedShots(const Ctx& c, std::vector<CombatAI::Candidate>& out) {
+    const int budget = CombatEngine::mountedShotMove(c.actor);
+    std::unordered_map<HexCoord, double> positions, gains;
+    auto hold = [&](HexCoord h) {
+        auto [it, fresh] = positions.emplace(h, 0.);
+        if (fresh) it->second = holdValue(c, h);
+        return it->second;
+    };
+    for (int i = 0; i < int(c.foes.size()); ++i) {
+        // Keep one candidate per target, as for a stationary shooter. On
+        // ties prefer staying put or the shortest approach (BFS order).
+        std::optional<CombatAI::Candidate> best;
+        for (auto from : c.eng.attackHexesFor(i)) {
+            auto [it, fresh] = gains.emplace(from, 0.);
+            if (fresh) {
+                const int left = budget - int(c.eng.routeTo(from, budget).size());
+                if (left > 0) {
+                    const double stay = hold(from);
+                    for (auto h : c.eng.reachableFor(c.actor, left, from))
+                        it->second = std::max(it->second, hold(h) - stay);
+                }
+            }
+            const auto shot = c.eng.previewAttackUnchecked(i, from);
+            const double score = attackScore(c, i, from, shot) + it->second;
+            if (!best || score > best->score + 1e-9)
+                best = CombatAI::Candidate{CombatAI::Candidate::Kind::Attack, i, from, score};
+        }
+        if (best) out.push_back(*best);
+    }
 }
 
 // One way to use an ability: on whom, from where, to where.
@@ -1245,6 +1306,8 @@ double effectsValue(const Ctx& c, const AbilityDef& def, const Use& use, std::ve
         }
         if (use.foe >= 0) {
             v += shoveValue(c, use.foe, landed) + landingValue(c, use.foe, landed);
+            if (def.slowChance && (def.has(E::Push) || def.has(E::Pull)))
+                v += iceValue(c, use.foe, def, landed);
             // Carried through our zones: they set off on it (the 4e combo).
             const auto hz = c.eng.hazardAlong(!c.side, use.target, way);
             if (hz.triggers) {
@@ -1294,6 +1357,14 @@ double effectsValue(const Ctx& c, const AbilityDef& def, const Use& use, std::ve
         switch (e.type) {
         case E::PlaceObstacle: v += wallValue(c, e, c.eng.obstacleCells(e, use.target)); break;
         case E::ClearObstacle: v += clearValue(c, use.target); break;
+        case E::IceBolt:
+            if (use.foe >= 0 && !use.targetFalls) {
+                const auto& foe = c.foes[use.foe];
+                const int d = foe.afterIceResistance(e.damage);
+                v += killValue(c, use.foe, {d, d, double(d)});
+                if (d < foe.totalHp()) v += iceValue(c, use.foe, def, landed);
+            }
+            break;
         case E::Scatter: {
             const auto pattern = c.eng.scatter(e, use.target);
             for (const auto& landing : pattern.landings) {
@@ -1356,6 +1427,29 @@ double effectsValue(const Ctx& c, const AbilityDef& def, const Use& use, std::ve
     return v;
 }
 
+// Compare the best two-strike route with ordinary actions. Keeping only one
+// prevents a large number of similar paths from biasing the softmax draw.
+void scoreDoubleCharge(const Ctx& c, const AbilityDef& def, std::vector<CombatAI::Candidate>& out) {
+    std::optional<CombatAI::Candidate> best;
+    for (const auto& plan : c.eng.doubleCharges(def.id)) {
+        const auto first = c.eng.previewAttackUnchecked(plan.first, plan.from);
+        const auto second = c.eng.previewAttackUnchecked(plan.second, plan.finish);
+        if (!first.valid || !second.valid) continue;
+        const double counter = first.retaliation ? first.retaliationDamage.avg : 0.;
+        const int survivors = afterDamage(c.actor, counter).count;
+        if (survivors <= 0) continue;
+        // Count the ending position once, and reduce the expected second
+        // hit by the number of Riders lost on the first counterattack.
+        double score = attackScore(c, plan.second, plan.finish, second);
+        score -= killValue(c, plan.second, second.damage) * (1. - double(survivors) / c.actor.count);
+        score += killValue(c, plan.first, first.damage) * survivesVolley(c, plan.from) - lossValue(c, counter);
+        if (!best || score > best->score)
+            best = CombatAI::Candidate{CombatAI::Candidate::Kind::Ability, plan.first, c.foes[plan.first].pos,
+                                       score, def.id, false, plan.from, plan.finish, true, plan.second};
+    }
+    if (best) out.push_back(*best);
+}
+
 // Every use of the actor's active abilities worth more than nothing.
 void scoreAbilities(const Ctx& c, std::vector<CombatAI::Candidate>& out) {
     using T = AbilityDef::Target;
@@ -1365,6 +1459,10 @@ void scoreAbilities(const Ctx& c, std::vector<CombatAI::Candidate>& out) {
     double reserve = -1;   // an encounter power's opportunity cost, computed when one is seen
     for (const AbilityDef* def : c.actor.abilities) {
         if (def->kind != AbilityDef::Kind::Active) continue;
+        if (def->doubleCharge()) {
+            scoreDoubleCharge(c, *def, out);
+            continue;
+        }
         const double chance = def->rollDie > 0 ? double(def->rollDie - def->rollSuccess + 1) / def->rollDie : 1.0;
         const auto targets = c.eng.abilityTargets(def->id);
         if (targets.empty()) continue;
@@ -1415,7 +1513,8 @@ void scoreAbilities(const Ctx& c, std::vector<CombatAI::Candidate>& out) {
                 for (const HexCoord& from : c.eng.abilityStrikeHexes(def->id, target)) {
                     const AttackPreview p = c.eng.previewAttackUnchecked(foe, from, mode, def);
                     if (!p.valid) continue;
-                    if (p.chargePct && c.eng.previewAttackUnchecked(foe, from).killsMin >= c.foes[foe].count)
+                    if (p.chargePct && p.secondary.empty()
+                        && c.eng.previewAttackUnchecked(foe, from).killsMin >= c.foes[foe].count)
                         continue;   // keep the charge if an ordinary blow already guarantees the kill
                     Use use;
                     use.foe = foe;
@@ -1424,7 +1523,7 @@ void scoreAbilities(const Ctx& c, std::vector<CombatAI::Candidate>& out) {
                     use.targetFalls = p.killsMin >= c.foes[foe].count;
                     const double rider = spendValue(chance * effectsValue(c, *def, use, &stepGains));
                     if (def->encounter && rider <= 1e-9) continue;   // hold it for a better turn
-                    push(target, foe, from, std::nullopt, attackScore(c, foe, from, p) + rider);
+                    push(target, foe, from, std::nullopt, attackScore(c, foe, from, p, def) + rider);
                 }
                 continue;
             }
@@ -1466,7 +1565,9 @@ std::vector<CombatAI::Candidate> CombatAI::scoreActions(const CombatEngine& engi
     double parting = 0;
     if (c.shooter && c.actor.type->hasAbility("parting_shot"))
         parting = bestFreeStep(engine, c.side, c.actorIdx, std::min(CombatEngine::kPartingStep, c.actor.effectiveMove())).first;
-    for (int i = 0; i < (int)c.foes.size(); ++i) {
+    if (c.shooter && c.actor.type->hasAbility("mounted_archery")) {
+        scoreMountedShots(c, out);
+    } else for (int i = 0; i < (int)c.foes.size(); ++i) {
         if (!engine.canAttack(i)) continue;
         std::vector<HexCoord> spots = c.shooter ? std::vector<HexCoord>{here}
                                                 : engine.attackHexesFor(i);
@@ -1698,7 +1799,7 @@ void CombatAI::stepFriends(CombatEngine& engine) {
 
 bool CombatAI::useCandidate(CombatEngine& engine, const Candidate& c) {
     const std::optional<HexCoord> dest = c.hasDest ? std::optional<HexCoord>(c.dest) : std::nullopt;
-    if (!engine.useAbilityFrom(c.ability, c.from, c.hex, dest)) return false;
+    if (!engine.useAbilityFrom(c.ability, c.from, c.hex, dest, c.secondTarget)) return false;
     if (engine.hasPendingSteps()) stepFriends(engine);
     return true;
 }

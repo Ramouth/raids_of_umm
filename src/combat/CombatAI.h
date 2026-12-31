@@ -5,6 +5,7 @@
 #include <vector>
 
 class CombatEngine;
+struct CombatUnit;
 
 /*
  * CombatAI — scored-heuristic driver for any combat stack.
@@ -160,6 +161,9 @@ public:
     // played here, whichever side it is on: CombatEngine::doMadTurn.
     static void takeTurn(CombatEngine& engine);
 
+    // The base threat used for target scoring, before situational bonuses.
+    static double threatOf(const CombatUnit& unit, const std::vector<CombatUnit>& victims);
+
     // One scored option, exposed for tests and debugging.
     struct Candidate {
         enum class Kind { Attack, Move, Defend, Ability };
@@ -170,8 +174,9 @@ public:
         std::string ability;    // ability id (Ability)
         bool     free   = false; // Ability that does not end the turn: its score is its own worth only
         HexCoord from;          // Ability: where the caster stands to use it (an attack ability's standing hex)
-        HexCoord dest;          // Ability: where a slide puts its stack (hasDest)
+        HexCoord dest;          // Ability: slide destination or second strike's standing hex (hasDest)
         bool     hasDest = false;
+        int      secondTarget = -1;  // second enemy of a two-target charge
     };
 
     // All candidates for the current actor with their scores (unsorted).

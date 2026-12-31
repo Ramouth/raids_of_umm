@@ -19,6 +19,7 @@ unsigned conditionFromName(const std::string& name) {
 const char* conditionName(unsigned condition) {
     switch (condition) {
     case kSlowed:      return "slowed";
+    case kFrozen:      return "frozen";
     case kImmobilized: return "immobilized";
     case kDazed:       return "dazed";
     case kPoisoned:    return "poisoned";
@@ -37,11 +38,15 @@ void StatPool::add(const StatMods& m) {
     take(best.move, worst.move, m.move);
     take(best.damagePct, worst.damagePct, m.damagePct);
     best.doubleStrikePct = std::max(best.doubleStrikePct, m.doubleStrikePct);
+    best.fireResist = std::max(best.fireResist, m.fireResist);
+    best.iceResist = std::max(best.iceResist, m.iceResist);
+    best.poisonResist = std::max(best.poisonResist, m.poisonResist);
 }
 
 StatMods StatPool::total() const {
     return {best.attack + worst.attack, best.defense + worst.defense, best.speed + worst.speed,
-            best.move + worst.move, best.damagePct + worst.damagePct, best.doubleStrikePct};
+            best.move + worst.move, best.damagePct + worst.damagePct, best.doubleStrikePct,
+            best.fireResist, best.iceResist, best.poisonResist};
 }
 
 // ── AbilityDef / AbilityBook ──────────────────────────────────────────────────
@@ -162,6 +167,15 @@ StatMods modsFrom(const json& j, const std::string& at, bool allowMove) {
     m.defense   = intField(j, "defense", 0, at);
     m.speed     = intField(j, "speed", 0, at);
     m.damagePct = intField(j, "damage_pct", 0, at);
+    auto resistance = [&](const char* key) {
+        int pct = intField(j, key, 0, at);
+        if (pct < 0 || pct > 100 || (pct && !allowMove))
+            throw Bad{at + key + ": requires a status with 0 to 100 percent resistance"};
+        return pct;
+    };
+    m.fireResist = resistance("fire_resist");
+    m.iceResist = resistance("ice_resist");
+    m.poisonResist = resistance("poison_resist");
     if (allowMove) m.move = intField(j, "move", 0, at);
     else if (j.contains("move")) throw Bad{at + "move: an aura cannot change movement"};
     if (j.contains("double_strike_pct")) {
@@ -249,6 +263,12 @@ AbilityEffect effectFrom(const json& j, const AbilityDef& def, const std::map<st
         e.length = intField(j, "length", e.shape == AbilityEffect::Shape::Line ? 0 : 1, at);
         if (e.length < 1) throw Bad{at + "length: must be 1 or more"};
         if (e.shape == AbilityEffect::Shape::Single && e.length != 1) throw Bad{at + "length: only with shape line"};
+    } else if (type == "ice_bolt") {
+        needKind(AbilityDef::Kind::Active);
+        e.type = AbilityEffect::Type::IceBolt;
+        e.damage = intField(j, "damage", 0, at);
+        if (def.target != T::Enemy || e.damage < 1 || e.damage > 10000)
+            throw Bad{at + "ice_bolt needs an enemy target and 1 to 10000 damage"};
     } else if (type == "scatter") {
         needKind(AbilityDef::Kind::Active);
         if (def.target != T::Hex || def.range < 3 || !def.endsTurn || !def.encounter || def.rollDie)
@@ -275,6 +295,10 @@ AbilityEffect effectFrom(const json& j, const AbilityDef& def, const std::map<st
     } else if (type == "opportunity_strike") {
         needKind(AbilityDef::Kind::Passive);
         e.type = AbilityEffect::Type::OpportunityStrike;
+    } else if (type == "frost_sweep") {
+        needKind(AbilityDef::Kind::Passive);
+        if (e.minLevel != 1) throw Bad{at + "frost_sweep must be available from level 1"};
+        e.type = AbilityEffect::Type::FrostSweep;
     } else if (type == "condition") {
         needKind(AbilityDef::Kind::Active);
         e.type = AbilityEffect::Type::Condition;
@@ -304,10 +328,15 @@ AbilityEffect effectFrom(const json& j, const AbilityDef& def, const std::map<st
         if (e.aroundCaster && e.radius < 1) throw Bad{at + "radius: around the caster needs a radius of 1 or more"};
         if (!e.aroundCaster && (e.radius != 0 || def.target != T::Enemy))
             throw Bad{at + "type: a mark needs targeting enemy (or an attack), or \"around\": \"caster\""};
-    } else if (type == "charge" || type == "chain") {
-        if (def.attack != AbilityDef::Attack::Strike || e.minLevel != 1 || def.rollDie)
+    } else if (type == "charge" || type == "chain" || type == "ride_by" || type == "double_engagement" || type == "ice_burst") {
+        const bool iceShot = type == "ice_burst" && def.attack == AbilityDef::Attack::Shot;
+        if ((!iceShot && def.attack != AbilityDef::Attack::Strike) || e.minLevel != 1 || def.rollDie)
             throw Bad{at + "type: " + type + " needs a level-one strike without a roll"};
-        e.type = type == "charge" ? AbilityEffect::Type::Charge : AbilityEffect::Type::Chain;
+        if (type == "ice_burst") e.type = AbilityEffect::Type::IceBurst;
+        else if (type == "ride_by") e.type = AbilityEffect::Type::RideBy;
+        else if (type == "double_engagement") e.type = AbilityEffect::Type::DoubleEngagement;
+        else e.type = type == "charge" ? AbilityEffect::Type::Charge : AbilityEffect::Type::Chain;
+        if (type == "charge") e.fullOnPin = boolField(j, "full_on_pin", false, at);
     } else if (type == "zone") {
         needKind(AbilityDef::Kind::Active);
         if (def.target != T::Hex && def.target != T::EmptyHex && def.target != T::Self && def.target != T::None
@@ -449,6 +478,33 @@ AbilityDef abilityFrom(const json& j, const std::map<std::string, ObstacleKind>*
     int n = 0;
     for (const auto& e : j.at("effects"))
         def.effects.push_back(effectFrom(e, def, kinds, "effects[" + std::to_string(n++) + "]."));
+    if (def.doubleCharge() && (def.effects.size() != 1 || !def.endsTurn))
+        throw Bad{"a two-target charge must be the only effect and end the turn"};
+    if (def.has(AbilityEffect::Type::IceBurst)) {
+        if (def.attack == AbilityDef::Attack::Shot) {
+            if (def.effects.size() != 1 || !def.shotInterval)
+                throw Bad{"ice_burst on a shot needs a shot_interval and no other effects"};
+        } else if (def.effects.size() != 2 || !def.has(AbilityEffect::Type::Charge)) {
+            throw Bad{"ice_burst needs a charge as its only other effect"};
+        }
+    }
+    if (j.contains("slow_chance") || j.contains("freeze_chance") || j.contains("ice_turns") || j.contains("freeze")) {
+        using E = AbilityEffect::Type;
+        if (!def.has(E::FrostSweep) && !def.has(E::IceBurst) && !def.has(E::IceBolt) && !def.has(E::Push) && !def.has(E::Pull))
+            throw Bad{"ice needs frost_sweep, ice_burst, ice_bolt, push or pull"};
+        def.slowChance = intField(j, "slow_chance", 0, "");
+        if (def.slowChance < 0 || def.slowChance > 100) throw Bad{"slow_chance must be 0 to 100"};
+        def.iceTurns = intField(j, "ice_turns", 1, "");
+        if (def.iceTurns < 1) throw Bad{"ice_turns must be 1 or more"};
+        if (boolField(j, "freeze", false, "")) def.iceCondition = kFrozen;
+        if (j.contains("freeze_chance")) {
+            if (!def.has(E::IceBurst) || j.contains("freeze"))
+                throw Bad{"freeze_chance needs ice_burst without the freeze flag"};
+            def.freezeChance = intField(j, "freeze_chance", 0, "");
+            if (def.freezeChance < 0 || def.freezeChance > def.slowChance)
+                throw Bad{"freeze_chance must be between 0 and slow_chance"};
+        }
+    }
     if (def.has(AbilityEffect::Type::Scatter)) {
         const auto& blast = def.effects.front();
         // A zone targets the chosen hex, so only a guaranteed landing can leave one.
@@ -481,6 +537,8 @@ void train(AbilityDef& def, const SCClassDef::Training& edit, const std::string&
         else if (key == "range_bonus") def.range += value;
         else if (key == "spread") def.spreadChance = value;
         else if (key == "ice") def.slowChance = value;
+        else if (key == "ice_turns") def.iceTurns = value;
+        else if (key == "freeze") def.iceCondition = kFrozen;
         else if (key == "rescue") def.rescueDistance = value;
         else if (key == "rescue_guard") def.rescueGuard = value;
         else if (key == "free") def.endsTurn = false;

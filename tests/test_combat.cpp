@@ -38,6 +38,43 @@ static CombatArmy oneStack(const std::string& name, int speed, bool isPlayer) {
     return army;
 }
 
+SUITE("Stack trials preserve deployment, initiative and ties on both sides") {
+    auto a = oneStack("Spears", 5, true), b = oneStack("Guard", 5, false);
+    a.stacks.push_back(CombatUnit::make(makeUnit("Archers", 6), 3, true));
+    b.stacks.push_back(CombatUnit::make(makeUnit("Riders", 7), 2, false));
+    for (bool side : {false, true}) {
+        CombatEngine full(a, b, 6, 42u);
+        CombatEngine fewer(a, b, 6, 42u, CombatLayout::field(), nullptr, TurnSlot{side, 0});
+        REQUIRE(fewer.turnOrder().size() == 3);
+        CHECK_EQ(full.tiesGoToPlayer(1), fewer.tiesGoToPlayer(1));
+        for (auto slot : fewer.turnOrder()) {
+            CHECK(slot.isPlayer != side || slot.stackIndex != 0);
+            const auto& original = (slot.isPlayer ? full.playerArmy() : full.enemyArmy()).stacks[slot.stackIndex];
+            const auto& kept = (slot.isPlayer ? fewer.playerArmy() : fewer.enemyArmy()).stacks[slot.stackIndex];
+            CHECK(original.pos == kept.pos);
+            CHECK_EQ(original.initiativeRoll, kept.initiativeRoll);
+        }
+        CHECK_EQ((side ? fewer.stats().player : fewer.stats().enemy)[0].startCount, 0);
+        CHECK((side ? fewer.playerArmy() : fewer.enemyArmy()).stacks[0].isDead());
+    }
+}
+
+SUITE("Threat averages live targets and weights shooters only with ammunition") {
+    UnitType bow = *makeUnit("Archer", 5);
+    bow.shots = 3;
+    auto archer = CombatUnit::make(reg(bow), 5, true);
+    auto targets = oneStack("Guard", 5, false).stacks;
+    targets.push_back(targets.front());
+    targets[1].defenseBonus = 2;
+    const double mean = (CombatEngine::damageRange(archer, targets[0]).avg
+                         + CombatEngine::damageRange(archer, targets[1]).avg) / 2;
+    CHECK_NEAR(CombatAI::threatOf(archer, targets), 1.25 * mean, 1e-8);
+    archer.shotsLeft = 0;
+    CHECK_NEAR(CombatAI::threatOf(archer, targets), mean, 1e-8);
+    targets[0].count = 0;
+    CHECK_NEAR(CombatAI::threatOf(archer, targets), CombatEngine::damageRange(archer, targets[1]).avg, 1e-8);
+}
+
 // ── Initiative order ──────────────────────────────────────────────────────────
 
 SUITE("CombatEngine — higher speed acts first") {
@@ -2129,6 +2166,10 @@ SUITE("Companions — a bodyguard takes half of a melee blow; the forecast agree
     eng.doAttackFrom(at.neighbor(0), 1);
     CHECK_EQ(eng.playerArmy().stacks[1].totalHp(), 50);
     CHECK_EQ(eng.playerArmy().stacks[0].totalHp(), 90);
+    CHECK_EQ(eng.stats().player[0].damageTaken, 10);
+    CHECK_EQ(eng.stats().player[1].damageTaken, 10);
+    CHECK_EQ(eng.stats().enemy[0].damage, 20);
+    CHECK(!eng.pendingEvents().empty());
     bool flagged = false;
     for (const auto& ev : eng.drainEvents())
         if (ev.type == CombatEvent::Type::UnitDamaged && ev.bodyguard) flagged = ev.stackIndex == 0;
@@ -2174,6 +2215,26 @@ SUITE("CombatAI — hunts a companion over a bigger troop stack") {
 }
 
 // ── Line of sight ───────────────────────────────────────────────────────────────
+
+SUITE("Distance scales the forecast and actual shot, with a floor and separate cover") {
+    CHECK_EQ(CombatEngine::shotPercent(4), 100);
+    CHECK_EQ(CombatEngine::shotPercent(5), 97);
+    CHECK_EQ(CombatEngine::shotPercent(20), 75);
+    CHECK_EQ(CombatEngine::shotDamage(1, 15, true), 1);
+    CHECK_EQ(CombatEngine::shotDamage(100, 10, true), 41);
+    CombatArmy p, e;
+    p.isPlayer = true;
+    e.isPlayer = false;
+    p.stacks.push_back(CombatUnit::make(aiType("Bow", 9, 10, 10, 5, 5, 3, 12), 10, true));
+    e.stacks.push_back(CombatUnit::make(aiType("Dummy", 1, 1, 10, 5, 5), 50, false));
+    CombatEngine eng(std::move(p), std::move(e));
+    eng.teleportUnit(true, 0, CombatMap::toHex(0, 2));
+    eng.teleportUnit(false, 0, CombatMap::toHex(10, 2));
+    CHECK_EQ(eng.previewAttack(0).rangePct, 82);
+    CHECK_EQ(eng.previewAttack(0).damage.min, 82);
+    eng.doAttack(0);
+    CHECK_EQ(eng.enemyArmy().stacks[0].totalHp(), 418);
+}
 
 SUITE("Line of sight — any stack between shooter and target halves the shot") {
     const UnitType* archer = aiType("Archer", 9, 10, 10, 5, 5, 3, 12);
@@ -2409,14 +2470,15 @@ SUITE("Reaction fire — stepping away or sideways draws nothing") {
 SUITE("Reaction fire — once per round, back the next round") {
     const HexCoord start = CombatMap::toHex(1, 2), archer = CombatMap::toHex(9, 2);
     CombatEngine eng = reactionDuel(10, 2, start, archer, 2);
-    eng.doMove(start.neighbor(0));                              // shot 1 (round 1)
-    CHECK_EQ(eng.playerArmy().stacks[0].totalHp(), 90);
+    CHECK_EQ(eng.reactionsTo(start.neighbor(0)).front().damage.min, 9);
+    eng.doMove(start.neighbor(0));                              // shot 1, seven hexes
+    CHECK_EQ(eng.playerArmy().stacks[0].totalHp(), 91);
     CHECK(!eng.currentTurn().isPlayer);
     eng.doDefend();                                             // the bowmen hold (round ends)
     CHECK_EQ(eng.roundNumber(), 2);
     CHECK(!eng.enemyArmy().stacks[0].hasReacted);               // reloaded for the new round
-    eng.doMove(eng.playerArmy().stacks[0].pos.neighbor(0));     // shot 2 (round 2)
-    CHECK_EQ(eng.playerArmy().stacks[0].totalHp(), 80);
+    eng.doMove(eng.playerArmy().stacks[0].pos.neighbor(0));     // shot 2, six hexes
+    CHECK_EQ(eng.playerArmy().stacks[0].totalHp(), 82);
 }
 
 SUITE("Reaction fire — the shot lands before a walk-and-strike, and can stop it") {
@@ -2548,7 +2610,7 @@ SUITE("Melee penalty — shots are unaffected; no_melee_penalty exempts") {
     const UnitType* archer = aiType("Archer", 9, 10, 100, 5, 5, 3, 12);
     const UnitType* grunt  = aiType("Grunt", 1, 10, 100, 5, 5);
     CombatEngine far = duelAt(archer, grunt, 1, 1, CombatMap::toHex(1, 2), CombatMap::toHex(8, 2));
-    CHECK_EQ(far.previewAttack(0).damage.min, 10);
+    CHECK_EQ(far.previewAttack(0).damage.min, 9);   // 91% at seven hexes
     UnitType elite = *archer;
     elite.name = elite.id = "Elite";
     elite.abilities.push_back("no_melee_penalty");

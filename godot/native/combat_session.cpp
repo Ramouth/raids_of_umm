@@ -581,7 +581,7 @@ Json CombatSession::snapshot() const {
     for (const auto& zone : engine_->zones()) {
         Json cells = Json::array(), conditions = Json::array();
         for (const auto& cell : zone.cells) cells.push_back(hex(cell));
-        for (unsigned bit : {kSlowed, kImmobilized, kDazed, kWeakened, kPoisoned})
+        for (unsigned bit : kControlConditions)
             if (zone.condition & bit) conditions.push_back(conditionName(bit));
         const auto& owner = (zone.ownerIsPlayer ? engine_->playerArmy() : engine_->enemyArmy()).stacks.at(zone.ownerIndex);
         const int index = owner.abilityIndex(zone.ability);
@@ -621,7 +621,7 @@ Json CombatSession::snapshot() const {
                     for (const auto& st : unit.statuses) {
                         const AbilityDef* def = resources_->abilities().find(st.id);
                         std::string condition = st.markerIndex >= 0 ? "marked" : "";
-                        for (unsigned bit : {kSlowed, kImmobilized, kDazed, kWeakened, kPoisoned})
+                        for (unsigned bit : kControlConditions)
                             if (st.conditions & bit) condition += std::string(condition.empty() ? "" : ",") + conditionName(bit);
                         list.push_back({{"id", st.id}, {"name", def ? def->name : st.id}, {"turns", st.turns},
                                         {"attack", st.mods.attack}, {"defense", st.mods.defense}, {"speed", st.mods.speed},
@@ -649,7 +649,7 @@ Json CombatSession::snapshot() const {
                 {"bitten", unit.bitten}, {"mad", unit.mad}, {"reckless", unit.type->isReckless()},
                 {"conditions", [&] {
                     Json list = Json::array();
-                    for (unsigned bit : {kSlowed, kImmobilized, kDazed, kWeakened, kPoisoned})
+                    for (unsigned bit : kControlConditions)
                         if (unit.hasCondition(bit)) list.push_back(conditionName(bit));
                     return list;
                 }()},
@@ -833,7 +833,7 @@ Json CombatSession::previews() const {
     const auto& actor = engine_->activeUnit();
     const auto& enemies = actor.isPlayer ? engine_->enemyArmy() : engine_->playerArmy();
     auto forecast = [](const AttackPreview& p) {
-        return Json{{"ranged", p.ranged}, {"pinned", p.pinned}, {"combo_pct", p.comboPct}, {"blocked", p.blocked},
+        return Json{{"ranged", p.ranged}, {"range_pct", p.rangePct}, {"pinned", p.pinned}, {"combo_pct", p.comboPct}, {"blocked", p.blocked},
             {"guarded", p.guarded}, {"guard_min", p.guardDamage.min}, {"guard_max", p.guardDamage.max},
             {"retaliation_guarded", p.retaliationGuarded},
             {"damage_min", p.damage.min}, {"damage_max", p.damage.max},
@@ -874,7 +874,8 @@ Json CombatSession::obstacle_preview(HexCoord cell) const {
     const auto& turn = engine_->currentTurn();
     const auto& actor = engine_->activeUnit();
     const bool ranged = engine_->canShoot(actor) && actor.pos.distanceTo(cell) > 1;
-    const DamageRange damage = CombatEngine::obstacleDamage(actor, !ranged);
+    DamageRange damage = CombatEngine::obstacleDamage(actor, !ranged);
+    if (ranged) damage = CombatEngine::shotDamage(damage, actor.pos.distanceTo(cell));
     Json entry = {{"cell", hex(cell)}, {"ranged", ranged}, {"damage_min", damage.min}, {"damage_max", damage.max},
                   {"options", Json::array()}};
     std::vector<HexCoord> spots = engine_->obstacleAttackHexes(cell);
