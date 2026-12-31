@@ -6,6 +6,54 @@
 
 ---
 
+## Shariw · Tier 4 and 5 trials · 31 December 2026
+
+- [Shariw trials](reports/elite-trials/shariw/index.html) compare six rules
+  for the Oasis Shaman and Rhino Rider. Keep the mark available to the
+  next friendly direct hit and retain the two-hex push for playtesting.
+  Reserving marks for the Rhino dropped wins from 51.67% to 46.01%.
+  [Results and method](reports/elite-trials/shariw/README.md) cover the
+  push tests, the updated Symmachy opponent and the unit weights.
+
+## Symmachy update · 31 December 2026
+
+- [ ] **Revisit Symmachy’s balance.** Moving the ice burst from the Knight
+  to the Desert Archer raised wins from 22.37% to 25.38% across 8,640
+  paired battles. Double damage on a pinned Charge brought the result to
+  25.59%. Giantkin and Reedfolk remain difficult matchups. Review
+  these simulation-only changes before updating the playable roster.
+  - [Battle diagnosis](reports/elite-trials/symmachy-diagnosis/index.html)
+    compares 28 variants across 241,920 battles. The lone Knight falls
+    by round two in 65.52% of the original battles. The
+    [recommended trial](reports/elite-trials/symmachy-diagnosis/README.md)
+    spends 5,000 gold on 10 spearmen, 4 Desert Archers, 6 Armoured
+    Warriors, 2 Rider Archers and 2 Rider Knights. It wins 50.34% overall,
+    28.68% against Giantkin and 30.56% against Reedfolk.
+  - **T1 Levy Spearman** — trial 10 HP at the same 95 gold and 1–3 damage.
+    In the two-Knight trial with the new arrow this cuts spear stack losses
+    by round two from 7.11% to 2.87%.
+  - **T2 Ice Arrow** — trial 75% Slow or 25% Freeze for each survivor
+    of the burst before resistance. Freeze prevents the next move and
+    still allows an attack from the current hex.
+  - [Unit weights](reports/elite-trials/unit-weights/index.html) show what each
+    stack costs, how the AI rates it, damage dealt and taken, and the result
+    of leaving its hex vacant. [T1 trials](reports/elite-trials/unit-weights/README.md)
+    compare extra defence, extra HP and a larger levy.
+  - **T2 Desert Archer** — [Ice Arrow](reports/elite-trials/unit-weights/README.md)
+    spends one arrow and carries the same burst and Slow chance as Ice Charge.
+    In this trial the Knight keeps physical Charge without the burst.
+  - **T4 Rider Archer** — [Mounted Archery](reports/elite-trials/mounted-archery/README.md)
+    replaces Parting Shot. Split up to three hexes of movement around one
+    normal shot, with no cooldown.
+  - **T5 Rider Knight** — [Charge on a pin](reports/elite-trials/unit-weights/README.md)
+    grants the full +50% run-up bonus alongside the +50% pin bonus, even
+    after just one hex. A base hit of 20 becomes 40 without retaliation.
+    The earlier [Ice Charge](reports/elite-trials/ice-charge/README.md)
+    uses 9–15 base damage and a three-turn cooldown. The direct hit gains
+    10% per hex ridden, capped at 50%. Stacks adjacent to the target take
+    half normal damage, including allies but excluding the Knight. Each
+    surviving victim has a 25% base chance of Slow for one turn.
+
 ## Current priorities · 18 December 2026
 
 1. **Settle the base combat rules.** Test deployment, initiative, movement,

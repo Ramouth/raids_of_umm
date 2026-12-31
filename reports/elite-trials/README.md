@@ -1,5 +1,23 @@
 # Elite troop trials
 
+**[Faction balance at 5,000 and 10,000 gold](mix/index.html)** compares six lineups per faction in 72,576 AI battles with Blood Frenzy. Select a budget, matchup and army to see the win rates and each stack’s contribution. The [findings](mix/README.md) flag matchups outside 45–55% and armies trailing all six opponents.
+
+The [Veined unit overview](veined/index.html) separates the effect of removing a stack from switching off its abilities or spending the same gold differently. The [unit findings](veined/README.md) include damage from delayed Blight hits.
+
+**[Original 5,000-gold round robin · 31 December](balance/index.html)** covers 30,240 AI battles with one fixed army per faction before Blood Frenzy. Select a matchup or an overall win rate to see the five stacks, then switch fields to compare terrain. The [winners](balance/games.csv), [matchups](balance/matchups.csv) and [stack totals](balance/stacks.csv) cover 240 seeds per starting side on each of three fields. In both aggregate files, `wins` counts victories for the `player` column. Each battle contributes one result and ten stack records before aggregation.
+
+Reedfolk lead at 74.18% and Djinn Courts trail at 21.83%. Shariw and Symmachy average 51.67% and 50.34%, respectively. Twelve of 21 pairings favour one side by at least 70–30. These results apply to the fixed 5,000-gold trial armies. Reproduce the comparison with `python3 -B scripts/elite_balance.py --jobs 12` from the repository root after building `battle_sim`.
+
+The [Vein Hunter Blood Frenzy trial](blood-frenzy/README.md) compares the original Hunter, an extra strike after a kill and automatic healing when no second enemy is reachable. This follow-up uses the same 8,640 Veined matchups as the balance report.
+
+Open the [Shariw tier 4 and 5 comparison](shariw/index.html) locally to see which stacks spend the Oasis Shaman's marks and how push distance changes Heavy Charge. The [paired results](shariw/README.md) include all six opponents and the updated Symmachy trial army.
+
+Open the [Symmachy battle diagnosis](symmachy-diagnosis/index.html) locally to compare the spear line, Ice Arrow and different ways to pay for a second Knight. The [findings](symmachy-diagnosis/README.md) explain where the army loses HP and which enemy stacks cause the most damage.
+
+Open the [Symmachy unit weights](unit-weights/index.html) locally to compare all five stacks by opponent, battlefield and starting side. The [method and results](unit-weights/README.md) cover the Levy Spearman trials, Ice Arrow and double damage on a pinned Charge.
+
+The [Rider Knight trial](ice-charge/README.md) compares Ice Charge, cooldowns and damage. It uses [Mounted Archery](mounted-archery/README.md) for the Rider Archer and [Ride-by](riders/README.md) for the Gododdin Riders. The [30 December tier 4 and 5 review](2026-12-30/README.md) includes 16 unit examples. The results below are from 28 December.
+
 Open [replay.html](replay.html) locally with [samples.js](samples.js) beside it. Ten examples show what the AI saw, its scores, the action it took and a simpler move from the same position. Switch between **Before**, **AI choice** and **Simple choice**. Select a hex for its coordinates, occupants and conditions.
 
 ## Results
