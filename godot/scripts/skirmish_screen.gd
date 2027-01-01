@@ -469,15 +469,15 @@ func show_arena() -> void:
         int(data.budget), int(data.seed), "hotseat" if opponent == "human" else "against the AI"], Vector2(110, 84), Vector2(1060, 40), 17, DIM)
     for i in data.scenarios.size():
         var trial: Dictionary = data.scenarios[i]
-        var y: int = 116 + i * 74
-        _panel(Rect2(100, y, 1080, 70))
-        var fight := _button(str(trial.name), Vector2(115, y + 9), Vector2(210, 52), _start_trial.bind(data, trial), "Trial%d" % i)
+        var y: int = 116 + i * 65
+        _panel(Rect2(100, y, 1080, 61))
+        var fight := _button(str(trial.name), Vector2(115, y + 5), Vector2(210, 51), _start_trial.bind(data, trial), "Trial%d" % i)
         if i == 0: _focus_later(fight)
         var first := _faction(str(trial.first[0]))
         var second := _faction(str(trial.second[0]))
         _label("%s  ·  %s     vs     %s  ·  %s" % [first.name, trial.first[1], second.name, trial.second[1]],
-            Vector2(350, y + 10), Vector2(810, 28), 18, GOLD)
-        _label(str(trial.prompt), Vector2(350, y + 36), Vector2(810, 35), 16)
+            Vector2(350, y + 4), Vector2(810, 28), 18, GOLD)
+        _label(str(trial.prompt), Vector2(350, y + 30), Vector2(810, 29), 16)
     _button("Back to setup", Vector2(110, 710), Vector2(210, 46), show_setup, "Back")
 
 func _start_trial(data: Dictionary, trial: Dictionary) -> void:

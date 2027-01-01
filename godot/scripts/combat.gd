@@ -535,7 +535,7 @@ func _refresh_actions(ongoing: bool) -> void:
 
 # Short tactical prompts. Rules, numbers and legal targets come from the engine.
 const ACTION_EFFECTS := {
-    "grave_bind": "Root enemy", "venom_gas": "Weaken area",
+    "poisoned_shot": "Shoot + poison", "grave_bind": "Root enemy", "venom_gas": "Weaken area",
     "sandburst": "Blast area", "spore_burst": "Blast area", "skybreak": "Blast area",
     "word_of_ruin": "Blast area", "black_sun": "Blast + cloud",
     "quick_march": "Haste allies", "tailwind": "Haste allies", "scree_fall": "Stop a charge",
@@ -1479,7 +1479,7 @@ func _inspect(unit: Dictionary) -> void:
         var condition := str(entry.get("condition", ""))
         var lasting := "until the end of its next turn" if turns <= 1 else "for its next %d turns" % turns
         if condition == "poisoned":
-            lines.append("[color=#c3ea69][b]POISON[/b] · %d damage at turn start · %d hit%s left, even outside the gas[/color]" % [_resisted(5, unit), turns, "" if turns == 1 else "s"])
+            lines.append("[color=#c3ea69][b]POISON[/b] · %d damage at turn start · %d hit%s left[/color]" % [_resisted(5, unit), turns, "" if turns == 1 else "s"])
         elif condition == "marked":
             var marker := _unit_name(str(entry.get("marker", unit.get("marked_by", ""))))
             lines.append("[color=#%s][b]MARKED[/b] by %s (%s): %s, %s[/color]" % [GOLD.to_html(false), marker, str(entry.get("name", "")), _mark_rule(marker), lasting])

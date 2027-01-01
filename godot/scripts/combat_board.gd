@@ -46,7 +46,7 @@ const MAX_CHIPS := 3
 ## stack (above its chips) in its own palette colour, and what it does in plain words.
 const OUTLINE := Color("352018")
 const CONDITIONS := {
-    "poisoned": {"tag": "POISON", "bg": Color("52732b"), "fg": Color("f0ffd0"), "rule": "takes 5 damage at each turn start, even outside the gas"},
+    "poisoned": {"tag": "POISON", "bg": Color("52732b"), "fg": Color("f0ffd0"), "rule": "takes 5 damage at each turn start before resistance"},
     "slowed": {"tag": "SLOWED", "bg": Color("3a8080"), "fg": Color("eae0c0"), "rule": "walks at most 2 hexes"},
     "immobilized": {"tag": "IMMOBILE", "bg": Color("a04010"), "fg": Color("eae0c0"), "rule": "cannot walk; it can still strike and shoot"},
     "dazed": {"tag": "DAZED", "bg": Color("d4a030"), "fg": Color("352018"), "rule": "walks or strikes, not both"},

@@ -350,6 +350,34 @@
       "textureId": "cruth_slinger"
     },
     {
+      "id": "cruth_venom_slinger",
+      "name": "Cruth Venom Slingers",
+      "description": "Upgraded Cruth Slingers. Once per battle, choose Poisoned Shot to set up a Gododdin Rider’s charge.",
+      "tier": 2,
+      "faction": "cruths",
+      "attack": 6,
+      "defense": 2,
+      "minDamage": 2,
+      "maxDamage": 4,
+      "hitPoints": 9,
+      "speed": 7,
+      "moveRange": 4,
+      "shots": 16,
+      "weeklyGrowth": 8,
+      "skirmishGold": 160,
+      "cost": {
+        "Gold": 110,
+        "Wood": 1,
+        "Stone": 0,
+        "Obsidian": 0,
+        "Crystal": 0
+      },
+      "attackType": "piercing",
+      "abilities": ["poisoned_shot"],
+      "meshId": "cruth_slinger",
+      "textureId": "cruth_slinger"
+    },
+    {
       "id": "painted_blade",
       "name": "Painted Blades",
       "description": "Each stripe of woad is a deed. They fight two-bladed and alone, and hit hardest with no friend beside them.",
@@ -382,7 +410,7 @@
     {
       "id": "gododdin_rider",
       "name": "Gododdin Riders",
-      "description": "British noble horsemen who drank their lord's mead and swore to repay it. They fall hardest on an enemy already slowed, held, dazed, weakened or marked.",
+      "description": "British noble horsemen who drank their lord's mead and swore to repay it. They fall hardest on a poisoned, slowed, held, dazed, weakened or marked enemy.",
       "tier": 4,
       "faction": "cruths",
       "attack": 12,

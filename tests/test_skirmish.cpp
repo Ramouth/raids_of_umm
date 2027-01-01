@@ -343,7 +343,7 @@ SUITE("Skirmish catalogue — rule, factions with their troops and classes, layo
     CHECK(sorted);
     REQUIRE(cruthsFaction && symmachy);
     CHECK_EQ((*cruthsFaction)["name"].get<std::string>(), std::string("Cruths"));
-    CHECK_EQ((*cruthsFaction)["units"].size(), size_t(5));
+    CHECK_EQ((*cruthsFaction)["units"].size(), size_t(6));
     const auto& runner = (*cruthsFaction)["units"][0];
     const UnitType* type = rm.unit("woad_runner");
     CHECK_EQ(runner["id"].get<std::string>(), std::string("woad_runner"));
@@ -887,6 +887,102 @@ SUITE("Arena — ordinary troop stacks can use each signature once, with no free
         CHECK(engine.playerArmy().stacks[0].spent[index]);
         CHECK(!engine.currentTurn().isPlayer);
     }
+}
+
+SUITE("Cruths — save Poisoned Shot, spend one stone and set up Ride Down for two ticks") {
+    const auto& rm = registry();
+    const auto* ordinary = rm.unit("cruth_slinger");
+    const auto* venom = rm.unit("cruth_venom_slinger");
+    REQUIRE(ordinary && venom);
+    CHECK_EQ(Skirmish::stackCost(*ordinary, 1), 145);
+    CHECK_EQ(Skirmish::stackCost(*venom, 1), 160);
+    CHECK(!ordinary->hasAbility("poisoned_shot"));
+    REQUIRE(venom->hasAbility("poisoned_shot"));
+    CombatArmy a, b;
+    a.isPlayer = true;
+    b.isPlayer = false;
+    a.stacks.push_back(CombatUnit::make(venom, 4, true));
+    a.stacks.push_back(CombatUnit::make(rm.unit("gododdin_rider"), 2, true));
+    b.stacks.push_back(CombatUnit::make(rm.unit("hill_giant"), 10, false));
+    CombatEngine fight(a, b, 0, 1, CombatLayout::field(), &rm.abilities());
+    fight.teleportUnit(true, 0, CombatMap::toHex(0, 2));
+    fight.teleportUnit(true, 1, CombatMap::toHex(6, 1));
+    fight.teleportUnit(false, 0, CombatMap::toHex(10, 2));
+    const auto& slingers = fight.playerArmy().stacks[0];
+    const auto& target = fight.enemyArmy().stacks[0];
+    REQUIRE(fight.setOpeningOrder({0, 1}, 2));
+    REQUIRE(fight.canUseAbility("poisoned_shot", target.pos));
+    REQUIRE(fight.canAttack(0));
+    fight.doAttack(0);
+    CHECK(!target.hasCondition(kPoisoned));
+    CHECK_EQ(slingers.shotsLeft, venom->shots - 1);
+    fight.doDefend();  // Riders
+    fight.doDefend();  // Hill Giants
+    fight.doDefend();  // Riders act first from round two.
+    REQUIRE(fight.canUseAbility("poisoned_shot", target.pos));
+    const auto expected = fight.previewAttack(0).damage;
+    const int hp = target.totalHp();
+    REQUIRE(fight.useAbility("poisoned_shot", target.pos));
+    REQUIRE(!fight.currentTurn().isPlayer);
+    CHECK_EQ(slingers.shotsLeft, venom->shots - 2);
+    const int shot = hp - target.totalHp() - 5;
+    CHECK(shot >= expected.min && shot <= expected.max);
+    CHECK(target.hasCondition(kPoisoned));
+    fight.doDefend();
+    REQUIRE(fight.previewAttack(0).valid);
+    CHECK_EQ(fight.previewAttack(0).comboPct, 25);
+    fight.doDefend();
+    CHECK(!fight.canUseAbility("poisoned_shot", target.pos));
+    CHECK(fight.canAttack(0));
+    fight.doDefend();
+    CHECK_EQ(target.totalHp(), hp - shot - 10);
+    CHECK(!target.hasCondition(kPoisoned));
+    fight.doDefend();
+    CHECK_EQ(fight.previewAttack(0).comboPct, 0);
+    fight.doDefend();
+    fight.doDefend();
+    CHECK_EQ(target.totalHp(), hp - shot - 10);
+
+    a.stacks[0].shotsLeft = 0;
+    CombatEngine empty(a, b, 0, 1, CombatLayout::field(), &rm.abilities());
+    REQUIRE(empty.setOpeningOrder({0}, 1));
+    CHECK(!empty.canUseAbility("poisoned_shot", empty.enemyArmy().stacks[0].pos));
+}
+
+SUITE("Arena — Poisoned Shot sets up a Rider attack against Giantkin") {
+    const auto& rm = registry();
+    const auto trials = nlohmann::json::parse(readFile("data/arena.json"));
+    const auto& armies = trials.at("armies");
+    const auto* field = rm.combatLayouts().find("field");
+    REQUIRE(field);
+    CombatArmy a, b;
+    for (bool player : {true, false}) {
+        const auto& entries = player ? armies.at("cruths").at("venom") : armies.at("giantkin").at("balanced");
+        ArmySpec spec;
+        for (const auto& entry : entries)
+            spec.pieces.push_back(ArmyPiece::stack(entry.at("id"), entry.at("count")));
+        CHECK_EQ(Skirmish::armyCost(spec, rm), 5000);
+        REQUIRE(!buildArmy(spec, rm, player, player ? a : b));
+    }
+    int setups = 0;
+    for (unsigned seed = 1; seed <= 20; ++seed) {
+        CombatEngine engine(a, b, 6, seed, *field, &rm.abilities());
+        int prey = -1;
+        bool linked = false;
+        for (int turn = 0; turn < 200 && !engine.isOver() && !linked; ++turn) {
+            CombatAI::takeTurn(engine);
+            for (const auto& e : engine.drainEvents()) {
+                if (e.type == CombatEvent::Type::StatusApplied && e.abilityId == "poisoned_shot" && !e.isPlayer)
+                    prey = e.stackIndex;
+                if (e.type == CombatEvent::Type::UnitAttacked && e.isPlayer && prey >= 0 &&
+                    e.targetIndex == prey && e.comboPct == 25 &&
+                    engine.playerArmy().stacks[e.stackIndex].type->id == "gododdin_rider")
+                    linked = true;
+            }
+        }
+        if (linked) ++setups;
+    }
+    CHECK(setups > 0);
 }
 
 SUITE("CombatAI — Hill Giants screen an armed Stone Slinger in the opening") {

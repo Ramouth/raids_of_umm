@@ -50,6 +50,7 @@
  *             engaged, no retaliation. It is the ability's own missile: no
  *             ammunition needed or spent unless "shot_interval" is set. With
  *             interval N, this replaces every Nth arrow from the stack's quiver.
+ *             A shot with shot_interval may use range 0 for normal weapon range.
  *   charge    strike effect: +10% per hex travelled (up to 50%). With push,
  *             a blocked push adds another 25% of base damage on impact.
  *             With full_on_pin, a pin always gives the full run-up bonus.
@@ -114,7 +115,7 @@
  * enemies only and last "rounds" of the target's own turns (default 1: until the
  * end of its next turn; one landed on its own turn is not counted). Cast again,
  * they refresh, never stack.
- *   condition       "condition": slowed | immobilized | dazed | weakened, "rounds".
+ *   condition       "condition": slowed | immobilized | dazed | weakened | poisoned, "rounds".
  *                   On the targeted enemy (targeting enemy, or an attack); "radius" R
  *                   also takes every enemy within R of it; targeting none: every enemy
  *                   within "radius" (1+) of the caster.
@@ -122,6 +123,7 @@
  *                     immobilized  cannot walk; it may still strike and shoot
  *                     dazed        walks or strikes, not both (no walk-and-strike)
  *                     weakened     deals half damage
+ *                     poisoned     takes 5 damage at each turn start for "rounds" ticks
  *                   Immobilized is the big one: only in an encounter power, on one stack
  *                   (no radius), and never twice on the same stack in a battle (one
  *                   immobilized before is not a target of an ability that immobilizes).

@@ -837,7 +837,8 @@ double startHazard(const Ctx& c, bool ally, int index, HexCoord at, int skip = 0
 // Foe i, standing on `at`, under `conditions` for `rounds` of its turns:
 // weakened is half its threat; slowed, dazed and immobilized are the strikes on
 // our stacks it can no longer walk to (kReachDenied, the rule of walking lost).
-double conditionValue(const Ctx& c, int i, unsigned conditions, int rounds, HexCoord at) {
+double conditionValue(const Ctx& c, int i, unsigned conditions, int rounds, HexCoord at,
+                      int poisonTicks = kPoisonTurns) {
     const CombatUnit& u = c.foes[i];
     if (u.isDead()) return 0;
     unsigned fresh = conditions & ~u.conditions();   // one it already carries gains nothing
@@ -845,7 +846,7 @@ double conditionValue(const Ctx& c, int i, unsigned conditions, int rounds, HexC
     if (!fresh) return 0;
     double v = comboValue(c, i, at, fresh, false);
     if (fresh & kPoisoned) {
-        const int poison = kPoisonDamage * kPoisonTurns;
+        const int poison = u.resisted(kPoisonDamage, u.statusMods().poisonResist) * poisonTicks;
         v += kNextTurn * killValue(c, i, {poison, poison, double(poison)});
     }
     if (fresh & kWeakened) v += kWeakenedShare * c.foeThreat[i] * overTurns(rounds);
@@ -1492,15 +1493,16 @@ double effectsValue(const Ctx& c, const AbilityDef& def, const Use& use, std::ve
             const HexCoord at = i == use.foe ? landed : c.foes[i].pos;
             // A single-target root can share a spell with an area slow.
             unsigned conditions = 0;
-            int conditionRounds = 0;
+            int conditionRounds = 0, poisonTicks = 0;
             for (const auto& effect : def.effects) {
                 if (effect.type != E::Condition || level < effect.minLevel) continue;
                 if (!isTarget && (effect.radius <= 0 || at.distanceTo(centre) > effect.radius)) continue;
                 conditions |= effect.condition;
+                if (effect.condition & kPoisoned) poisonTicks = std::max(poisonTicks, effect.rounds);
                 conditionRounds = std::max(conditionRounds, effect.rounds);
             }
             if (conditions)
-                v += conditionValue(c, i, conditions, conditionRounds, at);
+                v += conditionValue(c, i, conditions, conditionRounds, at, poisonTicks);
         }
     }
     // Zones of one kind merge, as the engine merges them.
@@ -1641,7 +1643,11 @@ void scoreAbilities(const Ctx& c, std::vector<CombatAI::Candidate>& out) {
         // Preserve the threshold for marginal casts. Once a cast is worth
         // twice the reserve, compare its full payoff with ordinary attacks.
         auto spendValue = [&](double value) {
-            if (!def->encounter) return value;
+            // A poisoned shot still deals normal damage. Saving it for a later
+            // turn risks losing the shot to engagement or the Riders moving on.
+            if (!def->encounter || (def->shotInterval && std::any_of(def->effects.begin(), def->effects.end(),
+                    [](const AbilityEffect& e) { return e.type == E::Condition && e.condition == kPoisoned; })))
+                return value;
             return value - std::clamp(2 * reserve - value, 0.0, reserve);
         };
         // Friends a free step would move: what each would make of it.

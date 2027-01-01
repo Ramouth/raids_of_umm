@@ -16,6 +16,45 @@ deployment with preset armies worth 5,000 gold each and seed 1. In hotseat
 each player keeps their army when swapping sides. Against the AI the human
 takes the other army. **New setup** restores the custom skirmish settings.
 
+### Cruth Venom Slingers · Poisoned Shot
+
+Hire **Cruth Venom Slingers** for 160 gold each in Battle skirmish.
+Ordinary Cruth Slingers are still available at 145. The upgrade has the
+same stats and uses the same art. Each upgraded stack gets one **Poisoned
+Shot** per battle. Choose it on the action bar when an enemy is in sight
+and the Slingers are free to shoot. It uses one stone, deals normal shot
+damage and ends the turn. You can fire ordinary shots and save the poison.
+
+A surviving target takes 5 damage before resistance at the start of each of
+its next two turns. Reapplying poison refreshes its duration. The damage
+does not stack. **Ride Down** gives Gododdin Riders +25% against a poisoned
+target. The opportunity ends at the second tick, before the victim acts.
+Check initiative before firing.
+
+In **Arena trials → Poisoned Shot**, start on the left with seed 1. The
+Cruths and Giantkin each spend 5,000 gold. In the AI replay, the Slingers
+poison the Mauler in round one and the Riders hit it in round two for a
+25% bonus without a pin. Try screening the Mauler with Stone Guards, then
+swap sides and try saving the shot for a different target.
+
+#### Troop-only check after the upgrade
+
+A paired test covered all four opponents on all three maps with randomized
+1,000–20,000 gold budgets, individual and batch purchases, and both starting
+sides. Across 4,800 games per version, the original roster won 2,410,
+offering both Slinger types won 2,290, and offering only the upgrade in
+place of the regular Slingers won 2,402. The purchase seeds were the same.
+Changing the number of types changes the armies that random buying produces.
+
+Holding the new armies and prices fixed and disabling just Poisoned Shot
+reduced wins from 2,290 to 2,182. Of 2,854 games with both Venom Slingers
+and Riders, 1,046 had a Ride Down hit on the stack they poisoned while that
+poison was active. In a separate test of the venom preset against the four
+balanced armies, the Cruths won 244 of 480 games with poison and 215 with
+it disabled. Use seeds 1–20 on each map in both orientations. Splitting
+the four Venom Slingers into stacks of 2, 1 and 1 yielded 238 wins with
+poison and 161 without. These numbers measure AI play.
+
 ### Giantkin at 5,000 gold
 
 | Troop | Gold each | Move | Balanced | Focused | Combo |
@@ -105,7 +144,8 @@ The trace links each rush to its Spitter shot via `setup_turn`. Compare
 
 ## Troop-only recalibration · January 2027
 
-These figures compare the prices and AI in `b5411faa` with this pass.
+These figures compare the prices and AI in `b5411faa` with `b028708c`,
+before Venom Slingers joined the roster.
 Older preset results below use other armies, prices and character rules.
 The Veined keep their hunt mechanics. Giantkin keep their movement,
 damage and durability. Only skirmish prices changed for these troops.

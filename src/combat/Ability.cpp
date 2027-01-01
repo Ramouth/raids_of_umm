@@ -13,6 +13,7 @@ unsigned conditionFromName(const std::string& name) {
     if (name == "immobilized") return kImmobilized;
     if (name == "dazed")       return kDazed;
     if (name == "weakened")    return kWeakened;
+    if (name == "poisoned")    return kPoisoned;
     return 0;
 }
 
@@ -332,7 +333,7 @@ AbilityEffect effectFrom(const json& j, const AbilityDef& def, const std::map<st
         needKind(AbilityDef::Kind::Active);
         e.type = AbilityEffect::Type::Condition;
         e.condition = conditionFromName(textField(j, "condition", at, true));
-        if (!e.condition) throw Bad{at + "condition: must be slowed, immobilized, dazed or weakened"};
+        if (!e.condition) throw Bad{at + "condition: must be slowed, immobilized, dazed, weakened or poisoned"};
         e.rounds = intField(j, "rounds", 1, at);
         if (e.rounds < 1) throw Bad{at + "rounds: must be 1 or more"};
         e.radius = intField(j, "radius", 0, at);
@@ -412,6 +413,7 @@ AbilityEffect effectFrom(const json& j, const AbilityDef& def, const std::map<st
         if (e.damage < 0) throw Bad{at + "damage: must be 0 or more"};
         if (j.contains("condition")) {
             e.condition = conditionFromName(textField(j, "condition", at));
+            if (e.condition == kPoisoned) throw Bad{at + "use poison: true for a poison zone"};
             if (!e.condition) throw Bad{at + "condition: must be slowed, dazed or weakened"};
             if (e.condition == kImmobilized) throw Bad{at + "condition: a zone never immobilizes (that is an encounter power's, on one stack)"};
         }
@@ -484,7 +486,10 @@ AbilityDef abilityFrom(const json& j, const std::map<std::string, ObstacleKind>*
             if (!def.endsTurn) throw Bad{"ends_turn: an attack always ends the turn"};
             if (def.attack == AbilityDef::Attack::Strike && def.range > 0)
                 throw Bad{"range: a strike reaches what the unit can walk next to (no range)"};
-            if (def.attack == AbilityDef::Attack::Shot && def.range < 2) throw Bad{"range: a shot needs a range of 2 or more"};
+            // A shot paid for with ordinary ammunition may use the unit's normal range.
+            if (def.attack == AbilityDef::Attack::Shot && def.range < 2
+                && !(def.range == 0 && j.contains("shot_interval")))
+                throw Bad{"range: a shot needs a range of 2 or more, or 0 with shot_interval"};
         }
         if (j.contains("roll")) {
             if (!j.at("roll").is_object()) throw Bad{"roll: must be {die, success}"};
