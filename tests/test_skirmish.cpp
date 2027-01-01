@@ -745,14 +745,133 @@ SUITE("Arena — Giantkin field six or seven heavyweights at equal gold") {
     }
 }
 
+SUITE("Hold the Crossing follows the Pilot, hits each entrant and leaves retaliation available") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    CombatArmy a, b;
+    a.isPlayer = true;
+    b.isPlayer = false;
+    a.stacks.push_back(CombatUnit::make(rm.unit("reed_pilot"), 3, true));
+    for (int i = 0; i < 2; ++i)
+        b.stacks.push_back(CombatUnit::make(rm.unit("hill_giant"), 3, false));
+    b.stacks[0].speedBonus = 1;
+    CombatEngine fight(a, b, 0, 7, CombatLayout::field(), &rm.abilities());
+    const auto c = CombatMap::toHex(4, 2);
+    const auto near = c.neighbor(0), far = near.neighbor(0);
+    const auto other = c.neighbor(3);
+    fight.teleportUnit(true, 0, c.neighbor(2));
+    fight.teleportUnit(false, 0, far);
+    fight.teleportUnit(false, 1, other.neighbor(3));
+    REQUIRE(fight.useAbility("hold_the_crossing", c.neighbor(2)));
+    CHECK(!fight.useAbility("hold_the_crossing", c.neighbor(2)));
+    fight.doMove(c);
+    REQUIRE(fight.playerArmy().stacks[0].pos == c);
+    const auto preview = fight.reactionsTo(near);
+    REQUIRE(preview.size() == 1 && preview.front().opportunity);
+    const auto normal = CombatEngine::meleeRange(fight.playerArmy().stacks[0], fight.activeUnit());
+    CHECK_EQ(preview.front().damage.min, normal.min * 75 / 100);
+    CHECK_EQ(preview.front().damage.max, normal.max * 75 / 100);
+    fight.drainEvents();
+    REQUIRE(fight.doAttackFrom(near, 0));
+    std::vector<CombatEvent> attacks;
+    for (const auto& e : fight.drainEvents())
+        if (e.type == CombatEvent::Type::UnitAttacked) attacks.push_back(e);
+    REQUIRE(attacks.size() == 3);
+    CHECK(attacks[0].isOpportunity && attacks[0].abilityId == "hold_the_crossing");
+    CHECK(!attacks[1].isPlayer && !attacks[1].isRetaliation);
+    CHECK(attacks[2].isPlayer && attacks[2].isRetaliation);
+    REQUIRE(fight.reactionsTo(other).size() == 1);
+    fight.doMove(other);
+    CHECK_EQ(fight.roundNumber(), 2);
+    fight.doDefend();
+    CHECK(fight.reactionsTo(c.neighbor(1)).empty()); // already in reach
+    CHECK(fight.reactionsTo(far).empty());           // leaving
+    fight.teleportUnit(false, 0, far);
+    REQUIRE(fight.reactionsTo(near).size() == 1);   // fresh round
+    fight.doMove(near);
+    fight.doDefend();
+    CHECK_EQ(fight.roundNumber(), 3);
+    fight.doDefend();
+    fight.teleportUnit(false, 0, far);
+    CHECK(fight.reactionsTo(near).empty());
+}
+
+SUITE("Hold the Crossing stops a lethal approach at the first entry and never hits twice on a route") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    for (int pilots : {1, 20}) {
+        CombatArmy a, b;
+        a.isPlayer = true;
+        b.isPlayer = false;
+        a.stacks.push_back(CombatUnit::make(rm.unit("reed_pilot"), pilots, true));
+        b.stacks.push_back(CombatUnit::make(rm.unit("hill_giant"), 1, false));
+        CombatEngine fight(a, b, 0, 7, CombatLayout::field(), &rm.abilities());
+        const auto c = CombatMap::toHex(4, 2);
+        const auto first = c.neighbor(0), last = c.neighbor(1);
+        fight.teleportUnit(true, 0, c);
+        fight.teleportUnit(false, 0, first.neighbor(0));
+        REQUIRE(fight.useAbility("hold_the_crossing", c));
+        fight.doDefend();
+        fight.drainEvents();
+        REQUIRE(fight.doAttackAlong({first, first.neighbor(1), last}, 0));
+        int strikes = 0, attacks = 0;
+        for (const auto& e : fight.drainEvents()) {
+            if (e.isOpportunity) ++strikes;
+            if (e.type == CombatEvent::Type::UnitAttacked && !e.isPlayer) ++attacks;
+        }
+        CHECK_EQ(strikes, 1);
+        CHECK_EQ(attacks, pilots == 1 ? 1 : 0);
+        CHECK(fight.enemyArmy().stacks[0].pos == (pilots == 1 ? last : first));
+    }
+}
+
+SUITE("Hold the Crossing ignores forced pulls and granted free steps") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    CombatArmy a, b;
+    a.isPlayer = true;
+    b.isPlayer = false;
+    a.stacks.push_back(CombatUnit::make(rm.unit("reed_pilot"), 2, true));
+    for (int i = 0; i < 3; ++i)
+        b.stacks.push_back(CombatUnit::make(rm.unit("hill_giant"), 2, false));
+    const auto* pull = rm.abilities().find("drag_out");
+    const auto* rally = rm.abilities().find("rally_blast");
+    REQUIRE(pull && rally);
+    a.stacks[0].grant(pull);
+    b.stacks[0].grant(rally);
+    b.stacks[0].speedBonus = 1;
+    CombatEngine fight(a, b, 0, 7, CombatLayout::field(), &rm.abilities());
+    const auto c = CombatMap::toHex(4, 2);
+    const auto near = c.neighbor(0), far = near.neighbor(0);
+    const auto target = c.neighbor(3).neighbor(3).neighbor(3).neighbor(3);
+    fight.teleportUnit(true, 0, c);
+    fight.teleportUnit(false, 0, far.neighbor(0));
+    fight.teleportUnit(false, 1, far);
+    fight.teleportUnit(false, 2, target);
+    REQUIRE(fight.useAbility("hold_the_crossing", c));
+    REQUIRE(fight.useAbility("drag_out", target));
+    CHECK(fight.enemyArmy().stacks[2].pos == c.neighbor(3));
+    REQUIRE(fight.useAbility("rally_blast", far.neighbor(0)));
+    REQUIRE(fight.doFreeStep(1, near));
+    CHECK(fight.enemyArmy().stacks[1].pos == near);
+    for (const auto& event : fight.drainEvents())
+        CHECK(!event.isOpportunity);
+}
+
 SUITE("Arena — Reedfolk screen an open lane and cut it open again") {
     ResourceManager rm;
     REQUIRE(!rm.load("data"));
     CombatArmy a, b;
     a.isPlayer = true;
     b.isPlayer = false;
-    for (const auto& id : {"reed_weaver", "reed_pilot"})
-        a.stacks.push_back(CombatUnit::make(rm.unit(id), 1, true));
+    a.stacks.push_back(CombatUnit::make(rm.unit("reed_weaver"), 1, true));
+    a.stacks[0].speedBonus = 30;
+    const auto* cls = rm.scClass("reedfolk_pilot");
+    REQUIRE(cls);
+    CombatUnit ferrier;
+    REQUIRE(!buildScUnit(*cls, 2, {"guide"}, true, rm.abilities(), ferrier));
+    ferrier.speedBonus = 20;
+    a.stacks.push_back(ferrier);
     b.stacks.push_back(CombatUnit::make(rm.unit("hill_giant"), 1, false));
     CombatEngine engine(a, b, 0, 7, CombatLayout::field(), &rm.abilities());
     const HexCoord c = CombatMap::toHex(4, 2);

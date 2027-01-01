@@ -117,6 +117,9 @@ struct CombatUnit {
         unsigned conditions = 0;
         bool markerIsPlayer = false; int markerIndex = -1;
         bool untilStrike = false;
+        // An entry guard lasts through round boundaries, independently of retaliation.
+        int entryStrikePct = 0;
+        std::vector<int> struckThisRound = {};  // opposing stack indices
     };
     std::vector<Status> statuses;
     // The Shariw trial can reserve the next marked hit for a Rhino Rider.

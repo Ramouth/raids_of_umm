@@ -20,9 +20,9 @@
       "combo": [{"id":"giant_slinger","count":3},{"id":"giant_guard","count":1},{"id":"frost_giant","count":2}]
     },
     "reedfolk": {
-      "balanced": [{"id":"reed_poler","count":7},{"id":"reed_hunter","count":7},{"id":"reed_weaver","count":3},{"id":"reed_bow","count":1},{"id":"reed_pilot","count":5}],
+      "balanced": [{"id":"reed_poler","count":10},{"id":"reed_hunter","count":6},{"id":"reed_weaver","count":3},{"id":"reed_bow","count":2},{"id":"reed_pilot","count":4}],
       "focused": [{"id":"reed_poler","count":6},{"id":"reed_hunter","count":14},{"id":"reed_weaver","count":3},{"id":"reed_bow","count":6}],
-      "combo": [{"id":"reed_poler","count":2},{"id":"reed_hunter","count":1},{"id":"reed_weaver","count":5},{"id":"reed_bow","count":4},{"id":"reed_pilot","count":5}]
+      "combo": [{"id":"reed_poler","count":2},{"id":"reed_hunter","count":4},{"id":"reed_weaver","count":4},{"id":"reed_bow","count":3},{"id":"reed_pilot","count":5}]
     },
     "below": {
       "balanced": [{"id":"vein_grub","count":22},{"id":"vein_spitter","count":8},{"id":"vein_feeder","count":6},{"id":"vein_caller","count":1},{"id":"vein_hunter","count":1}],
@@ -47,7 +47,7 @@
     {"name":"The Press", "layout":"field", "first":["cruths","combo"], "second":["symmachy","balanced"], "prompt":"Pull a defender out of formation and send riders after the exposed stack."},
     {"name":"Stonefall", "layout":"field", "first":["giantkin","combo"], "second":["below","brood"], "prompt":"Aim Shatterstone between the grubs. Can you catch several stacks without hitting a giant?"},
     {"name":"The Swarm", "layout":"field", "first":["below","elite"], "second":["cruths","swarm"], "prompt":"Can one line of blight slow seven stacks without a screen?"},
-    {"name":"The Cut", "layout":"narrow_ford", "first":["reedfolk","combo"], "second":["giantkin","focused"], "prompt":"Block a crossing, then cut a new lane before the giants reach the bows."},
+    {"name":"The Cut", "layout":"narrow_ford", "first":["reedfolk","combo"], "second":["giantkin","focused"], "prompt":"Screen one crossing and guard the other. Can the giants reach the bows before the Pilot's watch ends?"},
     {"name":"The Dead Ground", "layout":"broken_ground", "first":["below","focused"], "second":["symmachy","focused"], "prompt":"Keep Feeders beside a dying enemy. Can the archers deny them a second kill?"}
   ]
 }

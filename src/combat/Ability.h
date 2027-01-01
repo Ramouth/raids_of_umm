@@ -90,6 +90,9 @@
  *                   friends around the caster instead of the target; "pick": "next" only
  *                   on the one of them who acts soonest; "until": "strike" also ends it
  *                   with that stack's next strike or shot (a +2 attack on its next blow).
+ *   entry_strike    Free self action once per battle. For "rounds" including the
+ *                   current round, strike each enemy once per round for "strike_pct"
+ *                   percent of melee damage when it walks into adjacency.
  *   opportunity_strike   kind passive: once per round, strike an enemy stack that steps
  *                   out of reach (before the step, no retaliation).
  *   blood_frenzy    kind passive. After a killing melee attack, walk up to distance
@@ -247,7 +250,7 @@ struct StatPool {
 struct AbilityEffect {
     enum class Type { Aura, Status, PlaceObstacle, ClearObstacle, Push, Pull, OpportunityStrike, Charge, Chain,
                       Condition, Mark, Zone, Slide, Swap, StepIn, FreeStep, Scatter, IceBolt, FrostSweep,
-                      RideBy, DoubleEngagement, IceBurst, BloodFrenzy };
+                      RideBy, DoubleEngagement, IceBurst, BloodFrenzy, EntryStrike };
     enum class Shape { Single, Line, Ring, Area };
     Type     type = Type::Status;
     int      minLevel = 1;
@@ -264,7 +267,7 @@ struct AbilityEffect {
     bool     fullOnPin = false;   // charge: +50% on a pin, alongside the normal +50% pin bonus
     int      length = 1;
     int      distance = 0;         // push, pull, slide, free_step, blood_frenzy
-    int      strikePct = 100, healPct = 0; // blood_frenzy
+    int      strikePct = 100, healPct = 0; // blood_frenzy, entry_strike
     unsigned condition = 0;        // condition; zone (what a trigger gives)
     int      conditionRounds = 1;  // zone: how long a trigger's condition lasts
     std::string zone;              // zone: its kind (what Godot draws); one use's zones of a kind merge

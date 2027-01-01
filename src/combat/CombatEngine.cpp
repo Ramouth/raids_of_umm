@@ -1584,6 +1584,8 @@ void CombatEngine::landStatus(bool targetIsPlayer, int index, const AbilityDef& 
         list.push_back({def.id, {}, 0, &unit == &activeUnit()});
         it = list.end() - 1;
     }
+    if (effect.type == AbilityEffect::Type::EntryStrike)
+        it->entryStrikePct = effect.strikePct;
     it->mods.attack    += effect.mods.attack;
     it->mods.defense   += effect.mods.defense;
     it->mods.speed     += effect.mods.speed;
@@ -1834,6 +1836,9 @@ void CombatEngine::applyEffects(const AbilityDef& def, const TurnSlot& slot, boo
         const AbilityEffect& e = def.effects[k];
         if (!m_events[usedAt].success || level < e.minLevel) continue;
         switch (e.type) {
+        case E::EntryStrike:
+            landStatus(slot.isPlayer, slot.stackIndex, def, e, cleared);
+            break;
         case E::Status: {
             // On the stack it is aimed at and its side around it; or (no target,
             // or friends on an attack) on one side around the caster.
@@ -2236,7 +2241,68 @@ bool CombatEngine::forcedThroughZones(bool side, int index, HexCoord from, const
     return true;
 }
 
-bool CombatEngine::walkThroughZones(bool side, int index, HexCoord from, const std::vector<HexCoord>& path, bool freeStep) {
+// Each guard gets its own reaction against each opposing stack. A pass through
+// the ring counts even if the route ends outside. Free steps and forced moves
+// never ask for these reactions.
+std::vector<CombatEngine::EntryStrike> CombatEngine::entryStrikes(
+        HexCoord to, const std::vector<HexCoord>& path) const {
+    std::vector<EntryStrike> strikes;
+    const auto slot = currentTurn();
+    const auto& guards = slot.isPlayer ? m_enemy.stacks : m_player.stacks;
+    std::vector<HexCoord> preview;
+    for (int i = 0; i < static_cast<int>(guards.size()); ++i) {
+        const auto& guard = guards[i];
+        if (guard.isDead()) continue;
+        for (size_t j = 0; j < guard.statuses.size(); ++j) {
+            const auto& st = guard.statuses[j];
+            if (!st.entryStrikePct) continue;
+            const auto& hit = st.struckThisRound;
+            if (std::find(hit.begin(), hit.end(), slot.stackIndex) != hit.end()) continue;
+            // Do not pathfind for every AI candidate when no guard is active.
+            if (path.empty() && preview.empty()) preview = routeTo(to);
+            const auto& steps = path.empty() ? preview : path;
+            int distance = activeUnit().pos.distanceTo(guard.pos);
+            for (int step = 0; step < static_cast<int>(steps.size()); ++step) {
+                const int next = steps[step].distanceTo(guard.pos);
+                if (distance > 1 && next == 1) {
+                    strikes.push_back({step, i, j});
+                    break;
+                }
+                distance = next;
+            }
+        }
+    }
+    std::stable_sort(strikes.begin(), strikes.end(),
+                     [](auto a, auto b) { return a.step < b.step; });
+    return strikes;
+}
+
+static int entryDamage(int damage, int pct) {
+    return std::max(1, int(static_cast<int64_t>(damage) * pct / 100));
+}
+
+bool CombatEngine::resolveEntryStrike(const EntryStrike& strike) {
+    const auto slot = currentTurn();
+    auto& guard = (slot.isPlayer ? m_enemy : m_player).stacks[strike.guard];
+    if (guard.isDead()) return true;
+    auto& status = guard.statuses[strike.status];
+    status.struckThisRound.push_back(slot.stackIndex);
+    CombatEvent blow;
+    blow.type = CombatEvent::Type::UnitAttacked;
+    blow.isPlayer = !slot.isPlayer;
+    blow.stackIndex = strike.guard;
+    blow.targetIsPlayer = slot.isPlayer;
+    blow.targetIndex = slot.stackIndex;
+    blow.abilityId = status.id;
+    blow.isOpportunity = true;
+    m_events.push_back(blow);
+    int damage = calcDamage(guard, activeUnit(), m_rng, true);
+    if (meleePenalty(guard)) damage /= 2;
+    return !hitStack(slot.isPlayer, slot.stackIndex, entryDamage(damage, status.entryStrikePct), true, &guard);
+}
+
+bool CombatEngine::walkThroughZones(bool side, int index, HexCoord from, const std::vector<HexCoord>& path,
+                                    bool freeStep, const std::vector<EntryStrike>& strikes) {
     CombatUnit& unit = (side ? m_player : m_enemy).stacks[index];
     const auto entries = zoneEntries(side, from, path);
     size_t start = 0;
@@ -2255,13 +2321,18 @@ bool CombatEngine::walkThroughZones(bool side, int index, HexCoord from, const s
         start = last + 1;
         refreshAuras();
     };
-    for (size_t k = 0; k < entries.size();) {
-        const int step = entries[k].first;
+    // Resolve hazards at the actual entry hex, before the next step or attack.
+    size_t k = 0, j = 0;
+    while (k < entries.size() || j < strikes.size()) {
+        const int step = std::min(k < entries.size() ? entries[k].first : INT_MAX,
+                                  j < strikes.size() ? strikes[j].step : INT_MAX);
         walk(step);
         for (; k < entries.size() && entries[k].first == step; ++k) {
             const Zone zone = m_zones[entries[k].second];
             if (!triggerZone(zone, side, index, path[step], false)) { refreshAuras(); return false; }
         }
+        for (; j < strikes.size() && strikes[j].step == step; ++j)
+            if (!resolveEntryStrike(strikes[j])) return false;
     }
     if (start < path.size()) walk(path.size() - 1);
     return true;
@@ -2779,9 +2850,10 @@ bool CombatEngine::arrive(HexCoord to, const std::vector<HexCoord>& path) {
     // Routed around the stacks as they stand now (and round enemy zones if it can).
     const std::vector<HexCoord> route = path.empty() ? routeTo(to) : path;
     m_walked += static_cast<int>(route.size());
-    if (!m_zones.empty() && !zoneEntries(slot.isPlayer, from, route).empty()) {
+    const auto strikes = entryStrikes(to, route);
+    if (!strikes.empty() || (!m_zones.empty() && !zoneEntries(slot.isPlayer, from, route).empty())) {
         m_thisTurn.moved = true;
-        if (!walkThroughZones(slot.isPlayer, slot.stackIndex, from, route, false)) return false;   // cut down in a zone
+        if (!walkThroughZones(slot.isPlayer, slot.stackIndex, from, route, false, strikes)) return false;
     } else {
         CombatEvent ev;
         ev.type       = CombatEvent::Type::UnitMoved;
@@ -2845,6 +2917,16 @@ std::vector<CombatEngine::ReactionPreview> CombatEngine::reactionsTo(HexCoord to
         r.shooter     = i;
         r.opportunity = true;
         r.damage      = meleeRange(shooters[i], actor);
+        out.push_back(r);
+    }
+    for (const auto& strike : entryStrikes(to, {})) {
+        const auto& guard = shooters[strike.guard];
+        const int pct = guard.statuses[strike.status].entryStrikePct;
+        const auto d = meleeRange(guard, actor);
+        ReactionPreview r;
+        r.shooter = strike.guard;
+        r.opportunity = true;
+        r.damage = {entryDamage(d.min, pct), entryDamage(d.max, pct), std::max(1.0, d.avg * pct / 100)};
         out.push_back(r);
     }
     for (int i = 0; i < static_cast<int>(shooters.size()); ++i) {
@@ -3088,7 +3170,7 @@ void CombatEngine::advance() {
     // Its statuses count one turn down (one cast on this very turn does not);
     // so do its abilities' cooldowns.
     for (auto& status : actor.statuses) {
-        if (status.conditions & kPoisoned) continue;
+        if (status.entryStrikePct || (status.conditions & kPoisoned)) continue;
         if (status.fresh) status.fresh = false;
         else --status.turns;
     }
@@ -3113,8 +3195,20 @@ void CombatEngine::advance() {
             ++m_round;
             m_turn = 0;
 
-            for (auto& s : m_player.stacks) { s.hasRetaliated = false; s.hasReacted = false; s.hasPunished = false; }
-            for (auto& s : m_enemy.stacks)  { s.hasRetaliated = false; s.hasReacted = false; s.hasPunished = false; }
+            for (auto* army : {&m_player, &m_enemy}) {
+                for (auto& s : army->stacks) {
+                    s.hasRetaliated = s.hasReacted = s.hasPunished = false;
+                    auto& list = s.statuses;
+                    for (auto& st : list) {
+                        if (!st.entryStrikePct) continue;
+                        st.struckThisRound.clear();
+                        --st.turns;
+                    }
+                    list.erase(std::remove_if(list.begin(), list.end(), [](const auto& st) {
+                        return st.entryStrikePct && st.turns <= 0;
+                    }), list.end());
+                }
+            }
 
             ageZones();
             buildQueue();

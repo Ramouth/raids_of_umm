@@ -292,6 +292,16 @@ AbilityEffect effectFrom(const json& j, const AbilityDef& def, const std::map<st
         e.type = type == "push" ? AbilityEffect::Type::Push : AbilityEffect::Type::Pull;
         e.distance = intField(j, "distance", 0, at);
         if (e.distance < 1) throw Bad{at + "distance: must be 1 or more"};
+    } else if (type == "entry_strike") {
+        needKind(AbilityDef::Kind::Active);
+        if (def.target != T::Self || !def.encounter || def.endsTurn)
+            throw Bad{at + "entry_strike needs a free, once-per-battle self action"};
+        e.type = AbilityEffect::Type::EntryStrike;
+        e.radius = 1;
+        e.rounds = intField(j, "rounds", 0, at);
+        e.strikePct = intField(j, "strike_pct", 0, at);
+        if (e.rounds < 1 || e.strikePct < 1 || e.strikePct > 100)
+            throw Bad{at + "entry_strike needs positive rounds and strike_pct from 1 to 100"};
     } else if (type == "opportunity_strike") {
         needKind(AbilityDef::Kind::Passive);
         e.type = AbilityEffect::Type::OpportunityStrike;

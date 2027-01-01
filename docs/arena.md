@@ -33,6 +33,27 @@ try holding the fast pair back until the riders commit.
 The separate [elite trials](../data/trials/elite_troops.json) retain the
 seven-giant roster, movement and prices used for those comparisons.
 
+### Channel Pilot at 500 gold
+
+In **The Cut** on Narrow Ford, start with seed 1. Screen one crossing and
+move the Pilot to cover the other. Activate **Hold the Crossing** before
+moving. It costs no action and works once per battle. The watch follows
+the Pilot through the end of the next round.
+
+An enemy walking from outside the Pilot’s reach into an adjacent hex
+takes 75% of a melee strike before it can continue or attack. Each Pilot
+stack can hit each enemy stack once per round. The blow draws no reply
+and leaves the Pilot’s normal retaliation available. Forced movement and
+free steps are safe. The Willow Ferrier can still learn **Cut Channel**.
+
+Repeat the deployment and delay activation until the giants can reach
+the Pilot. Count extra shots the bowmen get, detours and entry strikes.
+Then swap sides and try breaking the screen. A watch that buys a shot
+without landing a blow still helped. If a human can hold the ford but
+the AI spends both rounds out of reach, check activation timing first.
+
+The separate elite trials keep the earlier 485-gold Pilot with Cut Channel.
+
 ## Combat principles
 
 1. **Make lore playable.** Give each army a way of fighting that follows
@@ -78,7 +99,7 @@ Before adding another button, try each idea in place of a shared move on one pat
 |---|---|---|---|
 | Cruths | **Echoing Challenge** gives a marked enemy’s challenger one extra retaliation this round. | Tarian holds a gap while the runners flank. | Send a single heavy attacker or shoot past the gap. |
 | Tomb Courts | **Fold the Dunes** exchanges two allied stacks without refreshing their actions. | Send a fast scout forward, then exchange it for a mummy that has yet to act. | Screen the landing hexes or pressure the scout before the exchange. |
-| Giantkin | **Stone Gate** raises a short wall until the end of the next round. It blocks walking for both sides but leaves shots clear. | Hurl a frontliner away from its escorts, then wall off the gap. | Switch to ranged attacks or use Cut Channel to open the wall. |
+| Giantkin | **Stone Gate** raises a short wall until the end of the next round. It blocks walking for both sides but leaves shots clear. | Hurl a frontliner away from its escorts, then wall off the gap. | Switch to ranged attacks or use the Willow Ferrier’s Cut Channel to open the wall. |
 | Veined | **Borrowed Fury** lets one stack give up defence until its next turn for a single stronger strike. | Draw the retaliation with a guard, then send in the feeders. | Keep a second stack ready to attack the exposed feeders. |
 | Reedfolk | **False Crossing** makes a fragile reed double of an ally on a nearby open hex. It occupies the hex until hit or the round ends and cannot attack. | Block the last dry route beside Deep Mire. | Clear it with a cheap shot before moving the main stack. |
 
@@ -124,7 +145,7 @@ per trial, with seeds 1 through 20 from each starting side.
 | The Press | Cruths vs Tomb Courts | Can the Hook Warden pull a defender into reach of the riders? | 0 |
 | Stonefall | Giantkin vs Veined | Can a single throw catch several stacks without hitting a giant? | 19 |
 | The Swarm | Veined vs Cruths | Can three elite stacks keep seven cheaper stacks away? | 0 |
-| The Cut | Reedfolk vs Giantkin | Can a screen and a new channel buy the bowmen time? | 1 |
+| The Cut | Reedfolk vs Giantkin | Can a screen and a guarded crossing buy the bowmen time? | 1 |
 | The Dead Ground | Veined vs Tomb Courts | Can a Feeder use its bonus before the archers kill it? | 19 |
 
 ### Tomb Courts · hold a stack in gas
@@ -196,7 +217,8 @@ The ability logs for those eight trials show where to focus a human session.
 - Giantkin never used Repel in their 200 fights. Their wins came without
   the advertised shove. Check whether giving up a giant’s whole attack
   to protect a slinger ever feels worth it.
-- In The Cut, the Reedfolk used Reed Screen once and Cut Channel zero
+- In the earlier version of The Cut, before Hold the Crossing, the
+  Reedfolk used Reed Screen once and Cut Channel zero
   times across 40 fights. In the first 20, the computer found legal
   placements for the screen but assigned no value to any placement on
   98.9% of turns when the Weaver chose another action.
@@ -248,9 +270,8 @@ participants’ sample sizes.
 In this run, the Giantkin combo fielded two Frost Giants, two Stone Slingers
 and a Stone Guard. Each moved two hexes per turn. That army won 423 of 480
 battles. The current combo has a third Stone Slinger.
-Try **The Cut** with a human pilot. Check whether the archers can exploit a
-new crossing before the giants close the distance. If the giants need
-tuning, preserve their low numbers and slow pace.
+For the current version of **The Cut**, use the Channel Pilot test above.
+If the giants need tuning, preserve their low numbers and slow pace.
 
 The [combat proposal](../reports/Combat%20system%20and%20faction%20playtest%20proposal.md)
 flags results outside 40–60% for investigation. The Cruth combo spends
@@ -271,7 +292,7 @@ the Tomb Courts. No human judgement or final balance decision is recorded.
   The campaign’s Northern Warrior still belongs to `ice`. Towns retain their own
   recruitment lists. New arena troops have zero weekly growth.
 - `data/abilities.json` defines Shatterstone, Desert Wind, Repel, Blight,
-  Reed Screen and Cut Channel. Consume uses
+  Reed Screen, Hold the Crossing and Cut Channel. Consume uses
   the engine’s stack-death event and timed status rules. The arena uses
   existing unit art as temporary stand-ins.
 - `data/arena.json` holds the armies, seed and trial pairings.

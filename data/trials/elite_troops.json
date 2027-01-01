@@ -10,6 +10,7 @@
     "reedfolk": {"reed_poler": 7, "reed_hunter": 7, "reed_weaver": 3, "reed_bow": 1, "reed_pilot": 5}
   },
   "overrides": {
+    "reed_pilot": {"skirmishGold": 485, "abilities": ["cut_channel"], "description": "Pilots cut passages for the ferries. Once per battle, spend a turn to remove one obstacle within 2 hexes, opening a way for both sides."},
     "woad_runner": {"attack": 5},
     "painted_blade": {"minDamage": 4},
     "gododdin_rider": {"defense": 8, "hitPoints": 36},

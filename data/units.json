@@ -1129,14 +1129,14 @@
     {
       "id": "reed_pilot",
       "name": "Channel Pilot",
-      "description": "Pilots cut passages for the ferries. Once per battle, spend a turn to remove one obstacle within 2 hexes, opening a way for both sides.",
+      "description": "Pilots guard ferry crossings. Hold the Crossing strikes enemies as they approach, leaving the pilot free to act and retaliate.",
       "faction": "reedfolk",
       "tier": 5,
       "attack": 13, "defense": 10, "minDamage": 7, "maxDamage": 12,
       "hitPoints": 52, "speed": 6, "moveRange": 5,
-      "skirmishGold": 485,
+      "skirmishGold": 500,
       "cost": {"Gold": 800},
-      "abilities": ["cut_channel"]
+      "abilities": ["hold_the_crossing"]
     },
     {
       "id": "ancient_treant",

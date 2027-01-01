@@ -1447,6 +1447,22 @@ double effectsValue(const Ctx& c, const AbilityDef& def, const Use& use, std::ve
         switch (e.type) {
         case E::PlaceObstacle: v += wallValue(c, e, c.eng.obstacleCells(e, use.target)); break;
         case E::ClearObstacle: v += clearValue(c, use.target); break;
+        case E::EntryStrike:
+            // Brace as the lines close. A foe already beside us need not enter,
+            // and a shooter with a clear shot can stay outside our reach.
+            for (int i = 0; i < (int)c.foes.size(); ++i) {
+                const auto& foe = c.foes[i];
+                if (foe.isDead() || c.eng.canShoot(foe)) continue;
+                const int distance = casterAt.distanceTo(foe.pos);
+                if (distance <= 1 || distance > foe.effectiveMove() + 1 + c.actor.effectiveMove()) continue;
+                auto hit = CombatEngine::meleeRange(c.actor, foe);
+                hit.min = std::max(1, hit.min * e.strikePct / 100);
+                hit.max = std::max(1, hit.max * e.strikePct / 100);
+                hit.avg *= e.strikePct / 100.0;
+                const bool close = reachesNextTo(c, foe.pos, foe.effectiveMove(), casterAt);
+                v += (close ? 1.0 : kZoneInWay) * killValue(c, i, hit);
+            }
+            break;
         case E::IceBolt:
             if (use.foe >= 0 && !use.targetFalls) {
                 const auto& foe = c.foes[use.foe];
