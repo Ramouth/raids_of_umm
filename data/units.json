@@ -213,7 +213,7 @@
       "moveRange": 5,
       "shots": 16,
       "weeklyGrowth": 1,
-      "skirmishGold": 2400,
+      "skirmishGold": 2950,
       "cost": {
         "Gold": 4000,
         "Wood": 0,
@@ -454,7 +454,7 @@
       "moveRange": 4,
       "shots": 0,
       "weeklyGrowth": 14,
-      "skirmishGold": 95,
+      "skirmishGold": 75,
       "cost": {
         "Gold": 50,
         "Wood": 0,
@@ -542,7 +542,7 @@
       "moveRange": 6,
       "shots": 0,
       "weeklyGrowth": 2,
-      "skirmishGold": 620,
+      "skirmishGold": 650,
       "cost": {
         "Gold": 900,
         "Wood": 0,
@@ -572,7 +572,7 @@
       "moveRange": 5,
       "shots": 10,
       "weeklyGrowth": 12,
-      "skirmishGold": 140,
+      "skirmishGold": 100,
       "cost": {
         "Gold": 60,
         "Wood": 0,
@@ -940,7 +940,7 @@
       "tier": 3,
       "attack": 14, "defense": 9, "minDamage": 12, "maxDamage": 18,
       "hitPoints": 64, "speed": 3, "moveRange": 4,
-      "skirmishGold": 800,
+      "skirmishGold": 750,
       "cost": {"Gold": 775},
       "abilities": ["opportunity_strike"]
     },
@@ -965,7 +965,7 @@
       "tier": 5,
       "attack": 16, "defense": 14, "minDamage": 16, "maxDamage": 24,
       "hitPoints": 120, "speed": 2, "moveRange": 2,
-      "skirmishGold": 1375,
+      "skirmishGold": 1300,
       "cost": {"Gold": 1525},
       "abilities": ["opportunity_strike", "repel"]
     },
@@ -1047,7 +1047,7 @@
       "moveRange": 4,
       "shots": 0,
       "weeklyGrowth": 0,
-      "skirmishGold": 215,
+      "skirmishGold": 245,
       "cost": {
         "Gold": 400
       },
@@ -1072,7 +1072,7 @@
       "moveRange": 4,
       "shots": 0,
       "weeklyGrowth": 0,
-      "skirmishGold": 525,
+      "skirmishGold": 595,
       "cost": {
         "Gold": 850
       },

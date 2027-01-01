@@ -20,6 +20,7 @@ constexpr double kNextTurn         = 0.90;  // value of an attack one turn from 
 constexpr double kPerExtraTurn     = 0.75;  // further decay per extra turn of walking
 constexpr double kSecondTarget     = 0.25;  // hexes threatening two stacks are better
 constexpr double kClaimPenalty     = 0.35;  // per ally already heading for the same target
+constexpr double kSlingerCover     = 0.10;  // × own threat, per hex inside five of a Stone Slinger
 constexpr double kCrowdPenalty     = 0.03;  // × own threat, per ally next to the destination
 constexpr double kApproach         = 0.01;  // × own threat, per hex from the nearest enemy
 constexpr double kDangerWeight     = 0.40;  // exposure to strikes, fades out by round 4
@@ -76,6 +77,7 @@ struct Ctx {
     double              volleyFloor = 0;             // cheapest volley (threat lost) of any hex that closes in
     double              volleyFloorDamage = 0;       // …and its damage
     double              patience = 1;            // weight of plans vs acting now
+    bool                coverSlinger = false;
     bool                shooter = false;         // actor can shoot this turn
 
     bool                active = true;           // the actor is the active stack (not a friend weighing a free step)
@@ -320,6 +322,17 @@ double positionValue(const Ctx& c, HexCoord h) {
     if (me.type->hasAbility("storm_bolt") && nearest == 1) value -= .3 * c.ownThreat;
     if (!c.shooter && nearest < kFar) value -= kApproach * c.ownThreat * nearest;
     value -= kCrowdPenalty * c.ownThreat * crowd;
+    // Let the slow Giantkin front assemble around an armed Slinger before
+    // committing. Reward the nearest anchor only, even with split stacks.
+    if (c.coverSlinger) {
+        int distance = 5;
+        for (const auto& ally : c.own) {
+            if (&ally == &c.actor || ally.isDead() || ally.shotsLeft <= 0 ||
+                ally.type->id != "giant_slinger") continue;
+            distance = std::min(distance, ally.pos.distanceTo(h));
+        }
+        value += kSlingerCover * c.ownThreat * (5 - distance);
+    }
     return value;
 }
 
@@ -367,6 +380,20 @@ void prepare(Ctx& c) {
         if (c.foes[i].isSpecialCharacter) c.foeThreat[i] *= kCompanionValue;
     if (c.actor.isSpecialCharacter) c.ownThreat *= kCompanionValue;
     c.shooter = c.eng.canShoot(c.actor);   // an engaged shooter fights like melee
+
+    // A slow screen helps while the Slingers can trade shots. Do not
+    // hold the line under overwhelming enemy fire.
+    if (!c.shooter && c.actor.type->faction == "giantkin" && c.eng.roundNumber() <= 3) {
+        double support = 0, incoming = 0;
+        for (int j = 0; j < (int)c.own.size(); ++j)
+            if (j != c.actorIdx && !c.own[j].isDead() && c.own[j].shotsLeft > 0 &&
+                c.own[j].type->id == "giant_slinger")
+                support += c.allyThreat[j];
+        for (int i = 0; i < (int)c.foes.size(); ++i)
+            if (!c.foes[i].isDead() && c.foes[i].type->isRanged() && c.foes[i].shotsLeft > 0)
+                incoming += c.foeThreat[i];
+        c.coverSlinger = support > 0 && incoming <= 2 * support;
+    }
 
     // Claims: which foe is each ally (melee) currently going for?
     c.claims.assign(c.foes.size(), 0);

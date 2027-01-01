@@ -20,14 +20,14 @@ takes the other army. **New setup** restores the custom skirmish settings.
 
 | Troop | Gold each | Move | Balanced | Focused | Combo |
 |---|---:|---:|---:|---:|---:|
-| Hill Giant | 350 | 4 | 2 | 1 | 0 |
-| Stone Slinger | 475 | 2 | 1 | 0 | 3 |
-| Mauler | 800 | 4 | 1 | 1 | 0 |
+| Hill Giant | 350 | 4 | 1 | 0 | 1 |
+| Stone Slinger | 475 | 2 | 2 | 1 | 1 |
+| Mauler | 750 | 4 | 1 | 1 | 1 |
 | Stone Guard | 825 | 2 | 2 | 3 | 1 |
-| Frost Giant | 1,375 | 2 | 1 | 1 | 2 |
+| Frost Giant | 1,300 | 2 | 1 | 1 | 2 |
 
-On Open Field, try sending the Hill Giants and Mauler ahead. Can the Stone
-Guards protect the lone slinger when the riders arrive? Swap sides and
+On Open Field, try sending the Hill Giant and Mauler ahead. Can the Stone
+Guards protect both Slingers when the riders arrive? Swap sides and
 try holding the fast pair back until the riders commit.
 
 The separate [elite trials](../data/trials/elite_troops.json) retain the
@@ -74,7 +74,8 @@ again refreshes the scent and ties it to the latest Spitter.
 
 #### Open Field playtest
 
-Use seed 3800012, a 2,976-gold cap, default deployment and no characters.
+Use seed 3800012, a 3,175-gold cap, default deployment and no characters.
+This is a combo demonstration. The Reedfolk spend 2,900 gold.
 Keep stack order as listed. The Veined start on the left.
 
 | The Veined | Reedfolk |
@@ -101,6 +102,96 @@ godot/native/build/battle_sim data trace \
 
 The trace links each rush to its Spitter shot via `setup_turn`. Compare
 `predatory_rush` with `infested_rush` to see how often a Grub joined in.
+
+## Troop-only recalibration · January 2027
+
+These figures compare the prices and AI in `b5411faa` with this pass.
+Older preset results below use other armies, prices and character rules.
+The Veined keep their hunt mechanics. Giantkin keep their movement,
+damage and durability. Only skirmish prices changed for these troops.
+
+| Army | Troop | Previous gold | Current gold |
+|---|---|---:|---:|
+| Symmachy | Levy Spearman | 95 | 75 |
+| Symmachy | Shariw'a Scout | 140 | 100 |
+| Symmachy | Rider Knight | 620 | 650 |
+| Symmachy | Pharaoh Lich | 2,400 | 2,950 |
+| Giantkin | Mauler | 800 | 750 |
+| Giantkin | Frost Giant | 1,375 | 1,300 |
+| The Veined | Blight Caller | 215 | 245 |
+| The Veined | Vein Hunter | 525 | 595 |
+
+### Random armies
+
+The final comparison used 12,000 fights per version, with fresh seeds
+after tuning. Each faction played 2,400 times per method per version.
+Rates give equal weight to all four opponents. Both sides played the same
+rosters with sides reversed, so treat each pair of games as one sample
+when estimating uncertainty. Small differences can be noise.
+
+| Faction | Single purchases, old → new | Batch purchases, old → new | New, both methods |
+|---|---:|---:|---:|
+| Cruths | 47.7% → 49.9% | 55.0% → 54.2% | 52.0% |
+| Symmachy | 58.8% → 53.3% | 42.1% → 45.0% | 49.1% |
+| Giantkin | 26.8% → 44.4% | 50.0% → 57.4% | 50.9% |
+| Reedfolk | 50.0% → 53.8% | 46.2% → 45.5% | 49.6% |
+| The Veined | 66.9% → 48.7% | 56.6% → 47.9% | 48.3% |
+
+For each of ten faction pairs, play Open Field, Narrow Ford and Broken
+Ground. Draw 25 budgets per map in each of four bands covering 1,000–4,999,
+5,000–9,999, 10,000–14,999 and 15,000–20,000 gold, one draw per equal
+subdivision. Battle seeds run from 6100000 to 6102999. Use default
+deployment and d6 initiative. Exclude characters. Include allied troops.
+Buy a uniformly random affordable type, either one unit at a time or a
+uniform random quantity from one to the affordable maximum. Merge by type
+and stop at seven stacks or fewer when nothing else fits. Keep budget,
+layout, battle seed and purchase seeds fixed between versions. Price
+changes can alter the roster and unspent balance. This measures the
+whole change under two buying policies. It cannot isolate a single price.
+
+### What the AI changed
+
+During rounds 1–3 Giantkin melee stacks prefer staying near an armed
+Stone Slinger unless enemy ranged threat exceeds twice their Slinger
+support. A separate 4,800 fights used the new prices and old AI with
+exactly the same Giantkin matchups and stacks. With single purchases,
+Giantkin won 869 games with the old AI and 1,065 with the new one.
+In 1,363 games at least two Giantkin stacks hit the same enemy in their
+first melee round (through round four), up from 1,046. Batch wins changed
+from 1,355 to 1,378. Against Symmachy the two methods together produced
+493 wins with the old AI and 492 with the new one. The formation change
+helped elsewhere.
+
+The Veined fielded both a Spitter and a Hunter in 3,082 fights. A Hunter
+used Predatory Rush in 1,735 of those games. In 280 games it also got
+the Grub bonus, compared with 273 before the pass. Count games with at
+least one trigger. This does not measure how often a rush decided a game.
+
+### Two human checks
+
+Use the order below and default deployment, then swap sides with the
+same seed. Take over the losing army and change just its opening plan.
+
+- **Open Field, seed 6101221, cap 4,434.** Left, one each of Levy Spearman,
+  Desert Archer, Dune Stalker, Royal Mummy, Rider Knight and Pharaoh Lich.
+  Right, one Hill Giant, one Stone Slinger, one Mauler and two Frost Giants.
+  Symmachy won both ways in seven rounds. The Hill Giant and Mauler died
+  in round two on the right. Try keeping them together until the Frost
+  Giants threaten the same target. Record unanswered enemy shots and the
+  first round in which two stacks hit the Lich. Giantkin won 29/200 on this map
+  with single purchases against Symmachy, versus 90/200 with batches.
+  If a coordinated human advance still fails, equalize leftover gold
+  and test comparable armies with and without the Lich before repricing it.
+- **Broken Ground, seed 6102300, cap 10,198.** Left, 1 Hill Giant, 8 Stone
+  Slingers, 2 Maulers, 2 Stone Guards and 2 Frost Giants. Right, 5
+  Polers, 13 Marsh Hunters, 5 Screen Weavers, 6 Skiff Bowmen and 10
+  Channel Pilots. Giantkin won in 20 rounds and in 14 after swapping.
+  The last Guard chased the Bowmen without damage in rounds 15–16.
+  Try cutting off the escape route with the Guard before the Slingers
+  die. Record the last round of effective shooting and any turns spent
+  retracing a path. Across 4,000 Broken Ground games the mean rose from
+  7.1 to 7.3 rounds, the 95th percentile stayed at 11 and the maximum
+  fell from 23 to 20. This replay is an extreme case.
 
 ## Combat principles
 

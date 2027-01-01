@@ -5,6 +5,7 @@
 #include "test_runner.h"
 #include "combat/ArmySpec.h"
 #include "combat/BattleLab.h"
+#include "combat/CombatAI.h"
 #include "combat/CombatEngine.h"
 #include "combat/CombatLayout.h"
 #include "combat/CombatMap.h"
@@ -885,6 +886,32 @@ SUITE("Arena — ordinary troop stacks can use each signature once, with no free
         CHECK_EQ(before - target.totalHp(), ability == "blight" ? 12 : 0);
         CHECK(engine.playerArmy().stacks[0].spent[index]);
         CHECK(!engine.currentTurn().isPlayer);
+    }
+}
+
+SUITE("CombatAI — Hill Giants screen an armed Stone Slinger in the opening") {
+    const auto& rm = registry();
+    const auto* field = rm.combatLayouts().find("field");
+    REQUIRE(field);
+    ArmySpec giants;
+    giants.pieces = {ArmyPiece::stack("hill_giant", 2), ArmyPiece::stack("giant_slinger", 1)};
+    for (bool outgunned : {false, true}) {
+        ArmySpec enemies;
+        enemies.pieces = {outgunned ? ArmyPiece::stack("desert_archer", 12)
+                                   : ArmyPiece::stack("woad_runner", 16)};
+        int nearby = 0;
+        for (unsigned seed = 1; seed <= 16; ++seed) {
+            CombatArmy a, b;
+            REQUIRE(!buildArmy(giants, rm, true, a));
+            REQUIRE(!buildArmy(enemies, rm, false, b));
+            CombatEngine engine(a, b, 6, seed, *field, &rm.abilities());
+            for (int turn = 0; turn < 10 && !engine.isOver() && engine.roundNumber() == 1; ++turn)
+                CombatAI::takeTurn(engine);
+            REQUIRE(engine.roundNumber() > 1 || engine.isOver());
+            const auto& stacks = engine.playerArmy().stacks;
+            if (stacks[0].pos.distanceTo(stacks[1].pos) <= 2) ++nearby;
+        }
+        CHECK(outgunned ? nearby <= 4 : nearby >= 12);
     }
 }
 
