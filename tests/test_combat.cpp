@@ -1736,6 +1736,90 @@ static const UnitType* aiType(const std::string& name, int speed, int dmg, int h
     return &s_aiTypes.back();
 }
 
+static double aiScore(const CombatEngine& eng, CombatAI::Candidate::Kind kind, int target = -1) {
+    for (const auto& action : CombatAI::scoreActions(eng))
+        if (action.kind == kind && action.target == target) return action.score;
+    throw std::runtime_error("Missing AI candidate");
+}
+
+SUITE("CombatAI — two adjacent foes are more dangerous on opposite sides") {
+    auto hold = [](int side, bool secondPreventsReply = false) {
+        CombatArmy p, e;
+        p.isPlayer = true;
+        p.stacks.push_back(CombatUnit::make(aiType("Guard", 8, 8, 100, 4, 4), 1, true));
+        const auto* foe = aiType("Footman", 2, 6, 40, 4, 4, 0);
+        e.stacks.push_back(CombatUnit::make(foe, 1, false));
+        UnitType second = *foe;
+        if (secondPreventsReply) second.abilities = {"no_retaliation"};
+        e.stacks.push_back(CombatUnit::make(reg(second), 1, false));
+        CombatEngine eng(p, e, 0, 1u);
+        auto h = CombatMap::toHex(4, 2);
+        eng.teleportUnit(true, 0, h);
+        eng.teleportUnit(false, 0, h.neighbor(0));
+        eng.teleportUnit(false, 1, h.neighbor(side));
+        return aiScore(eng, CombatAI::Candidate::Kind::Defend);
+    };
+    CHECK(hold(3) < hold(2));
+    // The guard can only retaliate once against two identical attackers.
+    CHECK_NEAR(hold(2), hold(2, true), 1e-6);
+}
+
+SUITE("CombatAI — a sure kill that frees an ally beats an identical kill") {
+    CombatArmy p, e;
+    p.isPlayer = true;
+    p.stacks.push_back(CombatUnit::make(aiType("Bow", 10, 10, 30, 4, 4, 3, 5), 1, true));
+    p.stacks.push_back(CombatUnit::make(aiType("Ally", 5, 15, 30, 4, 4), 1, true));
+    const auto* foe = aiType("Survivor", 2, 2, 2, 4, 4);
+    for (int i = 0; i < 2; ++i) e.stacks.push_back(CombatUnit::make(foe, 1, false));
+    CombatEngine eng(p, e, 0, 1u);
+    eng.teleportUnit(true, 0, CombatMap::toHex(2, 2));
+    eng.teleportUnit(true, 1, CombatMap::toHex(6, 1));
+    eng.teleportUnit(false, 0, CombatMap::toHex(6, 2));
+    eng.teleportUnit(false, 1, CombatMap::toHex(6, 4));
+    REQUIRE(eng.previewAttack(0).killsMin == 1 && eng.previewAttack(1).killsMin == 1);
+    using Kind = CombatAI::Candidate::Kind;
+    CHECK(aiScore(eng, Kind::Attack, 0) > aiScore(eng, Kind::Attack, 1));
+}
+
+SUITE("CombatAI — prefer clear fire when the expected threat removed is equal") {
+    CombatArmy p, e;
+    p.isPlayer = true;
+    p.stacks.push_back(CombatUnit::make(aiType("Bow", 10, 10, 30, 4, 4, 3, 5), 1, true));
+    p.stacks.push_back(CombatUnit::make(aiType("Screen", 5, 4, 30, 4, 4), 1, true));
+    e.stacks.push_back(CombatUnit::make(aiType("Covered", 2, 8, 40, 4, 4), 1, false));
+    e.stacks.push_back(CombatUnit::make(aiType("Exposed", 2, 4, 40, 4, 4), 1, false));
+    CombatEngine eng(p, e, 0, 1u);
+    eng.teleportUnit(true, 0, CombatMap::toHex(2, 2));
+    eng.teleportUnit(true, 1, CombatMap::toHex(4, 2));
+    eng.teleportUnit(false, 0, CombatMap::toHex(6, 2));
+    eng.teleportUnit(false, 1, CombatMap::toHex(6, 4));
+    REQUIRE(eng.previewAttack(0).blocked && !eng.previewAttack(1).blocked);
+    CHECK_EQ(2 * eng.previewAttack(0).damage.avg, eng.previewAttack(1).damage.avg);
+    using Kind = CombatAI::Candidate::Kind;
+    CHECK(aiScore(eng, Kind::Attack, 1) > aiScore(eng, Kind::Attack, 0));
+}
+
+SUITE("CombatAI — a single ancestral mark goes to the first reachable claimant") {
+    auto shot = [](bool strongFirst, bool outOfReach) {
+        CombatArmy p, e;
+        p.isPlayer = true;
+        UnitType marker = *aiType("Marker", 10, 4, 30, 4, 4, 3, 5);
+        marker.abilities = {"ancestral_mark"};
+        p.stacks.push_back(CombatUnit::make(reg(marker), 1, true));
+        p.stacks.push_back(CombatUnit::make(aiType("Weak", strongFirst ? 7 : 8, 2, 30, 4, 4, 1), 1, true));
+        p.stacks.push_back(CombatUnit::make(aiType("Strong", strongFirst ? 8 : 7, 16, 30, 4, 4, 1), 1, true));
+        e.stacks.push_back(CombatUnit::make(aiType("Guard", 2, 8, 100, 4, 4), 1, false));
+        CombatEngine eng(p, e, 0, 1u);
+        eng.teleportUnit(true, 0, CombatMap::toHex(2, 2));
+        eng.teleportUnit(true, 1, CombatMap::toHex(outOfReach ? 1 : 6, 1));
+        eng.teleportUnit(true, 2, CombatMap::toHex(6, 3));
+        eng.teleportUnit(false, 0, CombatMap::toHex(6, 2));
+        return aiScore(eng, CombatAI::Candidate::Kind::Attack, 0);
+    };
+    CHECK(shot(true, false) > shot(false, false));
+    CHECK_NEAR(shot(false, true), shot(true, true), 1e-6);
+}
+
 SUITE("CombatAI — two melee stacks split up instead of converging on one target") {
     // Two fast enemy stacks start side by side in mid-field; two identical,
     // slow player stacks wait in opposite corners.  The first enemy picks a
