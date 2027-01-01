@@ -72,6 +72,59 @@ try holding the fast pair back until the riders commit.
 The separate [elite trials](../data/trials/elite_troops.json) retain the
 seven-giant roster, movement and prices used for those comparisons.
 
+#### Crushing Blow
+
+Each Frost Giant **stack** can use Crushing Blow once per battle. Choose a
+melee target, then compare the highlighted striking hexes if there is more
+than one. A clear line gives normal damage and pushes a survivor two hexes.
+If a stack, obstacle or map edge blocks either step, add **25% of base
+damage** to the hit. The target moves as far as it can. Normal retaliation
+applies before the push. Use an ordinary attack to keep the target close
+or save the blow for later. Special characters retain Repel.
+
+#### Human tests for Giantkin
+
+Use 5,000 gold, seed 1, default deployment and no characters. The replay
+notes below use computer control on both sides. For each test, repeat
+the opening and change one decision. Then trade armies and repeat.
+
+| Setup, left army first | AI replay | Decision to test |
+|---|---|---|
+| **Broken Ground**, swap sides so the Veined start on the left | In round 3 the Frost Giants hit a Feeder for +25%. With Giantkin on the left they win in the same nine rounds without using the power. | Leave two clear hexes behind the Feeder. Does denying the impact save a stack or expose an ally? Count rounds without damage if the fight stalls. |
+| **Poisoned Shot**, swap sides so Giantkin start on the left | In round 6 a Rider stack moves one hex and takes the impact bonus. | Try an ordinary hit instead. Does staying adjacent prevent another Rider attack or keep the Riders in reach of a Mauler? |
+| **Custom armies**, Open Field, balanced Giantkin vs balanced Tomb Courts | In round 2 the Frost Giant pushes Levy Spearmen two hexes. Giantkin lose in round 6. | Hold the line and save the blow. Record which giant first takes concentrated fire and whether the Spearmen still screen the archers. |
+
+Record the first changed move, damage and landing hex, the target's next
+action, winner and round. If a repeatable move reverses a loss, inspect
+the AI's positioning. If both players can force the same advantage after
+trading armies, repeat on another seed and map before adjusting prices.
+
+#### Calibration against the previous troop rules
+
+The baseline is `a561b34` with Repel on Frost Giants. All comparisons use
+the same armies, sides and battle seeds within each pair. The pilot covered
+1,526 games with Frost Giants. Giantkin won 46.2% with Repel and 47.3%,
+48.8% and 49.9% with 15%, 25% and 40% impact respectively. The 40% version
+also raised the stronger batch drafts to 55.2%. We kept 25%, matching the
+existing charge impact, and left the 1,300-gold price and movement alone.
+
+| Independent AI checks without characters | Games per version | Repel wins | Crushing Blow wins |
+|---|---:|---:|---:|
+| Random single purchases | 2,400 | 1,073 | 1,120 |
+| Random batch purchases | 2,400 | 1,358 | 1,370 |
+| Fixed armies at 5,000 gold | 1,440 | 1,049 | 1,065 |
+
+Random budgets span 1,000–20,000 gold across all four opponents, three
+maps and both orientations. Of 3,008 fights with a Frost Giant, the AI used
+Repel in 28 and Crushing Blow in 1,931. Giantkin won 39.1% on Open Field
+and 64.2% on Broken Ground across all random drafts.
+
+The fixed check pairs each of the three Giantkin presets with each
+opponent's balanced preset on all three maps, seeds 1–20, both ways.
+Giantkin won 341/360 against Cruths and 95/360 against the Tomb Courts,
+up from 337 and 86. Keep these separate from the named trials, which
+use different army combinations.
+
 ### Channel Pilot at 500 gold
 
 In **The Cut** on Narrow Ford, start with seed 1. Screen one crossing and
@@ -393,9 +446,8 @@ The ability logs for those eight trials show where to focus a human session.
   Narrow Ford and once on Broken Ground. In Stonefall the AI never threw
   the brittle stone, so the 19 wins tell us little about its value. Ask
   players when they would give up an ordinary shot to hit several stacks.
-- Giantkin never used Repel in their 200 fights. Their wins came without
-  the advertised shove. Check whether giving up a giant’s whole attack
-  to protect a slinger ever feels worth it.
+- In this older run Giantkin never used Repel in 200 fights. See
+  [Crushing Blow](#crushing-blow) for the current Frost Giant rules.
 - In the earlier version of The Cut, before Hold the Crossing, the
   Reedfolk used Reed Screen once and Cut Channel zero
   times across 40 fights. In the first 20, the computer found legal
@@ -470,7 +522,7 @@ the Tomb Courts. No human judgement or final balance decision is recorded.
   Cruths, Veined and Reedfolk use `giantkin`, `cruths`, `below` and `reedfolk`.
   The campaign’s Northern Warrior still belongs to `ice`. Towns retain their own
   recruitment lists. New arena troops have zero weekly growth.
-- `data/abilities.json` defines Shatterstone, Desert Wind, Repel, Blight,
+- `data/abilities.json` defines Shatterstone, Desert Wind, Crushing Blow, Repel, Blight,
   Reed Screen, Hold the Crossing and Cut Channel. Consume uses
   the engine’s stack-death event and timed status rules. The arena uses
   existing unit art as temporary stand-ins.

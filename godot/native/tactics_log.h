@@ -95,7 +95,8 @@ struct Trace {
                 row["ranged"] = ev.ranged;
                 row["retaliation"] = ev.isRetaliation;
                 row["pin"] = ev.wasFlanked;
-                row["charge_pct"] = ev.chargePct;
+                row["charge_pct"] = ev.abilityId == "crushing_blow" ? 0 : ev.chargePct;
+                if (ev.collisionPct) row["collision_pct"] = ev.collisionPct;
                 row["collision"] = ev.collision;
                 row["combo_pct"] = ev.comboPct;
                 if (ev.abilityId == "predatory_rush" && scents.count(target)) {

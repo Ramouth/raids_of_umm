@@ -695,17 +695,23 @@ void CombatEngine::endFrenzy() {
     if (m_frenzy) advance();
 }
 
-int CombatEngine::chargeBonus(const AbilityDef* skill, HexCoord from, const CombatUnit& target, int walked, bool pinned) const {
+int CombatEngine::chargeBonus(const AbilityDef* skill, int walked, bool pinned) const {
     if (!skill || !skill->has(AbilityEffect::Type::Charge)) return 0;
-    int run = 10 * std::min(walked, 5);
-    int collision = 0;
+    for (const auto& effect : skill->effects)
+        if (pinned && effect.type == AbilityEffect::Type::Charge && effect.fullOnPin) return 50;
+    return 10 * std::min(walked, 5);
+}
+
+// Preview and execution use the same line from the chosen striking hex.
+// Legacy charges already include a 25% impact when their push is blocked.
+int CombatEngine::collisionBonus(const AbilityDef* skill, HexCoord from, const CombatUnit& target) const {
+    if (!skill) return 0;
     for (const auto& effect : skill->effects) {
-        if (pinned && effect.type == AbilityEffect::Type::Charge && effect.fullOnPin) run = 50;
-        if (effect.type == AbilityEffect::Type::Push && effect.minLevel <= activeUnit().scLevel
-            && int(shovePath(from, target, effect.distance, false).size()) < effect.distance)
-            collision += 25;
+        if (effect.type != AbilityEffect::Type::Push || effect.minLevel > activeUnit().scLevel) continue;
+        const int pct = effect.collisionPct ? effect.collisionPct : skill->has(AbilityEffect::Type::Charge) ? 25 : 0;
+        if (pct && int(shovePath(from, target, effect.distance, false).size()) < effect.distance) return pct;
     }
-    return run + collision;
+    return 0;
 }
 
 // A sweep touches both flanks, lightning jumps once and Ice Charge reaches
@@ -813,7 +819,8 @@ bool CombatEngine::strikeOnce(bool targetIsPlayer, int targetIndex, StrikeMode m
     if (rush)
         target.statuses.erase(std::remove_if(target.statuses.begin(), target.statuses.end(),
             [](const auto& s) { return s.scentSource >= 0; }), target.statuses.end());
-    const int charge = chargeBonus(skill, attacker.pos, target, m_walked, pinned);
+    const int impact = collisionBonus(skill, attacker.pos, target);
+    const int charge = chargeBonus(skill, m_walked, pinned) + impact;
     const bool marked = !friendlyFire && target.ancestralMark(&attacker);
     if (marked)
         target.statuses.erase(std::remove_if(target.statuses.begin(), target.statuses.end(),
@@ -835,7 +842,8 @@ bool CombatEngine::strikeOnce(bool targetIsPlayer, int targetIndex, StrikeMode m
         if (rush) ev.abilityId = "predatory_rush";
         ev.ancestralMark  = marked;
         ev.chargePct      = charge;
-        ev.collision      = skill && skill->has(AbilityEffect::Type::Push) && charge > 10 * std::min(m_walked, 5);
+        ev.collision      = impact > 0;
+        ev.collisionPct   = impact;
         ev.ranged         = isRanged;
         ev.blockedShot    = blocked;
         m_events.push_back(ev);
@@ -2521,8 +2529,10 @@ AttackPreview CombatEngine::previewAttackUnchecked(int targetIndex, HexCoord fro
     p.pinned = !p.ranged && isFlanked(target, friends);
     p.damage = damageRange(actor, target, false, !p.ranged);
     p.ancestralMark = target.ancestralMark(&actor);
+    p.collisionPct = collisionBonus(skill, from, target);
+    p.chargePct = p.collisionPct;
     if (skill && skill->has(AbilityEffect::Type::Charge))
-        p.chargePct = chargeBonus(skill, from, target, m_walked + int(routeTo(from).size()), p.pinned);
+        p.chargePct += chargeBonus(skill, m_walked + int(routeTo(from).size()), p.pinned);
     const int pct = 50 * (int(p.pinned) + int(p.ancestralMark)) + p.chargePct;
     if (pct) p.damage = {comboDamage(p.damage.min, pct), comboDamage(p.damage.max, pct), p.damage.avg * (100 + pct) / 100.};
     if (skill && (skill->has(AbilityEffect::Type::Chain) || skill->has(AbilityEffect::Type::IceBurst)))

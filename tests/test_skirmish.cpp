@@ -847,12 +847,63 @@ SUITE("Battle factions — the Veined feed only beside a fallen enemy, through t
     CHECK_EQ(feeders[first].effectiveMove(), 4);
 }
 
+SUITE("Giantkin — Crushing Blow previews a clear push, an obstacle, a stack and the edge") {
+    const auto& rm = registry();
+    const auto* skill = rm.abilities().find("crushing_blow");
+    REQUIRE(skill && rm.unit("frost_giant") && rm.unit("hill_giant"));
+    for (int i = 0; i < 4; ++i) {
+        CombatArmy a, b;
+        a.isPlayer = true;
+        b.isPlayer = false;
+        a.stacks.push_back(CombatUnit::make(rm.unit("frost_giant"), 1, true));
+        b.stacks.push_back(CombatUnit::make(rm.unit("hill_giant"), 3, false));
+        if (i == 2) b.stacks.push_back(CombatUnit::make(rm.unit("hill_giant"), 1, false));
+        auto map = CombatLayout::field();
+        const auto at = CombatMap::toHex(i == 3 ? CombatMap::DEFAULT_W - 2 : 4, 2);
+        const auto victim = at.neighbor(0);
+        if (i == 1) map.obstacles.push_back({victim.neighbor(0).neighbor(0), "tree", 60, true});
+        CombatEngine engine(a, b, 0, 7, map, &rm.abilities());
+        REQUIRE(engine.setOpeningOrder({0}, 1));
+        engine.teleportUnit(true, 0, i == 0 ? at.neighbor(3) : at);
+        engine.teleportUnit(false, 0, victim);
+        if (i == 2) engine.teleportUnit(false, 1, victim.neighbor(0));
+        const int index = engine.activeUnit().abilityIndex(skill->id);
+        REQUIRE(index >= 0);
+        const auto& target = engine.enemyArmy().stacks[0];
+        const int before = target.totalHp();
+        const auto ordinary = engine.previewAttack(0, at);
+        const auto blow = engine.previewAttackUnchecked(0, at, CombatEngine::StrikeMode::Melee, skill);
+        REQUIRE(ordinary.valid && blow.valid);
+        const int pct = i == 0 ? 0 : 25;
+        CHECK_EQ(ordinary.collisionPct, 0);
+        CHECK_EQ(blow.collisionPct, pct);
+        CHECK_EQ(blow.damage.min, CombatEngine::comboDamage(ordinary.damage.min, pct));
+        CHECK_EQ(blow.damage.max, CombatEngine::comboDamage(ordinary.damage.max, pct));
+        REQUIRE(engine.useAbilityFrom(skill->id, at, victim));
+        CHECK(engine.playerArmy().stacks[0].spent[index]);
+        CHECK_EQ(victim.distanceTo(target.pos), i == 0 ? 2 : i == 1 ? 1 : 0);
+        CHECK(before - target.totalHp() >= blow.damage.min && before - target.totalHp() <= blow.damage.max);
+        int strikes = 0, counters = 0;
+        for (const auto& event : engine.pendingEvents()) {
+            if (event.type != CombatEvent::Type::UnitAttacked) continue;
+            CHECK(!event.isOpportunity);
+            if (event.isRetaliation) ++counters;
+            if (event.abilityId == skill->id) {
+                ++strikes;
+                CHECK_EQ(event.collisionPct, pct);
+            }
+        }
+        CHECK_EQ(strikes, 1);
+        CHECK_EQ(counters, 1);
+    }
+}
+
 SUITE("Arena — ordinary troop stacks can use each signature once, with no free weapon strike") {
     ResourceManager rm;
     REQUIRE(!rm.load("data"));
     const auto* mummy = rm.unit("tomb_mummy");
     REQUIRE(mummy != nullptr);
-    for (const std::string id : {"frost_giant", "wind_djinn", "vein_caller"}) {
+    for (const std::string id : {"wind_djinn", "vein_caller"}) {
         const auto* troop = rm.unit(id);
         REQUIRE(troop != nullptr);
         CombatArmy a, b;
@@ -869,7 +920,7 @@ SUITE("Arena — ordinary troop stacks can use each signature once, with no free
         const auto& target = engine.enemyArmy().stacks[0];
         CHECK(CombatEngine::hasOpportunityStrike(target));
         const int before = target.totalHp();
-        const std::string ability = id == "wind_djinn" ? "desert_wind" : id == "vein_caller" ? "blight" : "repel";
+        const std::string ability = id == "wind_djinn" ? "desert_wind" : "blight";
         const int index = engine.activeUnit().abilityIndex(ability);
         REQUIRE(index >= 0);
         if (ability == "desert_wind") {
@@ -877,11 +928,8 @@ SUITE("Arena — ordinary troop stacks can use each signature once, with no free
             CHECK(target.pos == victim.neighbor(1));
         } else {
             REQUIRE(engine.useAbility(ability, victim));
-            if (ability == "repel") CHECK_EQ(victim.distanceTo(target.pos), 2);
-            else {
-                REQUIRE(engine.zones().size() == 1);
-                CHECK_EQ(engine.zones().front().cells.size(), size_t(3));
-            }
+            REQUIRE(engine.zones().size() == 1);
+            CHECK_EQ(engine.zones().front().cells.size(), size_t(3));
         }
         CHECK_EQ(before - target.totalHp(), ability == "blight" ? 12 : 0);
         CHECK(engine.playerArmy().stacks[0].spent[index]);

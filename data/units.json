@@ -988,14 +988,14 @@
       "id": "frost_giant",
       "resistance": 20,
       "name": "Frost Giant",
-      "description": "Elders once held the passes alone. Once per battle, spend a turn to push an adjacent enemy back up to 2 hexes.",
+      "description": "Elders once held the passes alone. Once per battle, strike and push an enemy up to 2 hexes. Smash it against a blocker for extra damage.",
       "faction": "giantkin",
       "tier": 5,
       "attack": 16, "defense": 14, "minDamage": 16, "maxDamage": 24,
       "hitPoints": 120, "speed": 2, "moveRange": 2,
       "skirmishGold": 1300,
       "cost": {"Gold": 1525},
-      "abilities": ["opportunity_strike", "repel"]
+      "abilities": ["opportunity_strike", "crushing_blow"]
     },
     {
       "id": "vein_grub",

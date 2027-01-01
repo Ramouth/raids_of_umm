@@ -1699,7 +1699,9 @@ void scoreAbilities(const Ctx& c, std::vector<CombatAI::Candidate>& out) {
                     use.casterAt = from;
                     use.targetFalls = p.killsMin >= c.foes[foe].count;
                     const double rider = spendValue(chance * effectsValue(c, *def, use, &stepGains));
-                    if (def->encounter && rider <= 1e-9) continue;   // hold it for a better turn
+                    // Impact damage is already in the attack preview. A completely
+                    // blocked push can be valuable even with no displacement.
+                    if (def->encounter && rider <= 1e-9 && !p.collisionPct) continue;
                     push(target, foe, from, std::nullopt, attackScore(c, foe, from, p, def) + rider);
                 }
                 continue;

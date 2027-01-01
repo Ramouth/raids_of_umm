@@ -541,7 +541,7 @@ const ACTION_EFFECTS := {
     "quick_march": "Haste allies", "tailwind": "Haste allies", "scree_fall": "Stop a charge",
     "barb_snare": "Set a trap", "deep_mire": "Slow an area", "shatterstone": "Scatter shot",
     "reed_screen": "Block shots", "cut_channel": "Clear a path", "desert_wind": "Move enemy",
-    "repel": "Push away", "blight": "Poison ground", "binding_thread": "Curse enemy",
+    "crushing_blow": "Smash + push", "repel": "Push away", "blight": "Poison ground", "binding_thread": "Curse enemy",
     "challenge": "Strike + mark", "bramble_ring": "Slow enemies", "shield_leap": "Swap + mark",
     "beacon_fire": "Burn ground", "rally_blast": "Move allies", "thorn_lash": "Shoot + slow",
     "call_grove": "Grow cover", "grasping_roots": "Root enemy", "hook": "Shoot + pull",
@@ -963,6 +963,8 @@ func _log_damage(event: Dictionary, strike: Dictionary) -> void:
     else:
         if kills > 0: outcome += ", %d slain" % kills
         outcome += " — stack destroyed" if left == 0 else " (%d left)" % left
+    if int(strike.get("collision_pct", 0)) > 0:
+        outcome += " (impact +%d%%)" % int(strike.collision_pct)
     if int(strike.get("combo_pct", 0)) > 0:
         outcome += " (combo +%d%%)" % int(strike.combo_pct)
     if strike.get("type") == "poison":
@@ -2171,6 +2173,27 @@ func _update_status() -> void:
             if pattern.miss > 0: text += " · %d%% lost" % roundi(100.0 * pattern.miss / pattern.faces)
             brief = text
             break
+        if kind == "attack" and aimed.has("impacts"):
+            var victim_cell: Array = _ability_target if _ability_step == "from" else _hover_cell
+            var angles: Array = []
+            for option in aimed.impacts:
+                if option.target != victim_cell: continue
+                if _ability_step == "from" and option.from != _hover_cell: continue
+                angles.append(option)
+            if angles.size() == 1:
+                var hit: Dictionary = angles[0]
+                var bonus := int(hit.collision_pct)
+                label = "Impact +%d%%" % bonus if bonus > 0 else "Push %d" % int(hit.steps)
+                var push_text := "no push"
+                if int(hit.steps) == 1: push_text = "push 1 hex on survival"
+                elif int(hit.steps) > 1: push_text = "push %d hexes on survival" % int(hit.steps)
+                text = "[b]%s[/b] · %s damage · %s" % [label, _range_text(int(hit.damage_min), int(hit.damage_max)), push_text]
+                if hit.pinned: text += " · pinned"
+                text += " · can retaliate" if hit.retaliation else " · no retaliation"
+                brief = text
+            elif angles.size() > 1:
+                text = "Choose this enemy, then point at a striking hex to compare damage and push distance."
+                brief = text
         if kind == "attack" and _ability_step == "to":
             var landing := _zones_text(_hover_cell, _unit_at(_ability_target))
             if not landing.is_empty():

@@ -46,6 +46,7 @@ struct AttackPreview {
     std::vector<Secondary> secondary;
     bool ancestralMark = false;
     int chargePct = 0;
+    int collisionPct = 0;
     bool        valid       = false;  // target exists, alive, and legally attackable now
     int         doubleStrikePct = 0;  // follow-up chance if both stacks survive
     bool        ranged      = false;  // shot (no retaliation) vs melee strike
@@ -618,7 +619,8 @@ private:
     bool beginFrenzy();
     int frenzyMove() const;
     int frenzyDamage(int damage) const;
-    int chargeBonus(const AbilityDef* skill, HexCoord from, const CombatUnit& target, int walked, bool pinned) const;
+    int chargeBonus(const AbilityDef* skill, int walked, bool pinned) const;
+    int collisionBonus(const AbilityDef* skill, HexCoord from, const CombatUnit& target) const;
     std::vector<AttackPreview::Secondary> secondaryHits(const CombatUnit& attacker, int primary, const AbilityDef& skill) const;
     void resolveSweep(const CombatUnit& attacker, int primary, const AbilityDef& skill, bool retaliation);
     void rollIce(bool side, int index, const AbilityDef& skill, std::vector<const CombatUnit*>& cleared);

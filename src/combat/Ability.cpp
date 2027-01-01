@@ -291,6 +291,13 @@ AbilityEffect effectFrom(const json& j, const AbilityDef& def, const std::map<st
         if (def.target != T::Enemy && def.target != T::Friend)
             throw Bad{at + "type: " + type + " needs targeting enemy or friend"};
         e.type = type == "push" ? AbilityEffect::Type::Push : AbilityEffect::Type::Pull;
+        if (j.contains("collision_pct")) {
+            if (type != "push" || def.attack != AbilityDef::Attack::Strike)
+                throw Bad{at + "collision_pct needs a push on a melee strike"};
+            e.collisionPct = intField(j, "collision_pct", 0, at);
+            if (e.collisionPct < 1 || e.collisionPct > 100)
+                throw Bad{at + "collision_pct must be 1 to 100"};
+        }
         e.distance = intField(j, "distance", 0, at);
         if (e.distance < 1) throw Bad{at + "distance: must be 1 or more"};
     } else if (type == "infestation" || type == "scent_of_blood" ||

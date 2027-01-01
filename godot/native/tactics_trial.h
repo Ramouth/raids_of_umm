@@ -232,7 +232,11 @@ inline std::string observe(const CombatEngine& before, const std::vector<CombatE
             }
         }
         if (ev.wasFlanked) { ++own["pins"]; tactic = "pin"; }
-        if (ev.chargePct) {
+        if (id == "crushing_blow") {
+            ++own["crushing_blows"];
+            if (ev.collision) ++own["collisions"];
+            tactic = id;
+        } else if (ev.chargePct) {
             tactic = id;
             if (ev.wasFlanked) ++own["pinned_charges"];
             if (ev.collision) ++own["collisions"];

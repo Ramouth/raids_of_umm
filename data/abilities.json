@@ -1,5 +1,5 @@
 {
-  "_comment": "Battle abilities as data (schema: src/combat/Ability.h). binding_thread and opportunity_strike keep the effects of the engine's built-in definitions; only their descriptions are rewritten. Shatterstone, Reed Screen, Cut Channel, Desert Wind, Repel and Blight are battle troop powers. Character trees and their unlock levels are in sc_classes.json. Growth with level is written with min_level: an aura lists its stronger value again (the strongest applies); a status, push or pull lists what is added on top; a condition or mark lists its longer length (the longest applies); a zone lists what it grows by (same zone kind). Immobilized only in an encounter power on one stack (Grasping Roots, Pinning Stakes). Descriptions are what a player reads: what it does, to whom, at what range, for how long, with the number; 'once a battle' is an encounter power. Numbers are drafts for the user to tune.",
+  "_comment": "Battle abilities as data (schema: src/combat/Ability.h). binding_thread and opportunity_strike keep the effects of the engine's built-in definitions; only their descriptions are rewritten. Shatterstone, Reed Screen, Cut Channel, Desert Wind, Crushing Blow and Blight are battle troop powers. Character trees and their unlock levels are in sc_classes.json. Growth with level is written with min_level: an aura lists its stronger value again (the strongest applies); a status, push or pull lists what is added on top; a condition or mark lists its longer length (the longest applies); a zone lists what it grows by (same zone kind). Immobilized only in an encounter power on one stack (Grasping Roots, Pinning Stakes). Descriptions are what a player reads: what it does, to whom, at what range, for how long, with the number; 'once a battle' is an encounter power. Numbers are drafts for the user to tune.",
   "abilities": [
     {"id": "item_march", "name": "Item · March",
      "description": "You and allies within 2 hexes gain +2 movement through their next turn. You can still act. Using any item spends the army’s one item use this battle.",
@@ -103,6 +103,10 @@
      "description": "Once a battle. Choose an enemy within 3 hexes and slide it up to 2 hexes onto open ground. No strike.",
      "kind": "active", "targeting": "enemy", "range": 3, "encounter": true,
      "effects": [{"type": "slide", "distance": 2}]},
+    {"id": "crushing_blow", "name": "Crushing Blow",
+     "description": "Once per battle, strike in melee and push the survivor up to 2 hexes. Add 25% of base damage if a stack, obstacle or map edge stops the push early. Normal retaliation applies.",
+     "kind": "active", "targeting": "enemy", "attack": "strike", "encounter": true,
+     "effects": [{"type": "push", "distance": 2, "collision_pct": 25}]},
     {"id": "repel", "name": "Repel",
      "description": "Once a battle. Push an adjacent enemy up to 2 hexes away without a strike.",
      "kind": "active", "targeting": "enemy", "range": 1, "encounter": true,

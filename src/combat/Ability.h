@@ -81,7 +81,9 @@
  *                   column, the target hex first, then alternately below and above it;
  *                   hexes off the field or already held are skipped).
  *   clear_obstacle  targeting obstacle: the obstacle on the target hex is removed.
- *   push / pull     targeting enemy or friend. "distance" (1+): the stack is moved that
+ *   push / pull     On a melee strike, a push may specify "collision_pct" (1–100).
+ *                   Add this percent of base damage if the full push is blocked.
+ *                   A push or pull targets an enemy or friend. "distance" (1+): the stack is moved that
  *                   many hexes along the line from the caster through it (push) or
  *                   toward the caster (pull). It stops in front of the first hex that is
  *                   off the field, an obstacle or a living stack; nothing is damaged. A
@@ -275,6 +277,7 @@ struct AbilityEffect {
     bool     fullOnPin = false;   // charge: +50% on a pin, alongside the normal +50% pin bonus
     int      length = 1;
     int      distance = 0;         // push, pull, slide, free_step, blood_frenzy
+    int      collisionPct = 0;     // push on a melee strike, when stopped short
     int      strikePct = 100, healPct = 0; // blood_frenzy, entry_strike
     unsigned condition = 0;        // condition; zone (what a trigger gives)
     int      conditionRounds = 1;  // zone: how long a trigger's condition lasts

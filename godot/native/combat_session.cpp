@@ -468,9 +468,26 @@ Json CombatSession::ability_list(const CombatUnit& unit, bool active) const {
                 if (def.has(AbilityEffect::Type::Scatter))
                     entry["scatter"].push_back(scatter_preview(engine_->scatter(def.effects.front(), cell), cell));
                 if (def.attack != AbilityDef::Attack::None) {
+                    const auto spots = engine_->abilityStrikeHexes(def.id, cell);
                     Json from = Json::array();
-                    for (const HexCoord& h : engine_->abilityStrikeHexes(def.id, cell)) from.push_back(hex(h));
+                    for (const auto& h : spots) from.push_back(hex(h));
                     entry["strike_from"].push_back({{"target", hex(cell)}, {"from", from}});
+                    // A change of approach can turn a push into an impact.
+                    for (const auto& effect : def.effects) {
+                        if (!effect.collisionPct || effect.minLevel > unit.scLevel) continue;
+                        const auto& foes = unit.isPlayer ? engine_->enemyArmy().stacks : engine_->playerArmy().stacks;
+                        for (int j = 0; j < int(foes.size()); ++j) {
+                            if (foes[j].isDead() || foes[j].pos != cell) continue;
+                            for (const auto& h : spots) {
+                                const auto p = engine_->previewAttackUnchecked(j, h, CombatEngine::StrikeMode::Melee, &def);
+                                const auto path = engine_->shovePath(h, foes[j], effect.distance, false);
+                                entry["impacts"].push_back({{"target", hex(cell)}, {"from", hex(h)},
+                                    {"steps", path.size()}, {"collision_pct", p.collisionPct},
+                                    {"damage_min", p.damage.min}, {"damage_max", p.damage.max},
+                                    {"pinned", p.pinned}, {"retaliation", p.retaliation}});
+                            }
+                        }
+                    }
                 }
                 const auto dests = engine_->abilityDestinations(def.id, cell);
                 if (!dests.empty()) {
@@ -958,6 +975,7 @@ Json CombatSession::response() {
             if (event.type == CombatEvent::Type::UnitAttacked) {
                 // Shot abilities use their own range even on a melee character.
                 item["double_strike"] = event.isDoubleStrike;
+                if (event.collisionPct) item["collision_pct"] = event.collisionPct;
                 item["ranged"] = event.isReaction || event.ranged;
             }
             if (event.type == CombatEvent::Type::ObstacleAttacked) item["ranged"] = event.ranged;

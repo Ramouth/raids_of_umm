@@ -44,7 +44,7 @@
   "scenarios": [
     {"name":"Open Field", "layout":"field", "first":["cruths","focused"], "second":["giantkin","balanced"], "prompt":"Can the riders reach the Slingers before the shield line closes?"},
     {"name":"Narrow Ford", "layout":"narrow_ford", "first":["symmachy","combo"], "second":["giantkin","combo"], "prompt":"Cover one crossing with caltrops. Can a Frost Giant clear the other?"},
-    {"name":"Broken Ground", "layout":"broken_ground", "first":["giantkin","combo"], "second":["below","combo"], "prompt":"Use the trees to break sight lines. Watch where a push would land."},
+    {"name":"Broken Ground", "layout":"broken_ground", "first":["giantkin","combo"], "second":["below","combo"], "prompt":"Compare angles for Crushing Blow. Is the impact worth more than clearing a path?"},
     {"name":"The Press", "layout":"field", "first":["cruths","combo"], "second":["symmachy","balanced"], "prompt":"Pull a defender out of formation and send riders after the exposed stack."},
     {"name":"Stonefall", "layout":"field", "first":["giantkin","combo"], "second":["below","brood"], "prompt":"Aim Shatterstone between the grubs. Can you catch several stacks without hitting a giant?"},
     {"name":"The Swarm", "layout":"field", "first":["below","elite"], "second":["cruths","swarm"], "prompt":"Can one line of blight slow seven stacks without a screen?"},
