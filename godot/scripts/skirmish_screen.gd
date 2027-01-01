@@ -1,6 +1,6 @@
 extends Control
-## Full crews go straight to deployment. Custom armies use the gold builder.
-## Both modes support the AI or two players on one screen.
+## Full crews and playtest fixtures go straight to deployment. Custom armies
+## use the gold builder. All three support the AI or two players on one screen.
 ## Every rule is the engine's (UmmCombat): skirmish_catalog says what may be
 ## bought, skirmish_check prices an army and says why it may not be fielded,
 ## skirmish_start begins the battle. This screen computes no price, no army
@@ -10,6 +10,14 @@ extends Control
 ## finished({"action": "menu"}) returns to the main menu.
 
 signal finished(result: Dictionary)
+
+const Notebook = preload("res://scripts/playtest_series.gd")
+var _book: Notebook
+var playtest_root := "user://playtests"
+var _playing_series := false
+var _questions := {}
+var _notes: TextEdit
+var _message: Label
 
 const CombatView = preload("res://scripts/combat.gd")
 const Board = preload("res://scripts/combat_board.gd")
@@ -41,7 +49,7 @@ var _suggest_requests := 0
 var _suggest_error := ""
 var bridge: RefCounted
 var catalog: Dictionary = {}
-## "setup" | "build" | "handover" | "battle" | "result" | "error"
+## "setup" | "arena" | "schedule" | "build" | "handover" | "battle" | "result" | "review" | "error"
 var phase := ""
 var factions: Array = []   # [first army's, second army's]
 var _before_arena: Dictionary = {}
@@ -357,6 +365,11 @@ func _show_error(message: String) -> void:
 # ── Setup ─────────────────────────────────────────────────────────────────────
 
 func show_setup() -> void:
+    _restore_setup()
+    _setup_controls()
+
+func _restore_setup() -> void:
+    _playing_series = false
     if not _before_arena.is_empty():
         factions = _before_arena.factions
         armies = _before_arena.armies
@@ -365,6 +378,8 @@ func show_setup() -> void:
         battle_seed = _before_arena.seed
         swap_sides = _before_arena.swap
         _before_arena.clear()
+
+func _setup_controls() -> void:
     phase = "setup"
     _clear()
     var selected := _crew_factions if _full_crew else factions
@@ -432,6 +447,11 @@ func show_setup() -> void:
         _button("Custom armies" if _full_crew else "Full crews", Vector2(410, 570), Vector2(210, 52), _switch_mode, "Mode")
     if _arena_data.has("scenarios"):
         _button("Arena trials", Vector2(970, 570), Vector2(160, 52), show_arena, "Arena")
+
+    if not catalog.get("playtests", []).is_empty():
+        _button("Playtest series  →", Vector2(230, 652), Vector2(220, 52), open_series, "Playtests")
+        _label("80 battles  ·  All five factions  ·  1,000–20,000 gold  ·  Reviews saved locally",
+            Vector2(470, 652), Vector2(660, 52), 16, GOLD)
 
 func _switch_mode() -> void:
     _full_crew = not _full_crew
@@ -1021,6 +1041,10 @@ func start_battle() -> bool:
     view.animation_speed = animation_speed
     view.side_names = {"player": commander_name("player"), "enemy": commander_name("enemy")}
     view.return_text = "See both sides' losses"
+    if _playing_series:
+        view.return_text = "Review battle"
+        view.playtest_events.connect(_book.observe)
+        view.playtest_ended.connect(_book.finish)
     add_child(view)
     var options := {"layout": layout, "control": {"player": "human", "enemy": "human" if opponent == "human" else "ai"}, "swap_sides": swap_sides, "budget": budget}
     if battle_seed >= 0: options["seed"] = battle_seed
@@ -1043,7 +1067,12 @@ func _battle_finished(state: Dictionary) -> void:
     if is_instance_valid(battle): battle.queue_free()
     battle = null
     page.show()
-    show_result()
+    if _playing_series:
+        _book.finish(state)
+        _restore_setup()
+        _show_review(_book.current)
+    else:
+        show_result()
 
 # ── Result ────────────────────────────────────────────────────────────────────
 
@@ -1121,3 +1150,256 @@ func swap_and_rematch() -> bool:
     if start_battle(): return true
     swap_sides = not swap_sides
     return false
+
+# ── Human playtests ──────────────────────────────────────────────────────────
+
+func open_series() -> void:
+    _book = Notebook.new(catalog.playtests, opponent, playtest_root)
+    _show_schedule()
+
+func _series_name(game: Dictionary, side: int) -> String:
+    var id := str(game.factions[side])
+    return str(_faction(id).get("name", id))
+
+func _field_title(game: Dictionary) -> String:
+    for field in _layouts():
+        if field.id == game.layout: return str(field.name)
+    return str(game.layout).capitalize()
+
+func _mirror(index: int) -> int:
+    return (index + (_book.games.size() >> 1)) % _book.games.size()
+
+func _show_schedule(selected := -1) -> void:
+    phase = "schedule"
+    _clear()
+    var done := _book.progress()
+    var first := _book.next_index()
+    if selected < 0: selected = maxi(0, first)
+    _label("PLAYTEST SERIES", Vector2(56, 24), Vector2(500, 48), 32, GOLD)
+    var standing := "%d / %d reviewed" % [done.size(), _book.games.size()]
+    if first < 0: standing += "   ·   Series complete"
+    _label(standing, Vector2(590, 30), Vector2(620, 36), 21, GOOD).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    _label("Troops only    /    %s    /    Battles 41–80 reverse the armies from 1–40. Play in any order." % [
+        "Hotseat" if opponent == "human" else "Against the AI"], Vector2(56, 76), Vector2(1168, 32), 17, DIM)
+    var list := ItemList.new()
+    list.name = "Schedule"
+    list.position = Vector2(56, 128)
+    list.size = Vector2(474, 476)
+    list.add_theme_font_size_override("font_size", 16)
+    list.add_theme_constant_override("v_separation", 10)
+    page.add_child(list)
+    for i in _book.games.size():
+        var game: Dictionary = _book.games[i]
+        var status := "  ·  done" if done.has(i) else ""
+        if not _book.latest(i).get("reviewed", true): status = "  ·  draft"
+        list.add_item("%02d    %s  vs  %s    ·    %d g%s" % [
+            i + 1, _series_name(game, 0), _series_name(game, 1), int(game.budget), status])
+        list.set_item_tooltip(i, "%s  ·  Seed %d" % [_field_title(game), int(game.seed)])
+        if done.has(i): list.set_item_custom_fg_color(i, GOOD)
+    list.select(selected)
+    list.call_deferred("ensure_current_is_visible")
+    list.item_selected.connect(_preview_game)
+    list.item_activated.connect(_play_game)
+    _panel(Rect2(550, 128, 674, 476))
+    var preview := Control.new()
+    preview.name = "Preview"
+    preview.position = Vector2(570, 146)
+    preview.size = Vector2(634, 440)
+    page.add_child(preview)
+    _preview_game(selected)
+    _button("Back to setup", Vector2(56, 628), Vector2(186, 48), show_setup, "Back")
+    var export_button := _button("Export reviews", Vector2(258, 628), Vector2(190, 48), _export_reviews, "ExportReviews")
+    export_button.disabled = _book.history.is_empty()
+    var archive := OptionButton.new()
+    archive.name = "Archive"
+    archive.position = Vector2(550, 628)
+    archive.size = Vector2(674, 48)
+    archive.fit_to_longest_item = false
+    archive.add_item("Review history  ·  %d battles" % _book.history.size())
+    for i in range(_book.history.size() - 1, -1, -1):
+        var old := _book.history[i]
+        archive.add_item("#%02d    %s vs %s    ·    %s%s" % [int(old.number),
+            _series_name(old.matchup, 0), _series_name(old.matchup, 1),
+            str(old.utc).replace("T", " "), "" if old.reviewed else "   ·   draft"])
+    archive.disabled = _book.history.is_empty()
+    archive.item_selected.connect(func(item: int):
+        if item > 0: _show_review(_book.history[_book.history.size() - item]))
+    page.add_child(archive)
+    _message = _label(_book.problem if not _book.problem.is_empty() else
+        "Each attempt has its own local review. Export combines this series into a single JSON file.",
+        Vector2(56, 692), Vector2(1168, 82), 16, DIM if _book.problem.is_empty() else BAD)
+
+func _preview_game(index: int) -> void:
+    var panel: Control = page.get_node("Preview")
+    for child in panel.get_children():
+        panel.remove_child(child)
+        child.queue_free()
+    var game: Dictionary = _book.games[index]
+    var last := _book.latest(index)
+    var heading := _label("BATTLE %02d    /    %s    /    %d gold each" % [
+        index + 1, _field_title(game), int(game.budget)], Vector2(0, 0), Vector2(630, 36), 21, GOLD)
+    heading.reparent(panel, false)
+    var details := _label("Seed %d    ·    %s    ·    Reverse fixture #%02d" % [int(game.seed),
+        "Batch purchases" if game.draft == "batch" else "Individual purchases", _mirror(index) + 1],
+        Vector2(0, 37), Vector2(630, 28), 16, DIM)
+    details.reparent(panel, false)
+    for i in 2:
+        var faction := _faction(str(game.factions[i]))
+        var side := "player" if i == 0 else "enemy"
+        var title := _label("%s   /   %s" % [commander_name(side), _series_name(game, i)],
+            Vector2(i * 320, 86), Vector2(310, 32), 18, SIDE_COLOURS[side])
+        title.reparent(panel, false)
+        var lines: Array[String] = []
+        for piece in game.armies[i]:
+            lines.append("%d × %s" % [int(piece.count), str(_unit(faction, str(piece.id)).get("name", piece.id))])
+        var roster := _label("\n".join(lines), Vector2(i * 320, 126), Vector2(310, 208), 17)
+        roster.reparent(panel, false)
+    var tip := "Watch for the first move that leaves the other side without a good reply."
+    if game.layout == "broken_ground": tip = "Watch for turns lost detouring around trees and chances to block a push."
+    if game.layout == "narrow_ford": tip = "Can either side break the screen at a crossing without sacrificing a stack?"
+    if game.layout == "open_flanks": tip = "What happens when the faster stacks get ahead of their support?"
+    var present := {}
+    for army in game.armies:
+        for unit in army: present[unit.id] = true
+    if present.has("frost_giant") and game.layout == "broken_ground":
+        tip = "Try Crushing Blow near the trees. Would a clear push have bought more time than the extra damage?"
+    if present.has("pharaoh_lich") and present.has("frost_giant"):
+        tip = "Can the giants reach the Lich together? Watch who takes the first concentrated fire."
+    if present.has("reed_pilot") and game.layout == "narrow_ford":
+        tip = "Can a Channel Pilot hold one crossing long enough for allies to win the other?"
+    if present.has("cruth_venom_slinger") and present.has("gododdin_rider"):
+        tip = "Can the Riders reach a poisoned enemy in time? Check who acts before the second poison tick."
+    if not last.is_empty() and not last.reviewed: tip = "This battle has a review draft. Open it to finish your notes."
+    var prompt := _label(tip, Vector2(0, 322), Vector2(634, 52), 16, DIM)
+    prompt.reparent(panel, false)
+    var play := _button("Deploy  →" if last.is_empty() else "Play again", Vector2(0, 390), Vector2(196, 46),
+        _play_game.bind(index), "Deploy")
+    play.reparent(panel, false)
+    var reverse := _button("Trade armies", Vector2(212, 390), Vector2(190, 46), _show_schedule.bind(_mirror(index)), "Trade")
+    reverse.reparent(panel, false)
+    if not last.is_empty():
+        var read := _button("Open review", Vector2(418, 390), Vector2(212, 46), _show_review.bind(last), "Read")
+        read.reparent(panel, false)
+
+func _play_game(index: int) -> void:
+    var game: Dictionary = _book.games[index]
+    _save_setup()
+    _playing_series = true
+    _book.begin(index)
+    factions = game.factions.duplicate()
+    armies = [slots_from(game.armies[0]), slots_from(game.armies[1])]
+    layout = str(game.layout)
+    budget = int(game.budget)
+    battle_seed = int(game.seed)
+    swap_sides = false
+    if not start_battle(): _restore_setup()
+
+func _export_reviews() -> void:
+    var path := _book.export_reviews()
+    if path.is_empty():
+        _message.text = _book.problem
+        _message.add_theme_color_override("font_color", BAD)
+        return
+    _message.text = "Saved %d battle reviews to %s" % [_book.history.size(), path]
+    _message.add_theme_color_override("font_color", GOOD)
+    OS.shell_show_in_file_manager(path)
+
+func _review_side(entry: Dictionary, side: String, column: int) -> void:
+    var left := 56 + 598 * column
+    var battle_stats: Dictionary = entry.battle
+    var stats: Dictionary = battle_stats.sides[side]
+    var actions: Dictionary = entry.tactics[side]
+    _panel(Rect2(left, 120, 570, 298))
+    var lost := "%d / %d lost" % [int(stats.troops_lost), int(stats.troops)]
+    _label("%s   ·   %s" % [_series_name(entry.matchup, column), commander_name(side)],
+        Vector2(left + 16, 130), Vector2(382, 28), 19, SIDE_COLOURS[side])
+    _label(lost, Vector2(left + 394, 130), Vector2(158, 28), 16).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    _label("%d damage    ·    %d pins    ·    %d combo hits    ·    %d impacts" % [
+        int(battle_stats.total_damage[side]), int(actions.pins), int(actions.combo_hits), int(actions.impacts)],
+        Vector2(left + 16, 162), Vector2(540, 26), 16, GOLD)
+    var powers: Array[String] = []
+    for power in actions.abilities:
+        powers.append("%s ×%d" % [power, int(actions.abilities[power])])
+    var used := _label("No active powers used" if powers.is_empty() else "   /   ".join(powers),
+        Vector2(left + 16, 190), Vector2(540, 42), 14, DIM)
+    used.tooltip_text = used.text
+    used.clip_text = true
+    var rows: Array[String] = []
+    for row in battle_stats.per_stack:
+        if row.side == side:
+            rows.append("%s    ·    %d/%d lost    ·    %d damage    ·    %d kills" % [
+                row.name, int(row.lost), int(row.start), int(row.damage), int(row.kills)])
+    _label("\n".join(rows), Vector2(left + 16, 236), Vector2(540, 174), 15)
+
+func _question(key: String, caption: String, options: Array, column: int) -> void:
+    var left := 56 + 236 * column
+    _label(caption, Vector2(left, 436), Vector2(224, 28), 16, GOLD)
+    var pick := OptionButton.new()
+    pick.name = key
+    pick.position = Vector2(left, 470)
+    pick.size = Vector2(222, 42)
+    pick.fit_to_longest_item = false
+    pick.add_item("Unsure")
+    for option in options:
+        pick.add_item(str(option))
+        if _book.current.feedback.get(key, "") == option: pick.select(pick.item_count - 1)
+    page.add_child(pick)
+    _questions[key] = pick
+
+func _show_review(entry: Dictionary) -> void:
+    phase = "review"
+    _clear()
+    _questions.clear()
+    _book.current = entry
+    var game: Dictionary = entry.matchup
+    var report: Dictionary = entry.battle
+    var won := _series_name(game, 0 if report.winner == "player" else 1)
+    _label("REVIEW   /   %02d      %s won%s" % [int(entry.number), won,
+        " by concession" if not str(entry.conceded).is_empty() else ""],
+        Vector2(56, 16), Vector2(760, 50), 28, GOLD)
+    var rounds := "%d rounds   ·   %d without damage" % [
+        int(entry.rounds), int(entry.rounds) - entry.rounds_with_damage.size()]
+    if entry.auto_used: rounds += "   ·   Auto used"
+    _label(rounds, Vector2(782, 22), Vector2(442, 40), 17, TEXT).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    var best: Dictionary = report.max_hit
+    var line := "%s   /   %d gold   /   Seed %d" % [_field_title(game), int(game.budget), int(game.seed)]
+    if int(best.amount) > 0: line += "      Biggest hit   ·   %s for %d" % [best.name, int(best.amount)]
+    _label(line, Vector2(56, 70), Vector2(1168, 36), 17, DIM)
+    _review_side(entry, "player", 0)
+    _review_side(entry, "enemy", 1)
+    _question("fun", "Fun", ["1 · Dull", "2", "3", "4", "5 · Excellent"], 0)
+    _question("balance", "Who had the edge?", ["Even", _series_name(game, 0), _series_name(game, 1)], 1)
+    _question("combos", "Combos", ["None", "Possible", "Useful", "Decisive"], 2)
+    _question("pace", "Pace", ["Too quick", "Felt right", "Dragged"], 3)
+    _question("cause", "What decided it?", ["Tactics", "AI mistake", "Army mix", "Unit strength", "Map", "Dice"], 4)
+    _notes = TextEdit.new()
+    _notes.name = "Notes"
+    _notes.position = Vector2(56, 534)
+    _notes.size = Vector2(1168, 110)
+    _notes.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+    _notes.placeholder_text = "Which move or unit turned the fight? What could the other side have done? Include the round if you remember."
+    _notes.text = str(entry.feedback.get("notes", ""))
+    page.add_child(_notes)
+    _message = _label(_book.problem if not _book.problem.is_empty() else
+        "Battle recorded locally. Any button below saves your ratings and notes. You can edit them later.",
+        Vector2(56, 652), Vector2(1168, 42), 16, DIM if _book.problem.is_empty() else BAD)
+    _button("Save & series", Vector2(56, 712), Vector2(250, 52), _save_review.bind("list"), "Series")
+    _button("Save & replay", Vector2(326, 712), Vector2(250, 52), _save_review.bind("again"), "Replay")
+    _button("Save & trade armies", Vector2(596, 712), Vector2(282, 52), _save_review.bind("reverse"), "Reverse")
+    _button("Save & next  →", Vector2(898, 712), Vector2(326, 52), _save_review.bind("next"), "Continue")
+
+func _save_review(action: String) -> void:
+    var answers := {"notes": _notes.text}
+    for key in _questions:
+        var pick: OptionButton = _questions[key]
+        answers[key] = pick.get_item_text(pick.selected)
+    if not _book.save_feedback(answers):
+        _message.text = _book.problem
+        _message.add_theme_color_override("font_color", BAD)
+        return
+    var index := int(_book.current.number) - 1
+    match action:
+        "again": _play_game(index)
+        "reverse": _play_game(_mirror(index))
+        "list": _show_schedule(index)
+        _: _show_schedule()

@@ -10,6 +10,7 @@
 #include "combat/CombatLayout.h"
 #include "combat/CombatMap.h"
 #include "combat/Skirmish.h"
+#include "combat/Playtest.h"
 #include "core/ResourceManager.h"
 #include <cmath>
 #include <map>
@@ -316,6 +317,53 @@ SUITE("Skirmish check — the army rule, the purse, and what is not for sale") {
     c = Skirmish::check(named, rm, 100000);
     CHECK(!c.ok);
     CHECK(has(c.error, "not for hire in a skirmish"));
+}
+
+SUITE("Human playtests — every opponent, gold band and map, then the exact return game") {
+    const auto& rm = registry();
+    const auto cat = Skirmish::catalog(rm);
+    const auto games = Playtest::series(cat);
+    REQUIRE(games.size() == 80);
+    CHECK(games == Playtest::series(cat));
+    std::map<std::string, std::set<int>> bands;
+    std::map<std::string, std::set<std::string>> maps;
+    std::set<int> budgets, seeds;
+    for (int i = 0; i < 80; ++i) {
+        const auto& game = games[i];
+        const auto& mirror = games[(i + 40) % 80];
+        const int cap = game["budget"];
+        const std::string a = game["factions"][0], b = game["factions"][1];
+        CHECK(a != b);
+        bands[a + "/" + b].insert(game["tier"].get<int>());
+        maps[a + "/" + b].insert(game["layout"].get<std::string>());
+        budgets.insert(cap);
+        seeds.insert(game["seed"].get<int>());
+        CHECK(cap >= 1000 && cap <= 20000);
+        CHECK(game["budget"] == mirror["budget"]);
+        CHECK(game["layout"] == mirror["layout"]);
+        CHECK(game["seed"] == mirror["seed"]);
+        REQUIRE(rm.combatLayouts().find(game["layout"].get<std::string>()));
+        for (int side : {0, 1}) {
+            CHECK(game["factions"][side] == mirror["factions"][1 - side]);
+            CHECK(game["armies"][side] == mirror["armies"][1 - side]);
+            ArmySpec army;
+            for (const auto& piece : game["armies"][side]) {
+                REQUIRE(piece.contains("id") && !piece.contains("class"));
+                army.pieces.push_back(ArmyPiece::stack(piece["id"], piece["count"]));
+            }
+            const auto checked = Skirmish::check(army, rm, cap);
+            CHECK(checked.ok);
+            CHECK_EQ(checked.cost, cap);
+        }
+    }
+    CHECK_EQ(bands.size(), size_t(20));
+    CHECK_EQ(seeds.size(), size_t(40));
+    CHECK(budgets.size() >= 30);
+    for (const int cap : {1000, 5000, 10000, 20000}) CHECK(budgets.count(cap));
+    for (const auto& pair : bands) {
+        CHECK_EQ(pair.second.size(), size_t(4));
+        CHECK_EQ(maps[pair.first].size(), size_t(4));
+    }
 }
 
 SUITE("Skirmish catalogue — rule, factions with their troops and classes, layouts, budgets") {

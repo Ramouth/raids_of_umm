@@ -1,6 +1,8 @@
 extends Control
 
 signal finished(result: Dictionary)
+signal playtest_events(events: Array, turn: int, used_auto: bool)
+signal playtest_ended(result: Dictionary)
 const Board = preload("res://scripts/combat_board.gd")
 const TEXT := Color("e8d8b3")
 const DIM := Color("a8977a")
@@ -654,7 +656,7 @@ func issue(action: String, cell := Vector2i.ZERO, from := Vector2i.ZERO) -> bool
         _log(str(reply.get("error", "Action rejected.")), FOE)
         return false
     _clear_route()
-    _consume(reply)
+    _consume(reply, action == "ai" and (_hotseat() or state.get("active_side", "") == "player"))
     return true
 
 ## Walk a chosen route; "strike" then attacks the enemy on `cell` from its end.
@@ -722,7 +724,9 @@ func _set_state(next: Dictionary) -> void:
     units.clear()
     for unit in state.get("units", []): units[unit.key] = unit
 
-func _consume(reply: Dictionary) -> void:
+func _consume(reply: Dictionary, used_auto := false) -> void:
+    if playtest_events.has_connections():
+        playtest_events.emit(reply.events, int(state.get("round", 1)), used_auto)
     busy = true
     var had_steps := _stepping()
     _incoming = reply.get("state", {})
@@ -2806,6 +2810,7 @@ func _show_result() -> void:
 ## A skirmish has no survivors to carry home and no loot: say who holds the field
 ## and send the player on to the result screen (losses for both sides).
 func _show_skirmish_result() -> void:
+    playtest_ended.emit(state)
     var winner := str(state.get("battle", {}).get("winner", ""))
     var conceded := str(state.get("conceded", ""))
     turn_label.text = ("%s HOLDS THE FIELD" % _side_name(winner).to_upper()) if not winner.is_empty() else "THE BATTLE IS OVER"
@@ -2813,7 +2818,10 @@ func _show_skirmish_result() -> void:
     _log(turn_label.text, GOLD)
     # The verdict is in the turn line and what it cost is in the band above: here, only what comes next.
     inspection.size.y = 284
-    _show_inspection("[color=#%s][b]WHAT NOW[/b][/color]\nThe button below lists what every stack lost on both sides, and offers a rematch, a swap or a new setup." % GOLD.to_html(false))
+    var hint := "The button below lists what every stack lost on both sides, and offers a rematch, a swap or a new setup."
+    if playtest_ended.has_connections():
+        hint = "Review the losses and tactics, note what decided the fight, then continue or trade armies."
+    _show_inspection("[color=#%s][b]WHAT NOW[/b][/color]\n%s" % [GOLD.to_html(false), hint])
     _show_status("The battle is over.")
     board.set_hover("", "")
     return_button.text = return_text

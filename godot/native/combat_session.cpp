@@ -1,6 +1,7 @@
 #include "combat_session.h"
 #include "combat/CombatAI.h"
 #include "combat/Skirmish.h"
+#include "combat/Playtest.h"
 #include <algorithm>
 #include <map>
 #include <queue>
@@ -98,6 +99,7 @@ Json CombatSession::skirmish_catalog(const std::string& data_dir) {
     const ResourceManager* resources = setup_resources(data_dir, error);
     if (!resources) return failure(error);
     Json out = Skirmish::catalog(*resources);
+    out["playtests"] = Playtest::series(out);
     out["ok"] = true;
     return out;
 }

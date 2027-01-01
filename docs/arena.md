@@ -1,5 +1,59 @@
 # Combat arena · first playtest
 
+## Playtest series
+
+Run `./scripts/run_godot.sh -- --battle-alpha` from the project root. In
+**Battle skirmish**, choose the AI or hotseat, then **Playtest series**.
+Select any row to inspect both armies and the tactical question. **Deploy**
+takes you straight to the board. The first ten games cover all ten pairings.
+
+The first 40 games give every pairing one fight in each band of 1,000–1,500,
+4,000–6,000, 8,500–11,500 and 17,000–20,000 gold. Each pair visits Open Field,
+Open Flanks, Narrow Ford and Broken Ground. The drafts mix random individual
+and batch purchases. Both sides spend the exact same amount on ordinary
+troops. Seeds fix the purchases and battle rolls for this version.
+
+Battles 41–80 repeat the same rosters, board and seed with the armies
+exchanged. In hotseat, Player 1 still starts on the left and takes the
+other faction. **Trade armies** jumps to the partner. **Replay** keeps your
+army. Deployment and commands can change how the rolls play out.
+
+### Four useful pairs to start with
+
+| Battles | Gold each | What to try |
+|---|---:|---|
+| 01 and 41 | 5,525 | Giantkin vs the Veined on Broken Ground. Compare a Frost Giant impact against a tree with pushing a stack out of reach. Count quiet rounds. |
+| 02 and 42 | 8,895 | The Veined vs Reedfolk at Narrow Ford. Use Hold the Crossing before contact, then try baiting the Pilot into using it early. |
+| 03 and 43 | 20,000 | Reedfolk vs Cruths on Broken Ground. Can the Riders exploit Poisoned Shot before the second tick? Try intercepting them. |
+| 15 and 55 | 9,100 | Tomb Courts vs Giantkin on Open Field. Try a coordinated approach to the Liches, then rush the first giant ahead alone. |
+
+### After each fight
+
+The result is recorded as soon as the battle ends, including concessions.
+Press **Review battle** to see casualties, damage, kills, powers and the
+biggest hit. Pins count flanking attacks, combo hits count explicit damage
+bonuses against a vulnerable target, and impacts count blocked pushes that
+boost damage. They can overlap. A zero here can still mean a screen or
+forced move decided the fight. A round without damage includes deployment
+rounds ended by an immediate concession.
+
+Rate fun, the perceived advantage, combos, pace and what decided the game.
+In the notes give a round, a decisive move and one plausible reply.
+**Save & next** selects the first unreviewed matchup. **Save & series**
+returns to the list. Replays keep separate reviews and count once toward
+progress. Drafts can be reopened after quitting. Ratings and notes are saved
+when you press one of the four save buttons. **Review history** opens any
+attempt, including older replays.
+
+**Export reviews** writes one local `reviews.json` with the exact rosters,
+budget, seed, board, results, tactics and notes, then reveals it in the file
+manager. The folders are `user://playtests/troops-v1/ai/` and
+`user://playtests/troops-v1/human/`. Progress is separate for each mode.
+No reviews are uploaded. For balance comparisons, separate concessions,
+auto-battle and repeated attempts. If a repeatable move overturns the AI's
+result, record the missed reply. If an advantage follows one faction across
+players and maps, flag the army or unit for follow-up.
+
 ## Full crews
 
 Run `./scripts/run_godot.sh -- --battle-alpha` or choose **Battle skirmish** from the main menu. Press **Deploy full crews** to skip purchasing. The default opens The Veined against Giantkin on Open Flanks with seed 10. The 15 × 7 field starts each character on a separate flank beside a troop stack. For the original evaluation matchup, switch to Open Field. Narrow Ford, Broken Ground, seeds 1–10, AI and hotseat are also available.
