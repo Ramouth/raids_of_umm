@@ -1,6 +1,7 @@
 #include "combat_session.h"
 #include "combat/CombatAI.h"
 #include "combat/Skirmish.h"
+#include "combat/Playtest.h"
 #include <algorithm>
 #include <map>
 #include <queue>
@@ -98,6 +99,7 @@ Json CombatSession::skirmish_catalog(const std::string& data_dir) {
     const ResourceManager* resources = setup_resources(data_dir, error);
     if (!resources) return failure(error);
     Json out = Skirmish::catalog(*resources);
+    out["playtests"] = Playtest::series(out);
     out["ok"] = true;
     return out;
 }
@@ -468,9 +470,26 @@ Json CombatSession::ability_list(const CombatUnit& unit, bool active) const {
                 if (def.has(AbilityEffect::Type::Scatter))
                     entry["scatter"].push_back(scatter_preview(engine_->scatter(def.effects.front(), cell), cell));
                 if (def.attack != AbilityDef::Attack::None) {
+                    const auto spots = engine_->abilityStrikeHexes(def.id, cell);
                     Json from = Json::array();
-                    for (const HexCoord& h : engine_->abilityStrikeHexes(def.id, cell)) from.push_back(hex(h));
+                    for (const auto& h : spots) from.push_back(hex(h));
                     entry["strike_from"].push_back({{"target", hex(cell)}, {"from", from}});
+                    // A change of approach can turn a push into an impact.
+                    for (const auto& effect : def.effects) {
+                        if (!effect.collisionPct || effect.minLevel > unit.scLevel) continue;
+                        const auto& foes = unit.isPlayer ? engine_->enemyArmy().stacks : engine_->playerArmy().stacks;
+                        for (int j = 0; j < int(foes.size()); ++j) {
+                            if (foes[j].isDead() || foes[j].pos != cell) continue;
+                            for (const auto& h : spots) {
+                                const auto p = engine_->previewAttackUnchecked(j, h, CombatEngine::StrikeMode::Melee, &def);
+                                const auto path = engine_->shovePath(h, foes[j], effect.distance, false);
+                                entry["impacts"].push_back({{"target", hex(cell)}, {"from", hex(h)},
+                                    {"steps", path.size()}, {"collision_pct", p.collisionPct},
+                                    {"damage_min", p.damage.min}, {"damage_max", p.damage.max},
+                                    {"pinned", p.pinned}, {"retaliation", p.retaliation}});
+                            }
+                        }
+                    }
                 }
                 const auto dests = engine_->abilityDestinations(def.id, cell);
                 if (!dests.empty()) {
@@ -614,6 +633,7 @@ Json CombatSession::snapshot() const {
                 {"sc_class", unit.scClass},
                 {"style", resources_->scClass(unit.scClass) ? resources_->scClass(unit.scClass)->style : std::string{}},
                 {"aura_radius", unit.type->auraRadius}, {"aura_defense", unit.type->auraDefense},
+                {"infested", unit.infested}, {"scented", unit.scented()},
                 {"aura_bonus", unit.auraBonus}, {"aura_attack", unit.auraAttack},
                 {"aura_double_strike_pct", unit.auraDoubleStrikePct}, {"aura_speed", unit.auraSpeed}, {"aura_damage_pct", unit.auraDamagePct},
                 {"ability_list", ability_list(unit, false)},
@@ -857,6 +877,7 @@ Json CombatSession::previews() const {
             const AttackPreview p = engine_->previewAttackUnchecked(i, from);
             if (!p.valid) continue;
             Json option = forecast(p);
+            option["predatory_rush"] = actor.canRush(enemies.stacks[i]);
             option["from"] = hex(from);
             option["path"] = from == actor.pos ? Json::array()
                 : movement_path(actor.pos, from, turn.isPlayer, turn.stackIndex);
@@ -956,6 +977,7 @@ Json CombatSession::response() {
             if (event.type == CombatEvent::Type::UnitAttacked) {
                 // Shot abilities use their own range even on a melee character.
                 item["double_strike"] = event.isDoubleStrike;
+                if (event.collisionPct) item["collision_pct"] = event.collisionPct;
                 item["ranged"] = event.isReaction || event.ranged;
             }
             if (event.type == CombatEvent::Type::ObstacleAttacked) item["ranged"] = event.ranged;

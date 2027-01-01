@@ -25,7 +25,7 @@ const SHEETS := {
         "northern_warrior", "kharim", "maerwen", "aldren",
         "drest", "boulders", "acacia", "stakes"]
 }
-const ALIASES := {"mummy": "tomb_mummy", "djinn": "wind_djinn"}
+const ALIASES := {"mummy": "tomb_mummy", "djinn": "wind_djinn", "cruth_venom_slinger": "cruth_slinger"}
 const REGIONS := {
     "giants": [
         [0,0,314,311],[314,0,313,311],[627,0,313,311],[940,0,314,311],

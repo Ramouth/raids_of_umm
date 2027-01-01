@@ -50,6 +50,7 @@
  *             engaged, no retaliation. It is the ability's own missile: no
  *             ammunition needed or spent unless "shot_interval" is set. With
  *             interval N, this replaces every Nth arrow from the stack's quiver.
+ *             A shot with shot_interval may use range 0 for normal weapon range.
  *   charge    strike effect: +10% per hex travelled (up to 50%). With push,
  *             a blocked push adds another 25% of base damage on impact.
  *             With full_on_pin, a pin always gives the full run-up bonus.
@@ -80,7 +81,9 @@
  *                   column, the target hex first, then alternately below and above it;
  *                   hexes off the field or already held are skipped).
  *   clear_obstacle  targeting obstacle: the obstacle on the target hex is removed.
- *   push / pull     targeting enemy or friend. "distance" (1+): the stack is moved that
+ *   push / pull     On a melee strike, a push may specify "collision_pct" (1–100).
+ *                   Add this percent of base damage if the full push is blocked.
+ *                   A push or pull targets an enemy or friend. "distance" (1+): the stack is moved that
  *                   many hexes along the line from the caster through it (push) or
  *                   toward the caster (pull). It stops in front of the first hex that is
  *                   off the field, an obstacle or a living stack; nothing is damaged. A
@@ -90,6 +93,14 @@
  *                   friends around the caster instead of the target; "pick": "next" only
  *                   on the one of them who acts soonest; "until": "strike" also ends it
  *                   with that stack's next strike or shot (a +2 attack on its next blow).
+ *   infestation     Adjacent enemies lose one move while the Grubs remain alive.
+ *   scent_of_blood  Damaging shots scent prey until the Spitter's next turn or death.
+ *   predatory_rush  A melee strike spends scent for +2 reach and, against infested
+ *                   prey, +20% damage. These three effects are passive.
+ *   feeding_stride  Passive. Add one move to the existing Consume status.
+ *   entry_strike    Free self action once per battle. For "rounds" including the
+ *                   current round, strike each enemy once per round for "strike_pct"
+ *                   percent of melee damage when it walks into adjacency.
  *   opportunity_strike   kind passive: once per round, strike an enemy stack that steps
  *                   out of reach (before the step, no retaliation).
  *   blood_frenzy    kind passive. After a killing melee attack, walk up to distance
@@ -106,7 +117,7 @@
  * enemies only and last "rounds" of the target's own turns (default 1: until the
  * end of its next turn; one landed on its own turn is not counted). Cast again,
  * they refresh, never stack.
- *   condition       "condition": slowed | immobilized | dazed | weakened, "rounds".
+ *   condition       "condition": slowed | immobilized | dazed | weakened | poisoned, "rounds".
  *                   On the targeted enemy (targeting enemy, or an attack); "radius" R
  *                   also takes every enemy within R of it; targeting none: every enemy
  *                   within "radius" (1+) of the caster.
@@ -114,6 +125,7 @@
  *                     immobilized  cannot walk; it may still strike and shoot
  *                     dazed        walks or strikes, not both (no walk-and-strike)
  *                     weakened     deals half damage
+ *                     poisoned     takes 5 damage at each turn start for "rounds" ticks
  *                   Immobilized is the big one: only in an encounter power, on one stack
  *                   (no radius), and never twice on the same stack in a battle (one
  *                   immobilized before is not a target of an ability that immobilizes).
@@ -247,7 +259,8 @@ struct StatPool {
 struct AbilityEffect {
     enum class Type { Aura, Status, PlaceObstacle, ClearObstacle, Push, Pull, OpportunityStrike, Charge, Chain,
                       Condition, Mark, Zone, Slide, Swap, StepIn, FreeStep, Scatter, IceBolt, FrostSweep,
-                      RideBy, DoubleEngagement, IceBurst, BloodFrenzy };
+                      RideBy, DoubleEngagement, IceBurst, BloodFrenzy, EntryStrike,
+                      Infestation, ScentOfBlood, PredatoryRush, FeedingStride };
     enum class Shape { Single, Line, Ring, Area };
     Type     type = Type::Status;
     int      minLevel = 1;
@@ -264,7 +277,8 @@ struct AbilityEffect {
     bool     fullOnPin = false;   // charge: +50% on a pin, alongside the normal +50% pin bonus
     int      length = 1;
     int      distance = 0;         // push, pull, slide, free_step, blood_frenzy
-    int      strikePct = 100, healPct = 0; // blood_frenzy
+    int      collisionPct = 0;     // push on a melee strike, when stopped short
+    int      strikePct = 100, healPct = 0; // blood_frenzy, entry_strike
     unsigned condition = 0;        // condition; zone (what a trigger gives)
     int      conditionRounds = 1;  // zone: how long a trigger's condition lasts
     std::string zone;              // zone: its kind (what Godot draws); one use's zones of a kind merge

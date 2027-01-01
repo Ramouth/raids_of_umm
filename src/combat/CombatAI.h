@@ -28,13 +28,20 @@ struct CombatUnit;
  *             turn — flanking hexes score higher, targets already claimed by
  *             allies are devalued (spreading), crowded hexes cost a little —
  *             minus exposure.
- *   Defend  — hold position (defence bonus lowers exposure); never preferred
- *             over an available strike.
+ *   Defend  — hold position. When a strike is possible, holding takes a
+ *             small penalty and gets no credit for the defence bonus.
  *
  * Exposure = expected strikes from melee foes that act before our next turn
- * and can reach the hex (move + attack), net of our retaliation.  Its weight
- * fades out by round 4 (and is off when only the other side has shooters), so
- * the weaker side may hold for a round or two but never stalls a battle.
+ * and can reach the hex through the current board. Multiple threats increase
+ * risk. An attacker that can pin us gets the damage bonus and denies a reply.
+ * Credit at most one retaliation per round. Exposure fades out by round 4
+ * and is off when only the other side has shooters, to keep combat moving.
+ *
+ * A guaranteed wipe gets extra credit for allies next to the target. For
+ * nonlethal shots the AI favours a clear line between similar options.
+ * An ancestral mark is valued using the first eligible ally in the remaining
+ * turn queue that could hit the target. Its value falls if the target acts
+ * before that ally.
  *
  * Companions (single figures with an aura) are valued kCompanionValue× their
  * damage: the AI hunts the other side's and shields its own.  Shots are
@@ -66,12 +73,14 @@ struct CombatUnit;
  *                   strike; the reverse counts against. On a friend: takes a
  *                   shooter or character away from the enemy next to it, or
  *                   brings a melee stack within a walk of an enemy; the reverse
- *                   counts against.
+ *                   counts against. Dragging a shooter into reach earns less
+ *                   if a friend could already engage it before it fires.
  *   place_obstacle  worth it where it shuts an enemy melee stack out of reaching
  *                   our shooters and characters this turn (only for the side that
  *                   shoots more: a wall buys time), and where an opaque one leaves
  *                   an enemy shooter nobody to shoot at; less what it costs: our
- *                   own melee shut out, our shooters' lines blocked.
+ *                   own melee shut out, our shooters' lines blocked. Redirecting
+ *                   a melee attack is worth less than preventing one.
  *   clear_obstacle  the same the other way round: our melee let through, our
  *                   shooters' lines opened, less what it opens for the enemy. A
  *                   stack walled off from every enemy removes the obstacle in

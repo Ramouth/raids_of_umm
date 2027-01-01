@@ -46,6 +46,7 @@ struct AttackPreview {
     std::vector<Secondary> secondary;
     bool ancestralMark = false;
     int chargePct = 0;
+    int collisionPct = 0;
     bool        valid       = false;  // target exists, alive, and legally attackable now
     int         doubleStrikePct = 0;  // follow-up chance if both stacks survive
     bool        ranged      = false;  // shot (no retaliation) vs melee strike
@@ -392,7 +393,7 @@ public:
     // ammo and not already be engaged by someone else; line of sight applies.
     static constexpr double kReactionFactor = 1.0;
     struct ReactionPreview { int shooter = -1; DamageRange damage; bool blocked = false; bool opportunity = false; };
-    // Shots the active stack would draw by walking from its hex to `to`.
+    // Reactions the active stack would draw by walking from its hex to `to`.
     std::vector<ReactionPreview> reactionsTo(HexCoord to) const;
     static bool hasReadiedShot(const CombatUnit& u) { return u.readiedShot || u.type->hasAbility("readied_shot"); }
 
@@ -618,11 +619,14 @@ private:
     bool beginFrenzy();
     int frenzyMove() const;
     int frenzyDamage(int damage) const;
-    int chargeBonus(const AbilityDef* skill, HexCoord from, const CombatUnit& target, int walked, bool pinned) const;
+    int chargeBonus(const AbilityDef* skill, int walked, bool pinned) const;
+    int collisionBonus(const AbilityDef* skill, HexCoord from, const CombatUnit& target) const;
     std::vector<AttackPreview::Secondary> secondaryHits(const CombatUnit& attacker, int primary, const AbilityDef& skill) const;
     void resolveSweep(const CombatUnit& attacker, int primary, const AbilityDef& skill, bool retaliation);
     void rollIce(bool side, int index, const AbilityDef& skill, std::vector<const CombatUnit*>& cleared);
     void expirePillars();
+    void clearScentFrom(bool player, int source);
+    bool routeFits(const std::vector<HexCoord>& route, int distance) const;
     // Hit and run (strike_and_return) after a walk-and-strike; forgets the origin.
     void strikeReturn();
     // A marked attacker that struck someone else: its marker strikes it (see "mark").
@@ -641,9 +645,14 @@ private:
     // Stack (side, index) moved by force from `from` along `path` (already
     // standing on its end): the zones it entered set off. False = it died there.
     bool forcedThroughZones(bool side, int index, HexCoord from, const std::vector<HexCoord>& path);
+    struct EntryStrike { int step, guard; size_t status; };
+    // First step into each active guard's reach. Used for previews and real walks.
+    std::vector<EntryStrike> entryStrikes(HexCoord to, const std::vector<HexCoord>& path) const;
+    bool resolveEntryStrike(const EntryStrike& strike);
     // Walk stack (side, index) along `path` (ending on `to`): UnitMoved events,
-    // cut at every zone that sets off. False = it died on the way.
-    bool walkThroughZones(bool side, int index, HexCoord from, const std::vector<HexCoord>& path, bool freeStep);
+    // cut at every zone or guard that triggers. False = it died on the way.
+    bool walkThroughZones(bool side, int index, HexCoord from, const std::vector<HexCoord>& path, bool freeStep,
+                          const std::vector<EntryStrike>& strikes = {});
     // A zone sets off on a stack. False = it died.
     bool triggerZone(const Zone& zone, bool side, int index, HexCoord at, bool startOfTurn);
     // Start of a stack's turn on zones of the other side. False = it died.

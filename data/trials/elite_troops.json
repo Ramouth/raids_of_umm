@@ -10,17 +10,30 @@
     "reedfolk": {"reed_poler": 7, "reed_hunter": 7, "reed_weaver": 3, "reed_bow": 1, "reed_pilot": 5}
   },
   "overrides": {
+    "vein_caller": {"skirmishGold": 215},
+    "shariw_scout": {"skirmishGold": 140},
+    "levy_spearman": {"skirmishGold": 95},
+    "pharaoh_lich": {"skirmishGold": 2400},
+    "vein_grub": {"description": "Pale grubs mass in the cracks under the road. They tie down a flank in numbers.", "abilities": []},
+    "vein_spitter": {"description": "A brittle shell hides a throat full of bone shards. Keep it behind the grubs.", "abilities": []},
+    "vein_feeder": {"description": "When an adjacent enemy stack falls, gain 3 attack through the end of your next turn. Feeding again refreshes the bonus.", "abilities": ["consume"]},
+    "vein_hunter": {"skirmishGold": 525, "description": "Rush through a gap to finish off wounded prey. Its long limbs reach across six hexes in a turn.", "abilities": [], "moveRange": 6},
+    "reed_pilot": {"skirmishGold": 485, "abilities": ["cut_channel"], "description": "Pilots cut passages for the ferries. Once per battle, spend a turn to remove one obstacle within 2 hexes, opening a way for both sides."},
     "woad_runner": {"attack": 5},
     "painted_blade": {"minDamage": 4},
     "gododdin_rider": {"defense": 8, "hitPoints": 36},
+    "teulu": {"skirmishGold": 575},
     "rider_archer": {"minDamage": 3, "maxDamage": 7},
-    "rider_knight": {"abilities": ["knight_charge"]},
+    "rider_knight": {"skirmishGold": 620, "abilities": ["knight_charge"]},
     "scorpion_rider": {"abilities": ["venom_strike"]},
     "sand_wraith": {"faction": "djinn_courts", "skirmishGold": 80, "abilities": []},
     "storm_caller": {"faction": "djinn_courts", "shots": 0, "attackType": "magical", "abilities": ["storm_bolt"]},
     "djinn": {"faction": "djinn_courts", "abilities": ["flight", "chain_lightning"]},
-    "giant_guard": {"abilities": ["stonewall"]},
-    "frost_giant": {"abilities": ["frost_sweep"]}
+    "hill_giant": {"moveRange": 3, "skirmishGold": 475},
+    "giant_slinger": {"skirmishGold": 525},
+    "giant_mauler": {"moveRange": 3, "skirmishGold": 725},
+    "giant_guard": {"skirmishGold": 775, "abilities": ["stonewall"]},
+    "frost_giant": {"skirmishGold": 1200, "abilities": ["frost_sweep"]}
   },
   "units": [
     {"id": "fire_archer", "name": "Cruth Fire Archer", "faction": "cruths", "tier": 5, "attack": 14, "defense": 7, "minDamage": 7, "maxDamage": 11, "hitPoints": 42, "speed": 8, "moveRange": 4, "shots": 12, "attackType": "piercing", "cost": {"Gold": 575}, "abilities": ["fire_arrows"]},

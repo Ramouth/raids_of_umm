@@ -12,11 +12,15 @@
 // ── Tuning ────────────────────────────────────────────────────────────────────
 namespace {
 constexpr double kWipeBonus        = 0.35;  // × target threat, for destroying a stack outright
+constexpr double kProtectAlly      = 0.15;  // clear an adjacent threat to an ally
+constexpr double kBlockedDiscount  = 0.15;  // prefer a clear shot between otherwise similar targets
+constexpr double kFocusRisk        = 1.50;  // several attackers can focus on the same stack
 constexpr double kShooterThreat    = 1.25;  // shooters are worth more: they hit anything, anywhere
 constexpr double kNextTurn         = 0.90;  // value of an attack one turn from now
 constexpr double kPerExtraTurn     = 0.75;  // further decay per extra turn of walking
 constexpr double kSecondTarget     = 0.25;  // hexes threatening two stacks are better
 constexpr double kClaimPenalty     = 0.35;  // per ally already heading for the same target
+constexpr double kSlingerCover     = 0.10;  // × own threat, per hex inside five of a Stone Slinger
 constexpr double kCrowdPenalty     = 0.03;  // × own threat, per ally next to the destination
 constexpr double kApproach         = 0.01;  // × own threat, per hex from the nearest enemy
 constexpr double kDangerWeight     = 0.40;  // exposure to strikes, fades out by round 4
@@ -34,6 +38,7 @@ constexpr double kStatusDecay      = 0.8;   // each further turn of a status cou
 constexpr double kFreed            = 0.5;   // × its threat: a shooter or character no longer engaged
 constexpr double kFreedPartly      = 0.15;  // …while another enemy still stands next to it
 constexpr double kOutOfReach       = 0.3;   // × its threat: a melee stack that can strike nothing this turn
+constexpr double kRedirectedAttack = 0.25;  // share of lane denial when another target remains
 constexpr double kLaneShut         = 0.4;   // × its threat: a melee stack walled off from our shooters and characters
 // Combos: what friends make of a setup.
 constexpr double kFollowUp         = 0.5;   // × a friend's strike a setup newly enables (it had other targets anyway)
@@ -66,10 +71,13 @@ struct Ctx {
     std::vector<int>    claims;        // allies heading for each foe
     std::vector<std::vector<int>> reach;  // per foe, per hex (CombatMap::index): walking distance to an attack hex
     std::vector<bool>   blocked;           // obstacles and living stacks except the actor
+    // Possible striking hexes for each melee reply before our next activation.
+    std::vector<std::vector<bool>> replies;
     double              dangerWeight = 0;
     double              volleyFloor = 0;             // cheapest volley (threat lost) of any hex that closes in
     double              volleyFloorDamage = 0;       // …and its damage
     double              patience = 1;            // weight of plans vs acting now
+    bool                coverSlinger = false;
     bool                shooter = false;         // actor can shoot this turn
 
     bool                active = true;           // the actor is the active stack (not a friend weighing a free step)
@@ -165,36 +173,54 @@ bool canReach(const CombatUnit& e, HexCoord h) {
     return e.pos.distanceTo(h) - 1 <= e.strikeMove();   // dazed / immobilized: only from where it stands
 }
 
-// Net expected loss of ending our turn on h: strikes from melee foes that act
-// before our next turn and can reach h (move + attack), each splitting its
-// attention between all of our stacks it can reach, minus the value of our
-// retaliation.  Foe `ignore` (a stack we expect to destroy) is skipped.
+// A second stack can use an adjacent enemy as the far end of a pin.
+// The landing map is a snapshot: stacks that move later can open other paths.
+bool canPin(const Ctx& c, int attacker, HexCoord h, int ignore) {
+    for (int j = 0; j < int(c.foes.size()); ++j) {
+        const auto& anchor = c.foes[j];
+        if (j == attacker || j == ignore || anchor.isDead() || anchor.pos.distanceTo(h) != 1) continue;
+        const int opposite = c.cellIndex(h + (h - anchor.pos));
+        if (opposite >= 0 && c.replies[attacker][opposite]) return true;
+    }
+    return false;
+}
+
+// Estimate attacks before the actor can move again. A pin costs the reply
+// as well as extra HP. Each round can yield at most one retaliation.
 double exposureAt(const Ctx& c, HexCoord h, bool defending, int ignore = -1) {
-    double danger = 0;
+    if (c.dangerWeight == 0) return 0;
     CombatUnit me = c.actor;
     me.pos = h;
     me.isDefending = defending;
-    for (int i = 0; i < (int)c.foes.size(); ++i) {
-        const CombatUnit& e = c.foes[i];
-        if (i == ignore || e.isDead() || !strikesFirst(c, i) || !canReach(e, h)) continue;
-        // A shooter hurts us wherever we stand (adjacency only swaps its shot
-        // for a strike we can answer), so it is never a reason to hold back.
-        if (e.type->isRanged() && e.shotsLeft > 0) continue;
-        int targets = 1;
-        for (int j = 0; j < (int)c.own.size(); ++j)
-            if (j != c.actorIdx && !c.own[j].isDead() && canReach(e, c.own[j].pos)) ++targets;
-        const double share = 1.0 / targets;
-        const double incoming = CombatEngine::meleeRange(e, me).avg;
-        danger += share * lossValue(c, incoming);
-        // Retaliation, unless it is already spent for the round the strike lands in.
-        const bool spent = c.actor.hasRetaliated && !c.foeActed[i];
-        if (!spent && !e.type->hasAbility("no_retaliation")) {
-            CombatUnit hurt = afterDamage(me, incoming);
-            if (!hurt.isDead())
-                danger -= 0.8 * share * killValue(c, i, CombatEngine::meleeRange(hurt, e));
+    double incoming = 0;
+    double reply[2] = {};
+    int attackers = 0;
+    for (int i = 0; i < int(c.foes.size()); ++i) {
+        const auto& e = c.foes[i];
+        if (i == ignore || c.replies[i].empty()) continue;
+        bool reaches = false;
+        for (int d = 0; d < 6 && !reaches; ++d) {
+            const int k = c.cellIndex(h.neighbor(d));
+            reaches = k >= 0 && c.replies[i][k];
         }
+        if (!reaches) continue;
+        ++attackers;
+        const bool pin = canPin(c, i, h, ignore);
+        int targets = 1;
+        for (int j = 0; j < int(c.own.size()); ++j)
+            if (j != c.actorIdx && !c.own[j].isDead() && canReach(e, c.own[j].pos)) ++targets;
+        const double share = pin ? 1.0 : 1.0 / targets;
+        const double hit = CombatEngine::meleeRange(e, me, pin).avg;
+        incoming += share * hit;
+        const int round = c.foeActed[i] ? 1 : 0;
+        if (pin || (!round && me.hasRetaliated) || e.type->hasAbility("no_retaliation")) continue;
+        CombatUnit hurt = afterDamage(me, hit);
+        if (!hurt.isDead())
+            reply[round] = std::max(reply[round], share * killValue(c, i, CombatEngine::meleeRange(hurt, e)));
     }
-    return danger;
+    // Multiple attackers can concentrate on an isolated high-value stack.
+    const double focus = attackers > 1 ? kFocusRisk : 1.0;
+    return focus * lossValue(c, incoming) - 0.8 * (reply[0] + reply[1]);
 }
 
 // Threat lost to enemy shooters firing as we walk to h (reaction fire).
@@ -296,6 +322,17 @@ double positionValue(const Ctx& c, HexCoord h) {
     if (me.type->hasAbility("storm_bolt") && nearest == 1) value -= .3 * c.ownThreat;
     if (!c.shooter && nearest < kFar) value -= kApproach * c.ownThreat * nearest;
     value -= kCrowdPenalty * c.ownThreat * crowd;
+    // Let the slow Giantkin front assemble around an armed Slinger before
+    // committing. Reward the nearest anchor only, even with split stacks.
+    if (c.coverSlinger) {
+        int distance = 5;
+        for (const auto& ally : c.own) {
+            if (&ally == &c.actor || ally.isDead() || ally.shotsLeft <= 0 ||
+                ally.type->id != "giant_slinger") continue;
+            distance = std::min(distance, ally.pos.distanceTo(h));
+        }
+        value += kSlingerCover * c.ownThreat * (5 - distance);
+    }
     return value;
 }
 
@@ -344,6 +381,20 @@ void prepare(Ctx& c) {
     if (c.actor.isSpecialCharacter) c.ownThreat *= kCompanionValue;
     c.shooter = c.eng.canShoot(c.actor);   // an engaged shooter fights like melee
 
+    // A slow screen helps while the Slingers can trade shots. Do not
+    // hold the line under overwhelming enemy fire.
+    if (!c.shooter && c.actor.type->faction == "giantkin" && c.eng.roundNumber() <= 3) {
+        double support = 0, incoming = 0;
+        for (int j = 0; j < (int)c.own.size(); ++j)
+            if (j != c.actorIdx && !c.own[j].isDead() && c.own[j].shotsLeft > 0 &&
+                c.own[j].type->id == "giant_slinger")
+                support += c.allyThreat[j];
+        for (int i = 0; i < (int)c.foes.size(); ++i)
+            if (!c.foes[i].isDead() && c.foes[i].type->isRanged() && c.foes[i].shotsLeft > 0)
+                incoming += c.foeThreat[i];
+        c.coverSlinger = support > 0 && incoming <= 2 * support;
+    }
+
     // Claims: which foe is each ally (melee) currently going for?
     c.claims.assign(c.foes.size(), 0);
     for (int j = 0; j < (int)c.own.size(); ++j) {
@@ -385,6 +436,19 @@ void prepare(Ctx& c) {
     for (const auto& e : c.foes) foeShoots |= !e.isDead() && e.type->isRanged() && e.shotsLeft > 0;
     for (const auto& a : c.own)  weShoot   |= !a.isDead() && a.type->isRanged() && a.shotsLeft > 0;
     if (foeShoots && !weShoot) c.dangerWeight = 0;   // waiting only feeds their archers
+    c.replies.resize(c.foes.size());
+    if (c.dangerWeight > 0) {
+        for (int i = 0; i < int(c.foes.size()); ++i) {
+            const auto& e = c.foes[i];
+            if (e.isDead() || !strikesFirst(c, i) || (e.type->isRanged() && e.shotsLeft > 0)) continue;
+            auto& cells = c.replies[i];
+            cells.assign(c.eng.map().cellCount(), false);
+            const int here = c.cellIndex(e.pos);
+            if (here >= 0) cells[here] = true;
+            if (!e.type->hasAbility("storm_bolt"))
+                for (auto h : c.eng.reachableFor(e, e.strikeMoveAgainst(c.actor))) cells[c.cellIndex(h)] = true;
+        }
+    }
     // Reaction fire: holding back does not escape the enemy's archers (they
     // shoot on their own turn anyway), so a walk is charged only for the volley
     // it draws beyond the cheapest way of closing in — the AI picks *how* to
@@ -428,6 +492,20 @@ bool shootsNow(const CombatUnit& u) { return !u.isDead() && u.type->isRanged() &
 // What the actor's auras are worth with it standing on h.
 double auraValueAt(const Ctx& c, HexCoord h) {
     double v = 0;
+    // Keep prey next to the brood, especially when a Hunter can follow up.
+    if (c.actor.hasEffect(AbilityEffect::Type::Infestation)) {
+        for (const auto& foe : c.foes) {
+            if (foe.isDead() || foe.pos.distanceTo(h) != 1) continue;
+            v += 0.05 * c.ownThreat;
+            if (!foe.scented()) continue;
+            for (const auto& ally : c.own) {
+                if (ally.isDead() || !ally.canRush(foe) || ally.pos.distanceTo(foe.pos) > ally.rushMove() + 1) continue;
+                v += kFollowUp * std::min(c.ownThreat, CombatEngine::meleeRange(ally, foe).avg)
+                     * CombatUnit::kHuntBonus / 100.;
+                break;
+            }
+        }
+    }
     for (const AbilityDef* a : c.actor.abilities) {
         if (a->kind != AbilityDef::Kind::Aura) continue;
         const AuraSummary summary = auraSummary(*a, c.actor.scLevel);
@@ -544,6 +622,16 @@ bool reachesNextTo(const Ctx& c, HexCoord from, int move, HexCoord to,
             frontier.push(n);
         }
     }
+    return false;
+}
+
+// Can a friend reach melee range in one activation? The engine
+// accounts for flight and occupied landing cells as well as walking paths.
+bool canEngage(const Ctx& c, const CombatUnit& ally, HexCoord target) {
+    if (ally.pos.distanceTo(target) == 1) return true;
+    if (ally.type->hasAbility("storm_bolt") || ally.pos.distanceTo(target) > ally.strikeMove() + 1) return false;
+    for (auto h : c.eng.reachableFor(ally, ally.strikeMove()))
+        if (h.distanceTo(target) == 1) return true;
     return false;
 }
 
@@ -749,7 +837,8 @@ double startHazard(const Ctx& c, bool ally, int index, HexCoord at, int skip = 0
 // Foe i, standing on `at`, under `conditions` for `rounds` of its turns:
 // weakened is half its threat; slowed, dazed and immobilized are the strikes on
 // our stacks it can no longer walk to (kReachDenied, the rule of walking lost).
-double conditionValue(const Ctx& c, int i, unsigned conditions, int rounds, HexCoord at) {
+double conditionValue(const Ctx& c, int i, unsigned conditions, int rounds, HexCoord at,
+                      int poisonTicks = kPoisonTurns) {
     const CombatUnit& u = c.foes[i];
     if (u.isDead()) return 0;
     unsigned fresh = conditions & ~u.conditions();   // one it already carries gains nothing
@@ -757,7 +846,7 @@ double conditionValue(const Ctx& c, int i, unsigned conditions, int rounds, HexC
     if (!fresh) return 0;
     double v = comboValue(c, i, at, fresh, false);
     if (fresh & kPoisoned) {
-        const int poison = kPoisonDamage * kPoisonTurns;
+        const int poison = u.resisted(kPoisonDamage, u.statusMods().poisonResist) * poisonTicks;
         v += kNextTurn * killValue(c, i, {poison, poison, double(poison)});
     }
     if (fresh & kWeakened) v += kWeakenedShare * c.foeThreat[i] * overTurns(rounds);
@@ -963,7 +1052,17 @@ double shoveValue(const Ctx& c, int i, HexCoord to) {
     if (e.type->isRanged() && e.shotsLeft > 0) {
         // A shooter in our reach cannot shoot; one shoved clear can again.
         const bool was = engaged(from), now = engaged(to);
-        if (!was && now) v += kFreed * c.foeThreat[i];
+        if (!was && now) {
+            // Moving a shooter into contact buys less when a friend could
+            // already engage it before its shot.
+            bool canClose = false;
+            for (int j = 0; j < int(c.own.size()); ++j) {
+                const auto& a = c.own[j];
+                if (j == c.actorIdx || a.isDead() || shootsNow(a) || !actsBefore(c, j, i)) continue;
+                if (canEngage(c, a, from)) { canClose = true; break; }
+            }
+            v += (canClose ? kFreedPartly : kFreed) * c.foeThreat[i];
+        }
         if (was && !now) v -= kFreed * c.foeThreat[i];
     } else {
         CombatUnit moved = e;
@@ -1074,8 +1173,13 @@ double wallValue(const Ctx& c, const AbilityEffect& effect, const std::vector<He
         if (shootsNow(e)) {
             // A shooter that still sees someone simply shoots that one instead.
             if (effect.opaque && c.eng.canShoot(e) && hidden(e, c.own) >= 1.0) v += kFreed * c.foeThreat[i];
-        } else if (ours > theirs && walksNextTo(c, e, c.own, worthShielding, {}) && !walksNextTo(c, e, c.own, worthShielding, cells))
-            v += kLaneShut * c.foeThreat[i];
+        } else if (ours > theirs && walksNextTo(c, e, c.own, worthShielding, {})
+                   && !walksNextTo(c, e, c.own, worthShielding, cells)) {
+            // A wall that just redirects the blow to a frontliner buys
+            // less time than one denying the entire attack.
+            const double denied = walksNextTo(c, e, c.own, any, cells) ? kRedirectedAttack : 1.0;
+            v += denied * kLaneShut * c.foeThreat[i];
+        }
     }
     if (v <= 0 && !c.actor.type->hasAbility("stonewall")) return 0;
     for (int j = 0; j < (int)c.own.size(); ++j) {
@@ -1132,6 +1236,57 @@ double clearValue(const Ctx& c, HexCoord cell) {
     return v;
 }
 
+// A Spitter enables a longer approach or a stronger hit beside Grubs.
+// Faster Hunters can act early next round before the scent expires.
+double scentFollowUp(const Ctx& c, int i, double hpLeft) {
+    const auto& prey = c.foes[i];
+    if (hpLeft <= 0 || prey.scented()) return 0;
+    double best = 0;
+    for (int j = 0; j < int(c.own.size()); ++j) {
+        const auto& hunter = c.own[j];
+        if (hunter.isDead() || !hunter.hasEffect(AbilityEffect::Type::PredatoryRush)) continue;
+        if (!actsThisRound(c, j) && (hunter.initiativeScore() < c.actor.initiativeScore() ||
+            (hunter.initiativeScore() == c.actor.initiativeScore() && j > c.actorIdx))) continue;
+        if (!reachesNextTo(c, hunter.pos, hunter.rushMove(), prey.pos)) continue;
+        const double hit = CombatEngine::meleeRange(hunter, prey).avg;
+        const double ordinary = canEngage(c, hunter, prey.pos) ? hit : 0.;
+        const double rush = hit * (prey.infested ? 1 + CombatUnit::kHuntBonus / 100. : 1.);
+        const double extra = std::min(hpLeft, rush) - std::min(hpLeft, ordinary);
+        const double weight = actsBefore(c, j, i) ? kFollowUp : kFollowUp * 0.5;
+        best = std::max(best, weight * c.foeThreat[i] * extra / prey.totalHp());
+    }
+    return best;
+}
+
+// One hit consumes the mark. Use the first eligible ally in the remaining
+// queue and discount the setup if the target acts before that ally.
+double markFollowUp(const Ctx& c, int i, const char* tag, double hpLeft) {
+    const auto& target = c.foes[i];
+    const auto& order = c.eng.turnOrder();
+    double weight = 1.0;
+    for (int k = c.eng.turnIndex() + 1; k < int(order.size()); ++k) {
+        const auto& slot = order[k];
+        if (slot.isPlayer != c.side) {
+            if (slot.stackIndex == i) weight = kFollowUp;
+            continue;
+        }
+        const auto& ally = c.own[slot.stackIndex];
+        if (ally.isDead() || !ally.canClaimMark(tag)) continue;
+        double hit = 0;
+        if (c.eng.canShoot(ally)) {
+            if (!c.eng.clearTerrainSight(ally.pos, target.pos)) continue;
+            const bool blocked = !c.eng.hasLineOfSight(ally.pos, target.pos);
+            hit = CombatEngine::shotDamage(CombatEngine::damageRange(ally, target),
+                                           ally.pos.distanceTo(target.pos), blocked).avg;
+        } else if (canEngage(c, ally, target.pos)) {
+            hit = CombatEngine::meleeRange(ally, target).avg;
+        } else continue;
+        const double extra = std::clamp(hpLeft - hit, 0., hit * 0.5);
+        return weight * kFollowUp * c.foeThreat[i] * extra / target.totalHp();
+    }
+    return 0;
+}
+
 // The actor's turn ending on `h` after a strike on foe i (preview p): the threat
 // removed, less the retaliation and the marker's answer, plus the prospects
 // of the hex less our exposure there (see the class comment).
@@ -1160,19 +1315,10 @@ double attackScore(const Ctx& c, int i, HexCoord from, const AttackPreview& p, c
     }
     if (p.killsMin < c.foes[i].count) {
         const auto& foe = c.foes[i];
+        if (p.ranged && c.actor.hasEffect(AbilityEffect::Type::ScentOfBlood))
+            v += scentFollowUp(c, i, foe.totalHp() - p.damage.avg);
         if (const auto* tag = p.ranged ? c.actor.markOnShot() : nullptr) {
-            // Only one ally can cash in the mark. Discount distant follow-ups.
-            double best = 0;
-            for (int j = 0; j < int(c.own.size()); ++j) {
-                if (j == c.actorIdx || c.own[j].isDead()) continue;
-                const auto& ally = c.own[j];
-                if (!ally.canClaimMark(tag)) continue;
-                if (c.eng.canShoot(ally) && !c.eng.clearTerrainSight(ally.pos, foe.pos)) continue;
-                const double hit = strikeOn(c, ally, i, foe, true).avg;
-                const double extra = std::clamp(foe.totalHp() - p.damage.avg - hit, 0., hit * .5);
-                best = std::max(best, extra * (actsBefore(c, j, i) ? 1. : kNextTurn));
-            }
-            v += kFollowUp * c.foeThreat[i] * best / foe.totalHp();
+            v += markFollowUp(c, i, tag, foe.totalHp() - p.damage.avg);
         }
         if (!p.ranged && c.actor.type->hasAbility("venom_strike") && !foe.hasCondition(kPoisoned))
             v += conditionValue(c, i, kPoisoned, kPoisonTurns, foe.pos);
@@ -1186,6 +1332,16 @@ double attackScore(const Ctx& c, int i, HexCoord from, const AttackPreview& p, c
     // stack that only defends deadlocks against another that does too.
     v = std::max(v, 0.15 * gain) - friendlyLoss;
     const bool wipes = p.killsMin >= c.foes[i].count;
+    // A weak survivor can still pin an ally or keep a shooter engaged.
+    if (wipes) {
+        for (int j = 0; j < int(c.own.size()); ++j) {
+            if (j == c.actorIdx || c.own[j].isDead() || c.own[j].pos.distanceTo(c.foes[i].pos) != 1) continue;
+            v += kProtectAlly * c.allyThreat[j];
+        }
+    } else if (p.ranged && p.blocked) {
+        // Prefer a clear shot between similar targets. Keep decisive shots.
+        v -= kBlockedDiscount * gain;
+    }
     // A volley on the way in weakens (or stops) the strike and what follows.
     const double alive = survivesVolley(c, from);
     v = v * alive + c.patience * alive * positionValue(c, from) - c.dangerWeight * exposureAt(c, from, false, wipes ? i : -1);
@@ -1337,15 +1493,16 @@ double effectsValue(const Ctx& c, const AbilityDef& def, const Use& use, std::ve
             const HexCoord at = i == use.foe ? landed : c.foes[i].pos;
             // A single-target root can share a spell with an area slow.
             unsigned conditions = 0;
-            int conditionRounds = 0;
+            int conditionRounds = 0, poisonTicks = 0;
             for (const auto& effect : def.effects) {
                 if (effect.type != E::Condition || level < effect.minLevel) continue;
                 if (!isTarget && (effect.radius <= 0 || at.distanceTo(centre) > effect.radius)) continue;
                 conditions |= effect.condition;
+                if (effect.condition & kPoisoned) poisonTicks = std::max(poisonTicks, effect.rounds);
                 conditionRounds = std::max(conditionRounds, effect.rounds);
             }
             if (conditions)
-                v += conditionValue(c, i, conditions, conditionRounds, at);
+                v += conditionValue(c, i, conditions, conditionRounds, at, poisonTicks);
         }
     }
     // Zones of one kind merge, as the engine merges them.
@@ -1357,6 +1514,22 @@ double effectsValue(const Ctx& c, const AbilityDef& def, const Use& use, std::ve
         switch (e.type) {
         case E::PlaceObstacle: v += wallValue(c, e, c.eng.obstacleCells(e, use.target)); break;
         case E::ClearObstacle: v += clearValue(c, use.target); break;
+        case E::EntryStrike:
+            // Brace as the lines close. A foe already beside us need not enter,
+            // and a shooter with a clear shot can stay outside our reach.
+            for (int i = 0; i < (int)c.foes.size(); ++i) {
+                const auto& foe = c.foes[i];
+                if (foe.isDead() || c.eng.canShoot(foe)) continue;
+                const int distance = casterAt.distanceTo(foe.pos);
+                if (distance <= 1 || distance > foe.effectiveMove() + 1 + c.actor.effectiveMove()) continue;
+                auto hit = CombatEngine::meleeRange(c.actor, foe);
+                hit.min = std::max(1, hit.min * e.strikePct / 100);
+                hit.max = std::max(1, hit.max * e.strikePct / 100);
+                hit.avg *= e.strikePct / 100.0;
+                const bool close = reachesNextTo(c, foe.pos, foe.effectiveMove(), casterAt);
+                v += (close ? 1.0 : kZoneInWay) * killValue(c, i, hit);
+            }
+            break;
         case E::IceBolt:
             if (use.foe >= 0 && !use.targetFalls) {
                 const auto& foe = c.foes[use.foe];
@@ -1470,7 +1643,11 @@ void scoreAbilities(const Ctx& c, std::vector<CombatAI::Candidate>& out) {
         // Preserve the threshold for marginal casts. Once a cast is worth
         // twice the reserve, compare its full payoff with ordinary attacks.
         auto spendValue = [&](double value) {
-            if (!def->encounter) return value;
+            // A poisoned shot still deals normal damage. Saving it for a later
+            // turn risks losing the shot to engagement or the Riders moving on.
+            if (!def->encounter || (def->shotInterval && std::any_of(def->effects.begin(), def->effects.end(),
+                    [](const AbilityEffect& e) { return e.type == E::Condition && e.condition == kPoisoned; })))
+                return value;
             return value - std::clamp(2 * reserve - value, 0.0, reserve);
         };
         // Friends a free step would move: what each would make of it.
@@ -1522,7 +1699,9 @@ void scoreAbilities(const Ctx& c, std::vector<CombatAI::Candidate>& out) {
                     use.casterAt = from;
                     use.targetFalls = p.killsMin >= c.foes[foe].count;
                     const double rider = spendValue(chance * effectsValue(c, *def, use, &stepGains));
-                    if (def->encounter && rider <= 1e-9) continue;   // hold it for a better turn
+                    // Impact damage is already in the attack preview. A completely
+                    // blocked push can be valuable even with no displacement.
+                    if (def->encounter && rider <= 1e-9 && !p.collisionPct) continue;
                     push(target, foe, from, std::nullopt, attackScore(c, foe, from, p, def) + rider);
                 }
                 continue;

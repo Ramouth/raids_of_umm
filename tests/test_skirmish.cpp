@@ -5,10 +5,12 @@
 #include "test_runner.h"
 #include "combat/ArmySpec.h"
 #include "combat/BattleLab.h"
+#include "combat/CombatAI.h"
 #include "combat/CombatEngine.h"
 #include "combat/CombatLayout.h"
 #include "combat/CombatMap.h"
 #include "combat/Skirmish.h"
+#include "combat/Playtest.h"
 #include "core/ResourceManager.h"
 #include <cmath>
 #include <map>
@@ -317,6 +319,53 @@ SUITE("Skirmish check — the army rule, the purse, and what is not for sale") {
     CHECK(has(c.error, "not for hire in a skirmish"));
 }
 
+SUITE("Human playtests — every opponent, gold band and map, then the exact return game") {
+    const auto& rm = registry();
+    const auto cat = Skirmish::catalog(rm);
+    const auto games = Playtest::series(cat);
+    REQUIRE(games.size() == 80);
+    CHECK(games == Playtest::series(cat));
+    std::map<std::string, std::set<int>> bands;
+    std::map<std::string, std::set<std::string>> maps;
+    std::set<int> budgets, seeds;
+    for (int i = 0; i < 80; ++i) {
+        const auto& game = games[i];
+        const auto& mirror = games[(i + 40) % 80];
+        const int cap = game["budget"];
+        const std::string a = game["factions"][0], b = game["factions"][1];
+        CHECK(a != b);
+        bands[a + "/" + b].insert(game["tier"].get<int>());
+        maps[a + "/" + b].insert(game["layout"].get<std::string>());
+        budgets.insert(cap);
+        seeds.insert(game["seed"].get<int>());
+        CHECK(cap >= 1000 && cap <= 20000);
+        CHECK(game["budget"] == mirror["budget"]);
+        CHECK(game["layout"] == mirror["layout"]);
+        CHECK(game["seed"] == mirror["seed"]);
+        REQUIRE(rm.combatLayouts().find(game["layout"].get<std::string>()));
+        for (int side : {0, 1}) {
+            CHECK(game["factions"][side] == mirror["factions"][1 - side]);
+            CHECK(game["armies"][side] == mirror["armies"][1 - side]);
+            ArmySpec army;
+            for (const auto& piece : game["armies"][side]) {
+                REQUIRE(piece.contains("id") && !piece.contains("class"));
+                army.pieces.push_back(ArmyPiece::stack(piece["id"], piece["count"]));
+            }
+            const auto checked = Skirmish::check(army, rm, cap);
+            CHECK(checked.ok);
+            CHECK_EQ(checked.cost, cap);
+        }
+    }
+    CHECK_EQ(bands.size(), size_t(20));
+    CHECK_EQ(seeds.size(), size_t(40));
+    CHECK(budgets.size() >= 30);
+    for (const int cap : {1000, 5000, 10000, 20000}) CHECK(budgets.count(cap));
+    for (const auto& pair : bands) {
+        CHECK_EQ(pair.second.size(), size_t(4));
+        CHECK_EQ(maps[pair.first].size(), size_t(4));
+    }
+}
+
 SUITE("Skirmish catalogue — rule, factions with their troops and classes, layouts, budgets") {
     const ResourceManager& rm = registry();
     const nlohmann::json cat = Skirmish::catalog(rm);
@@ -342,7 +391,7 @@ SUITE("Skirmish catalogue — rule, factions with their troops and classes, layo
     CHECK(sorted);
     REQUIRE(cruthsFaction && symmachy);
     CHECK_EQ((*cruthsFaction)["name"].get<std::string>(), std::string("Cruths"));
-    CHECK_EQ((*cruthsFaction)["units"].size(), size_t(5));
+    CHECK_EQ((*cruthsFaction)["units"].size(), size_t(6));
     const auto& runner = (*cruthsFaction)["units"][0];
     const UnitType* type = rm.unit("woad_runner");
     CHECK_EQ(runner["id"].get<std::string>(), std::string("woad_runner"));
@@ -654,6 +703,168 @@ SUITE("Shipped classes — the AI uses every level-1 active ability in skirmish 
     CHECK(actives >= 3);   // the level-1 signatures that are not auras
 }
 
+SUITE("Veined — a shot enables a target-specific rush, with Grubs amplifying the first hit") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    for (bool explicitRoute : {false, true}) {
+        CombatArmy a, b;
+        a.isPlayer = true;
+        b.isPlayer = false;
+        for (auto id : {"vein_spitter", "vein_hunter", "vein_grub", "vein_grub"})
+            a.stacks.push_back(CombatUnit::make(rm.unit(id), 2, true));
+        a.stacks[0].speedBonus = 10;
+        for (int i = 0; i < 2; ++i)
+            b.stacks.push_back(CombatUnit::make(rm.unit("hill_giant"), 4, false));
+        CombatEngine fight(a, b, 0, 7, CombatLayout::field(), &rm.abilities());
+        const auto start = CombatMap::toHex(1, 2), prey = CombatMap::toHex(8, 2);
+        const auto landing = prey.neighbor(3);
+        fight.teleportUnit(true, 0, CombatMap::toHex(1, 0));
+        fight.teleportUnit(true, 1, start);
+        fight.teleportUnit(true, 2, prey.neighbor(2));
+        fight.teleportUnit(true, 3, prey.neighbor(1));
+        fight.teleportUnit(false, 0, prey);
+        fight.teleportUnit(false, 1, prey.neighbor(5));
+        const auto& victim = fight.enemyArmy().stacks[0];
+        CHECK_EQ(victim.effectiveMove(), 3);  // two Grubs still cost just one hex
+        REQUIRE(fight.canAttack(0));
+        fight.doAttack(0);
+        REQUIRE(victim.scented() && !victim.mark() && !victim.ancestralMark());
+        REQUIRE(fight.activeUnit().pos == start);
+        CHECK_EQ(fight.activeUnit().effectiveMove(), 4);
+        CHECK_EQ(fight.activeUnit().strikeMoveAgainst(victim), 6);
+        CHECK(!fight.canMoveTo(landing));
+        fight.doMove(landing);
+        REQUIRE(fight.activeUnit().pos == start);
+        CHECK(!fight.canAttackFrom(landing, 1)); // same approach, wrong prey
+        REQUIRE(fight.canAttackFrom(landing, 0));
+        const auto route = fight.routeTo(landing);
+        REQUIRE(route.size() == 6);
+        CHECK(!fight.doMoveAlong(route));
+        CHECK(!fight.doAttackAlong(route, 1));
+        auto hindered = fight.activeUnit();
+        hindered.statuses.push_back({"test", {}, 1});
+        hindered.statuses.back().conditions = kSlowed;
+        CHECK_EQ(hindered.strikeMoveAgainst(victim), kSlowedMove);
+        for (unsigned condition : {kDazed, kImmobilized, kFrozen}) {
+            hindered.statuses.back().conditions = condition;
+            CHECK_EQ(hindered.strikeMoveAgainst(victim), 0);
+        }
+        fight.teleportUnit(true, 3, CombatMap::toHex(0, 0));
+        CHECK_EQ(victim.effectiveMove(), 3);
+        fight.teleportUnit(true, 2, CombatMap::toHex(0, 1));
+        CHECK_EQ(victim.effectiveMove(), 4);
+        const auto unassisted = fight.previewAttack(0, landing);
+        REQUIRE(unassisted.valid && !unassisted.pinned);
+        CHECK_EQ(unassisted.comboPct, 0);
+        fight.teleportUnit(true, 2, prey.neighbor(2));
+        const auto preview = fight.previewAttack(0, landing);
+        REQUIRE(preview.valid && !preview.pinned);
+        CHECK_EQ(preview.comboPct, 20);
+        CHECK_EQ(preview.damage.min, unassisted.damage.min * 120 / 100);
+        CHECK_EQ(preview.damage.max, unassisted.damage.max * 120 / 100);
+        fight.drainEvents();
+        const int before = victim.totalHp();
+        REQUIRE(explicitRoute ? fight.doAttackAlong(route, 0) : fight.doAttackFrom(landing, 0));
+        CHECK(!victim.scented());
+        CHECK(before - victim.totalHp() >= preview.damage.min && before - victim.totalHp() <= preview.damage.max);
+        int rushes = 0;
+        for (const auto& event : fight.drainEvents())
+            if (event.type == CombatEvent::Type::UnitAttacked && event.abilityId == "predatory_rush") {
+                CHECK_EQ(event.comboPct, 20);
+                ++rushes;
+            }
+        CHECK_EQ(rushes, 1);
+    }
+}
+
+SUITE("Veined — scent expires when the Spitter acts again or dies") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    for (bool kill : {false, true}) {
+        CombatArmy a, b;
+        a.isPlayer = true;
+        b.isPlayer = false;
+        a.stacks.push_back(CombatUnit::make(rm.unit("vein_spitter"), 1, true));
+        a.stacks.push_back(CombatUnit::make(rm.unit("vein_feeder"), 1, true));
+        a.stacks[0].speedBonus = 20;
+        b.stacks.push_back(CombatUnit::make(rm.unit("reed_hunter"), 50, false));
+        b.stacks[0].speedBonus = 10;
+        CombatEngine fight(a, b, 0, 7, CombatLayout::field(), &rm.abilities());
+        const auto& prey = fight.enemyArmy().stacks[0];
+        fight.doAttack(0);
+        REQUIRE(prey.scented());
+        if (kill) {
+            fight.doAttack(0);
+            REQUIRE(fight.playerArmy().stacks[0].isDead());
+        } else {
+            fight.doDefend();
+            CHECK(prey.scented()); // the prey's own turn does not remove it
+            fight.doDefend();
+            CHECK_EQ(fight.roundNumber(), 2);
+        }
+        CHECK(!prey.scented());
+    }
+}
+
+SUITE("Veined — a Spitter in melee cannot scent prey and killing a Grub restores movement") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    CombatArmy a, b;
+    a.isPlayer = true;
+    b.isPlayer = false;
+    a.stacks.push_back(CombatUnit::make(rm.unit("vein_spitter"), 10, true));
+    a.stacks.push_back(CombatUnit::make(rm.unit("vein_grub"), 1, true));
+    a.stacks[0].speedBonus = 20;
+    b.stacks.push_back(CombatUnit::make(rm.unit("hill_giant"), 10, false));
+    b.stacks[0].speedBonus = 10;
+    CombatEngine fight(a, b, 0, 7, CombatLayout::field(), &rm.abilities());
+    const auto c = CombatMap::toHex(4, 2);
+    fight.teleportUnit(true, 0, c.neighbor(0));
+    fight.teleportUnit(true, 1, c.neighbor(2));
+    fight.teleportUnit(false, 0, c);
+    const auto& prey = fight.enemyArmy().stacks[0];
+    REQUIRE(prey.infested);
+    REQUIRE(!fight.previewAttack(0).ranged);
+    fight.doAttack(0);
+    CHECK(!prey.scented());
+    CHECK_EQ(prey.effectiveMove(), 3);
+    fight.doAttack(1);
+    CHECK(fight.playerArmy().stacks[1].isDead());
+    CHECK(!prey.infested);
+    CHECK_EQ(prey.effectiveMove(), 4);
+}
+
+SUITE("Veined — allied kills refresh Feeding Stride without stacking") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    CombatArmy a, b;
+    a.isPlayer = true;
+    b.isPlayer = false;
+    for (int i = 0; i < 2; ++i) {
+        a.stacks.push_back(CombatUnit::make(rm.unit("vein_spitter"), 30, true));
+        a.stacks.back().speedBonus = 10;
+        b.stacks.push_back(CombatUnit::make(rm.unit("reed_poler"), 1, false));
+    }
+    a.stacks.push_back(CombatUnit::make(rm.unit("vein_feeder"), 1, true));
+    b.stacks.push_back(CombatUnit::make(rm.unit("hill_giant"), 1, false));
+    CombatEngine fight(a, b, 0, 7, CombatLayout::field(), &rm.abilities());
+    const auto c = CombatMap::toHex(5, 2);
+    fight.teleportUnit(true, 2, c);
+    const auto& feeder = fight.playerArmy().stacks[2];
+    for (int i = 0; i < 2; ++i) {
+        fight.teleportUnit(false, i, c.neighbor(i));
+        REQUIRE(fight.canAttack(i));
+        fight.doAttack(i);
+        CHECK(fight.enemyArmy().stacks[i].isDead());
+        CHECK_EQ(feeder.effectiveMove(), 5);
+        CHECK_EQ(feeder.effectiveAttack(), 12);
+    }
+    REQUIRE(fight.currentTurn().isPlayer && fight.currentTurn().stackIndex == 2);
+    fight.doDefend();
+    CHECK_EQ(feeder.effectiveMove(), 4);
+    CHECK_EQ(feeder.effectiveAttack(), 9);
+}
+
 SUITE("Battle factions — the Veined feed only beside a fallen enemy, through their next turn") {
     ResourceManager rm;
     REQUIRE(!rm.load("data"));
@@ -664,7 +875,7 @@ SUITE("Battle factions — the Veined feed only beside a fallen enemy, through t
         a.stacks.push_back(CombatUnit::make(rm.unit("vein_feeder"), 10, true));
         b.stacks.push_back(CombatUnit::make(rm.unit("levy_spearman"), 1, false));
     }
-    CombatEngine engine(a, b, 0, 7);
+    CombatEngine engine(a, b, 0, 7, CombatLayout::field(), &rm.abilities());
     const int first = engine.currentTurn().stackIndex;
     const auto at = CombatMap::toHex(4, 2);
     engine.teleportUnit(true, first, at);
@@ -675,10 +886,64 @@ SUITE("Battle factions — the Veined feed only beside a fallen enemy, through t
     REQUIRE(engine.enemyArmy().stacks[0].isDead());
     CHECK_EQ(feeders[first].effectiveAttack(), base + 3);
     CHECK_EQ(feeders[1-first].effectiveAttack(), base);
+    CHECK_EQ(feeders[first].effectiveMove(), 5);
+    CHECK_EQ(feeders[1-first].effectiveMove(), 4);
     for (int i = 0; i < 2; ++i) engine.doDefend();
     CHECK_EQ(feeders[first].effectiveAttack(), base + 3);
     engine.doDefend();
     CHECK_EQ(feeders[first].effectiveAttack(), base);
+    CHECK_EQ(feeders[first].effectiveMove(), 4);
+}
+
+SUITE("Giantkin — Crushing Blow previews a clear push, an obstacle, a stack and the edge") {
+    const auto& rm = registry();
+    const auto* skill = rm.abilities().find("crushing_blow");
+    REQUIRE(skill && rm.unit("frost_giant") && rm.unit("hill_giant"));
+    for (int i = 0; i < 4; ++i) {
+        CombatArmy a, b;
+        a.isPlayer = true;
+        b.isPlayer = false;
+        a.stacks.push_back(CombatUnit::make(rm.unit("frost_giant"), 1, true));
+        b.stacks.push_back(CombatUnit::make(rm.unit("hill_giant"), 3, false));
+        if (i == 2) b.stacks.push_back(CombatUnit::make(rm.unit("hill_giant"), 1, false));
+        auto map = CombatLayout::field();
+        const auto at = CombatMap::toHex(i == 3 ? CombatMap::DEFAULT_W - 2 : 4, 2);
+        const auto victim = at.neighbor(0);
+        if (i == 1) map.obstacles.push_back({victim.neighbor(0).neighbor(0), "tree", 60, true});
+        CombatEngine engine(a, b, 0, 7, map, &rm.abilities());
+        REQUIRE(engine.setOpeningOrder({0}, 1));
+        engine.teleportUnit(true, 0, i == 0 ? at.neighbor(3) : at);
+        engine.teleportUnit(false, 0, victim);
+        if (i == 2) engine.teleportUnit(false, 1, victim.neighbor(0));
+        const int index = engine.activeUnit().abilityIndex(skill->id);
+        REQUIRE(index >= 0);
+        const auto& target = engine.enemyArmy().stacks[0];
+        const int before = target.totalHp();
+        const auto ordinary = engine.previewAttack(0, at);
+        const auto blow = engine.previewAttackUnchecked(0, at, CombatEngine::StrikeMode::Melee, skill);
+        REQUIRE(ordinary.valid && blow.valid);
+        const int pct = i == 0 ? 0 : 25;
+        CHECK_EQ(ordinary.collisionPct, 0);
+        CHECK_EQ(blow.collisionPct, pct);
+        CHECK_EQ(blow.damage.min, CombatEngine::comboDamage(ordinary.damage.min, pct));
+        CHECK_EQ(blow.damage.max, CombatEngine::comboDamage(ordinary.damage.max, pct));
+        REQUIRE(engine.useAbilityFrom(skill->id, at, victim));
+        CHECK(engine.playerArmy().stacks[0].spent[index]);
+        CHECK_EQ(victim.distanceTo(target.pos), i == 0 ? 2 : i == 1 ? 1 : 0);
+        CHECK(before - target.totalHp() >= blow.damage.min && before - target.totalHp() <= blow.damage.max);
+        int strikes = 0, counters = 0;
+        for (const auto& event : engine.pendingEvents()) {
+            if (event.type != CombatEvent::Type::UnitAttacked) continue;
+            CHECK(!event.isOpportunity);
+            if (event.isRetaliation) ++counters;
+            if (event.abilityId == skill->id) {
+                ++strikes;
+                CHECK_EQ(event.collisionPct, pct);
+            }
+        }
+        CHECK_EQ(strikes, 1);
+        CHECK_EQ(counters, 1);
+    }
 }
 
 SUITE("Arena — ordinary troop stacks can use each signature once, with no free weapon strike") {
@@ -686,7 +951,7 @@ SUITE("Arena — ordinary troop stacks can use each signature once, with no free
     REQUIRE(!rm.load("data"));
     const auto* mummy = rm.unit("tomb_mummy");
     REQUIRE(mummy != nullptr);
-    for (const std::string id : {"frost_giant", "wind_djinn", "vein_caller"}) {
+    for (const std::string id : {"wind_djinn", "vein_caller"}) {
         const auto* troop = rm.unit(id);
         REQUIRE(troop != nullptr);
         CombatArmy a, b;
@@ -703,7 +968,7 @@ SUITE("Arena — ordinary troop stacks can use each signature once, with no free
         const auto& target = engine.enemyArmy().stacks[0];
         CHECK(CombatEngine::hasOpportunityStrike(target));
         const int before = target.totalHp();
-        const std::string ability = id == "wind_djinn" ? "desert_wind" : id == "vein_caller" ? "blight" : "repel";
+        const std::string ability = id == "wind_djinn" ? "desert_wind" : "blight";
         const int index = engine.activeUnit().abilityIndex(ability);
         REQUIRE(index >= 0);
         if (ability == "desert_wind") {
@@ -711,11 +976,8 @@ SUITE("Arena — ordinary troop stacks can use each signature once, with no free
             CHECK(target.pos == victim.neighbor(1));
         } else {
             REQUIRE(engine.useAbility(ability, victim));
-            if (ability == "repel") CHECK_EQ(victim.distanceTo(target.pos), 2);
-            else {
-                REQUIRE(engine.zones().size() == 1);
-                CHECK_EQ(engine.zones().front().cells.size(), size_t(3));
-            }
+            REQUIRE(engine.zones().size() == 1);
+            CHECK_EQ(engine.zones().front().cells.size(), size_t(3));
         }
         CHECK_EQ(before - target.totalHp(), ability == "blight" ? 12 : 0);
         CHECK(engine.playerArmy().stacks[0].spent[index]);
@@ -723,22 +985,261 @@ SUITE("Arena — ordinary troop stacks can use each signature once, with no free
     }
 }
 
-SUITE("Arena — Giantkin field a few slow heavyweights at equal gold") {
+SUITE("Cruths — save Poisoned Shot, spend one stone and set up Ride Down for two ticks") {
+    const auto& rm = registry();
+    const auto* ordinary = rm.unit("cruth_slinger");
+    const auto* venom = rm.unit("cruth_venom_slinger");
+    REQUIRE(ordinary && venom);
+    CHECK_EQ(Skirmish::stackCost(*ordinary, 1), 145);
+    CHECK_EQ(Skirmish::stackCost(*venom, 1), 160);
+    CHECK(!ordinary->hasAbility("poisoned_shot"));
+    REQUIRE(venom->hasAbility("poisoned_shot"));
+    CombatArmy a, b;
+    a.isPlayer = true;
+    b.isPlayer = false;
+    a.stacks.push_back(CombatUnit::make(venom, 4, true));
+    a.stacks.push_back(CombatUnit::make(rm.unit("gododdin_rider"), 2, true));
+    b.stacks.push_back(CombatUnit::make(rm.unit("hill_giant"), 10, false));
+    CombatEngine fight(a, b, 0, 1, CombatLayout::field(), &rm.abilities());
+    fight.teleportUnit(true, 0, CombatMap::toHex(0, 2));
+    fight.teleportUnit(true, 1, CombatMap::toHex(6, 1));
+    fight.teleportUnit(false, 0, CombatMap::toHex(10, 2));
+    const auto& slingers = fight.playerArmy().stacks[0];
+    const auto& target = fight.enemyArmy().stacks[0];
+    REQUIRE(fight.setOpeningOrder({0, 1}, 2));
+    REQUIRE(fight.canUseAbility("poisoned_shot", target.pos));
+    REQUIRE(fight.canAttack(0));
+    fight.doAttack(0);
+    CHECK(!target.hasCondition(kPoisoned));
+    CHECK_EQ(slingers.shotsLeft, venom->shots - 1);
+    fight.doDefend();  // Riders
+    fight.doDefend();  // Hill Giants
+    fight.doDefend();  // Riders act first from round two.
+    REQUIRE(fight.canUseAbility("poisoned_shot", target.pos));
+    const auto expected = fight.previewAttack(0).damage;
+    const int hp = target.totalHp();
+    REQUIRE(fight.useAbility("poisoned_shot", target.pos));
+    REQUIRE(!fight.currentTurn().isPlayer);
+    CHECK_EQ(slingers.shotsLeft, venom->shots - 2);
+    const int shot = hp - target.totalHp() - 5;
+    CHECK(shot >= expected.min && shot <= expected.max);
+    CHECK(target.hasCondition(kPoisoned));
+    fight.doDefend();
+    REQUIRE(fight.previewAttack(0).valid);
+    CHECK_EQ(fight.previewAttack(0).comboPct, 25);
+    fight.doDefend();
+    CHECK(!fight.canUseAbility("poisoned_shot", target.pos));
+    CHECK(fight.canAttack(0));
+    fight.doDefend();
+    CHECK_EQ(target.totalHp(), hp - shot - 10);
+    CHECK(!target.hasCondition(kPoisoned));
+    fight.doDefend();
+    CHECK_EQ(fight.previewAttack(0).comboPct, 0);
+    fight.doDefend();
+    fight.doDefend();
+    CHECK_EQ(target.totalHp(), hp - shot - 10);
+
+    a.stacks[0].shotsLeft = 0;
+    CombatEngine empty(a, b, 0, 1, CombatLayout::field(), &rm.abilities());
+    REQUIRE(empty.setOpeningOrder({0}, 1));
+    CHECK(!empty.canUseAbility("poisoned_shot", empty.enemyArmy().stacks[0].pos));
+}
+
+SUITE("Arena — Poisoned Shot sets up a Rider attack against Giantkin") {
     const auto& rm = registry();
     const auto trials = nlohmann::json::parse(readFile("data/arena.json"));
-    for (const auto& preset : trials.at("armies").at("giantkin")) {
+    const auto& armies = trials.at("armies");
+    const auto* field = rm.combatLayouts().find("field");
+    REQUIRE(field);
+    CombatArmy a, b;
+    for (bool player : {true, false}) {
+        const auto& entries = player ? armies.at("cruths").at("venom") : armies.at("giantkin").at("balanced");
+        ArmySpec spec;
+        for (const auto& entry : entries)
+            spec.pieces.push_back(ArmyPiece::stack(entry.at("id"), entry.at("count")));
+        CHECK_EQ(Skirmish::armyCost(spec, rm), 5000);
+        REQUIRE(!buildArmy(spec, rm, player, player ? a : b));
+    }
+    int setups = 0;
+    for (unsigned seed = 1; seed <= 20; ++seed) {
+        CombatEngine engine(a, b, 6, seed, *field, &rm.abilities());
+        int prey = -1;
+        bool linked = false;
+        for (int turn = 0; turn < 200 && !engine.isOver() && !linked; ++turn) {
+            CombatAI::takeTurn(engine);
+            for (const auto& e : engine.drainEvents()) {
+                if (e.type == CombatEvent::Type::StatusApplied && e.abilityId == "poisoned_shot" && !e.isPlayer)
+                    prey = e.stackIndex;
+                if (e.type == CombatEvent::Type::UnitAttacked && e.isPlayer && prey >= 0 &&
+                    e.targetIndex == prey && e.comboPct == 25 &&
+                    engine.playerArmy().stacks[e.stackIndex].type->id == "gododdin_rider")
+                    linked = true;
+            }
+        }
+        if (linked) ++setups;
+    }
+    CHECK(setups > 0);
+}
+
+SUITE("CombatAI — Hill Giants screen an armed Stone Slinger in the opening") {
+    const auto& rm = registry();
+    const auto* field = rm.combatLayouts().find("field");
+    REQUIRE(field);
+    ArmySpec giants;
+    giants.pieces = {ArmyPiece::stack("hill_giant", 2), ArmyPiece::stack("giant_slinger", 1)};
+    for (bool outgunned : {false, true}) {
+        ArmySpec enemies;
+        enemies.pieces = {outgunned ? ArmyPiece::stack("desert_archer", 12)
+                                   : ArmyPiece::stack("woad_runner", 16)};
+        int nearby = 0;
+        for (unsigned seed = 1; seed <= 16; ++seed) {
+            CombatArmy a, b;
+            REQUIRE(!buildArmy(giants, rm, true, a));
+            REQUIRE(!buildArmy(enemies, rm, false, b));
+            CombatEngine engine(a, b, 6, seed, *field, &rm.abilities());
+            for (int turn = 0; turn < 10 && !engine.isOver() && engine.roundNumber() == 1; ++turn)
+                CombatAI::takeTurn(engine);
+            REQUIRE(engine.roundNumber() > 1 || engine.isOver());
+            const auto& stacks = engine.playerArmy().stacks;
+            if (stacks[0].pos.distanceTo(stacks[1].pos) <= 2) ++nearby;
+        }
+        CHECK(outgunned ? nearby <= 4 : nearby >= 12);
+    }
+}
+
+SUITE("Arena — Giantkin field six or seven heavyweights at equal gold") {
+    const auto& rm = registry();
+    const auto trials = nlohmann::json::parse(readFile("data/arena.json"));
+    const auto& armies = trials.at("armies").at("giantkin");
+    for (const std::string name : {"balanced", "focused", "combo"}) {
+        const auto& preset = armies.at(name);
         int count = 0, cost = 0;
         for (const auto& piece : preset) {
             const auto* u = rm.unit(piece.at("id"));
             REQUIRE(u && u->faction == "giantkin");
-            CHECK(u->speed <= 3 && u->moveRange <= 3);
+            CHECK(u->speed <= 3);
+            const bool mobile = u->id == "hill_giant" || u->id == "giant_mauler";
+            CHECK_EQ(u->moveRange, mobile ? 4 : 2);
             CHECK(u->hitPoints >= 40 && u->minDamage >= 5);
             count += piece.at("count").get<int>();
             cost += Skirmish::stackCost(*u, piece.at("count"));
         }
-        CHECK(count <= 7);
+        CHECK_EQ(count, name == "balanced" ? 7 : 6);
         CHECK(cost == trials.at("budget"));
     }
+}
+
+SUITE("Hold the Crossing follows the Pilot, hits each entrant and leaves retaliation available") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    CombatArmy a, b;
+    a.isPlayer = true;
+    b.isPlayer = false;
+    a.stacks.push_back(CombatUnit::make(rm.unit("reed_pilot"), 3, true));
+    for (int i = 0; i < 2; ++i)
+        b.stacks.push_back(CombatUnit::make(rm.unit("hill_giant"), 3, false));
+    b.stacks[0].speedBonus = 1;
+    CombatEngine fight(a, b, 0, 7, CombatLayout::field(), &rm.abilities());
+    const auto c = CombatMap::toHex(4, 2);
+    const auto near = c.neighbor(0), far = near.neighbor(0);
+    const auto other = c.neighbor(3);
+    fight.teleportUnit(true, 0, c.neighbor(2));
+    fight.teleportUnit(false, 0, far);
+    fight.teleportUnit(false, 1, other.neighbor(3));
+    REQUIRE(fight.useAbility("hold_the_crossing", c.neighbor(2)));
+    CHECK(!fight.useAbility("hold_the_crossing", c.neighbor(2)));
+    fight.doMove(c);
+    REQUIRE(fight.playerArmy().stacks[0].pos == c);
+    const auto preview = fight.reactionsTo(near);
+    REQUIRE(preview.size() == 1 && preview.front().opportunity);
+    const auto normal = CombatEngine::meleeRange(fight.playerArmy().stacks[0], fight.activeUnit());
+    CHECK_EQ(preview.front().damage.min, normal.min * 75 / 100);
+    CHECK_EQ(preview.front().damage.max, normal.max * 75 / 100);
+    fight.drainEvents();
+    REQUIRE(fight.doAttackFrom(near, 0));
+    std::vector<CombatEvent> attacks;
+    for (const auto& e : fight.drainEvents())
+        if (e.type == CombatEvent::Type::UnitAttacked) attacks.push_back(e);
+    REQUIRE(attacks.size() == 3);
+    CHECK(attacks[0].isOpportunity && attacks[0].abilityId == "hold_the_crossing");
+    CHECK(!attacks[1].isPlayer && !attacks[1].isRetaliation);
+    CHECK(attacks[2].isPlayer && attacks[2].isRetaliation);
+    REQUIRE(fight.reactionsTo(other).size() == 1);
+    fight.doMove(other);
+    CHECK_EQ(fight.roundNumber(), 2);
+    fight.doDefend();
+    CHECK(fight.reactionsTo(c.neighbor(1)).empty()); // already in reach
+    CHECK(fight.reactionsTo(far).empty());           // leaving
+    fight.teleportUnit(false, 0, far);
+    REQUIRE(fight.reactionsTo(near).size() == 1);   // fresh round
+    fight.doMove(near);
+    fight.doDefend();
+    CHECK_EQ(fight.roundNumber(), 3);
+    fight.doDefend();
+    fight.teleportUnit(false, 0, far);
+    CHECK(fight.reactionsTo(near).empty());
+}
+
+SUITE("Hold the Crossing stops a lethal approach at the first entry and never hits twice on a route") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    for (int pilots : {1, 20}) {
+        CombatArmy a, b;
+        a.isPlayer = true;
+        b.isPlayer = false;
+        a.stacks.push_back(CombatUnit::make(rm.unit("reed_pilot"), pilots, true));
+        b.stacks.push_back(CombatUnit::make(rm.unit("hill_giant"), 1, false));
+        CombatEngine fight(a, b, 0, 7, CombatLayout::field(), &rm.abilities());
+        const auto c = CombatMap::toHex(4, 2);
+        const auto first = c.neighbor(0), last = c.neighbor(1);
+        fight.teleportUnit(true, 0, c);
+        fight.teleportUnit(false, 0, first.neighbor(0));
+        REQUIRE(fight.useAbility("hold_the_crossing", c));
+        fight.doDefend();
+        fight.drainEvents();
+        REQUIRE(fight.doAttackAlong({first, first.neighbor(1), last}, 0));
+        int strikes = 0, attacks = 0;
+        for (const auto& e : fight.drainEvents()) {
+            if (e.isOpportunity) ++strikes;
+            if (e.type == CombatEvent::Type::UnitAttacked && !e.isPlayer) ++attacks;
+        }
+        CHECK_EQ(strikes, 1);
+        CHECK_EQ(attacks, pilots == 1 ? 1 : 0);
+        CHECK(fight.enemyArmy().stacks[0].pos == (pilots == 1 ? last : first));
+    }
+}
+
+SUITE("Hold the Crossing ignores forced pulls and granted free steps") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    CombatArmy a, b;
+    a.isPlayer = true;
+    b.isPlayer = false;
+    a.stacks.push_back(CombatUnit::make(rm.unit("reed_pilot"), 2, true));
+    for (int i = 0; i < 3; ++i)
+        b.stacks.push_back(CombatUnit::make(rm.unit("hill_giant"), 2, false));
+    const auto* pull = rm.abilities().find("drag_out");
+    const auto* rally = rm.abilities().find("rally_blast");
+    REQUIRE(pull && rally);
+    a.stacks[0].grant(pull);
+    b.stacks[0].grant(rally);
+    b.stacks[0].speedBonus = 1;
+    CombatEngine fight(a, b, 0, 7, CombatLayout::field(), &rm.abilities());
+    const auto c = CombatMap::toHex(4, 2);
+    const auto near = c.neighbor(0), far = near.neighbor(0);
+    const auto target = c.neighbor(3).neighbor(3).neighbor(3).neighbor(3);
+    fight.teleportUnit(true, 0, c);
+    fight.teleportUnit(false, 0, far.neighbor(0));
+    fight.teleportUnit(false, 1, far);
+    fight.teleportUnit(false, 2, target);
+    REQUIRE(fight.useAbility("hold_the_crossing", c));
+    REQUIRE(fight.useAbility("drag_out", target));
+    CHECK(fight.enemyArmy().stacks[2].pos == c.neighbor(3));
+    REQUIRE(fight.useAbility("rally_blast", far.neighbor(0)));
+    REQUIRE(fight.doFreeStep(1, near));
+    CHECK(fight.enemyArmy().stacks[1].pos == near);
+    for (const auto& event : fight.drainEvents())
+        CHECK(!event.isOpportunity);
 }
 
 SUITE("Arena — Reedfolk screen an open lane and cut it open again") {
@@ -747,8 +1248,14 @@ SUITE("Arena — Reedfolk screen an open lane and cut it open again") {
     CombatArmy a, b;
     a.isPlayer = true;
     b.isPlayer = false;
-    for (const auto& id : {"reed_weaver", "reed_pilot"})
-        a.stacks.push_back(CombatUnit::make(rm.unit(id), 1, true));
+    a.stacks.push_back(CombatUnit::make(rm.unit("reed_weaver"), 1, true));
+    a.stacks[0].speedBonus = 30;
+    const auto* cls = rm.scClass("reedfolk_pilot");
+    REQUIRE(cls);
+    CombatUnit ferrier;
+    REQUIRE(!buildScUnit(*cls, 2, {"guide"}, true, rm.abilities(), ferrier));
+    ferrier.speedBonus = 20;
+    a.stacks.push_back(ferrier);
     b.stacks.push_back(CombatUnit::make(rm.unit("hill_giant"), 1, false));
     CombatEngine engine(a, b, 0, 7, CombatLayout::field(), &rm.abilities());
     const HexCoord c = CombatMap::toHex(4, 2);

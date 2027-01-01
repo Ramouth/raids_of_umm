@@ -1,6 +1,8 @@
 extends Control
 
 signal finished(result: Dictionary)
+signal playtest_events(events: Array, turn: int, used_auto: bool)
+signal playtest_ended(result: Dictionary)
 const Board = preload("res://scripts/combat_board.gd")
 const TEXT := Color("e8d8b3")
 const DIM := Color("a8977a")
@@ -535,13 +537,13 @@ func _refresh_actions(ongoing: bool) -> void:
 
 # Short tactical prompts. Rules, numbers and legal targets come from the engine.
 const ACTION_EFFECTS := {
-    "grave_bind": "Root enemy", "venom_gas": "Weaken area",
+    "poisoned_shot": "Shoot + poison", "grave_bind": "Root enemy", "venom_gas": "Weaken area",
     "sandburst": "Blast area", "spore_burst": "Blast area", "skybreak": "Blast area",
     "word_of_ruin": "Blast area", "black_sun": "Blast + cloud",
     "quick_march": "Haste allies", "tailwind": "Haste allies", "scree_fall": "Stop a charge",
     "barb_snare": "Set a trap", "deep_mire": "Slow an area", "shatterstone": "Scatter shot",
     "reed_screen": "Block shots", "cut_channel": "Clear a path", "desert_wind": "Move enemy",
-    "repel": "Push away", "blight": "Poison ground", "binding_thread": "Curse enemy",
+    "crushing_blow": "Smash + push", "repel": "Push away", "blight": "Poison ground", "binding_thread": "Curse enemy",
     "challenge": "Strike + mark", "bramble_ring": "Slow enemies", "shield_leap": "Swap + mark",
     "beacon_fire": "Burn ground", "rally_blast": "Move allies", "thorn_lash": "Shoot + slow",
     "call_grove": "Grow cover", "grasping_roots": "Root enemy", "hook": "Shoot + pull",
@@ -654,7 +656,7 @@ func issue(action: String, cell := Vector2i.ZERO, from := Vector2i.ZERO) -> bool
         _log(str(reply.get("error", "Action rejected.")), FOE)
         return false
     _clear_route()
-    _consume(reply)
+    _consume(reply, action == "ai" and (_hotseat() or state.get("active_side", "") == "player"))
     return true
 
 ## Walk a chosen route; "strike" then attacks the enemy on `cell` from its end.
@@ -722,7 +724,9 @@ func _set_state(next: Dictionary) -> void:
     units.clear()
     for unit in state.get("units", []): units[unit.key] = unit
 
-func _consume(reply: Dictionary) -> void:
+func _consume(reply: Dictionary, used_auto := false) -> void:
+    if playtest_events.has_connections():
+        playtest_events.emit(reply.events, int(state.get("round", 1)), used_auto)
     busy = true
     var had_steps := _stepping()
     _incoming = reply.get("state", {})
@@ -963,6 +967,8 @@ func _log_damage(event: Dictionary, strike: Dictionary) -> void:
     else:
         if kills > 0: outcome += ", %d slain" % kills
         outcome += " — stack destroyed" if left == 0 else " (%d left)" % left
+    if int(strike.get("collision_pct", 0)) > 0:
+        outcome += " (impact +%d%%)" % int(strike.collision_pct)
     if int(strike.get("combo_pct", 0)) > 0:
         outcome += " (combo +%d%%)" % int(strike.combo_pct)
     if strike.get("type") == "poison":
@@ -1479,7 +1485,7 @@ func _inspect(unit: Dictionary) -> void:
         var condition := str(entry.get("condition", ""))
         var lasting := "until the end of its next turn" if turns <= 1 else "for its next %d turns" % turns
         if condition == "poisoned":
-            lines.append("[color=#c3ea69][b]POISON[/b] · %d damage at turn start · %d hit%s left, even outside the gas[/color]" % [_resisted(5, unit), turns, "" if turns == 1 else "s"])
+            lines.append("[color=#c3ea69][b]POISON[/b] · %d damage at turn start · %d hit%s left[/color]" % [_resisted(5, unit), turns, "" if turns == 1 else "s"])
         elif condition == "marked":
             var marker := _unit_name(str(entry.get("marker", unit.get("marked_by", ""))))
             lines.append("[color=#%s][b]MARKED[/b] by %s (%s): %s, %s[/color]" % [GOLD.to_html(false), marker, str(entry.get("name", "")), _mark_rule(marker), lasting])
@@ -2171,6 +2177,27 @@ func _update_status() -> void:
             if pattern.miss > 0: text += " · %d%% lost" % roundi(100.0 * pattern.miss / pattern.faces)
             brief = text
             break
+        if kind == "attack" and aimed.has("impacts"):
+            var victim_cell: Array = _ability_target if _ability_step == "from" else _hover_cell
+            var angles: Array = []
+            for option in aimed.impacts:
+                if option.target != victim_cell: continue
+                if _ability_step == "from" and option.from != _hover_cell: continue
+                angles.append(option)
+            if angles.size() == 1:
+                var hit: Dictionary = angles[0]
+                var bonus := int(hit.collision_pct)
+                label = "Impact +%d%%" % bonus if bonus > 0 else "Push %d" % int(hit.steps)
+                var push_text := "no push"
+                if int(hit.steps) == 1: push_text = "push 1 hex on survival"
+                elif int(hit.steps) > 1: push_text = "push %d hexes on survival" % int(hit.steps)
+                text = "[b]%s[/b] · %s damage · %s" % [label, _range_text(int(hit.damage_min), int(hit.damage_max)), push_text]
+                if hit.pinned: text += " · pinned"
+                text += " · can retaliate" if hit.retaliation else " · no retaliation"
+                brief = text
+            elif angles.size() > 1:
+                text = "Choose this enemy, then point at a striking hex to compare damage and push distance."
+                brief = text
         if kind == "attack" and _ability_step == "to":
             var landing := _zones_text(_hover_cell, _unit_at(_ability_target))
             if not landing.is_empty():
@@ -2783,6 +2810,7 @@ func _show_result() -> void:
 ## A skirmish has no survivors to carry home and no loot: say who holds the field
 ## and send the player on to the result screen (losses for both sides).
 func _show_skirmish_result() -> void:
+    playtest_ended.emit(state)
     var winner := str(state.get("battle", {}).get("winner", ""))
     var conceded := str(state.get("conceded", ""))
     turn_label.text = ("%s HOLDS THE FIELD" % _side_name(winner).to_upper()) if not winner.is_empty() else "THE BATTLE IS OVER"
@@ -2790,7 +2818,10 @@ func _show_skirmish_result() -> void:
     _log(turn_label.text, GOLD)
     # The verdict is in the turn line and what it cost is in the band above: here, only what comes next.
     inspection.size.y = 284
-    _show_inspection("[color=#%s][b]WHAT NOW[/b][/color]\nThe button below lists what every stack lost on both sides, and offers a rematch, a swap or a new setup." % GOLD.to_html(false))
+    var hint := "The button below lists what every stack lost on both sides, and offers a rematch, a swap or a new setup."
+    if playtest_ended.has_connections():
+        hint = "Review the losses and tactics, note what decided the fight, then continue or trade armies."
+    _show_inspection("[color=#%s][b]WHAT NOW[/b][/color]\n%s" % [GOLD.to_html(false), hint])
     _show_status("The battle is over.")
     board.set_hover("", "")
     return_button.text = return_text

@@ -13,6 +13,7 @@ unsigned conditionFromName(const std::string& name) {
     if (name == "immobilized") return kImmobilized;
     if (name == "dazed")       return kDazed;
     if (name == "weakened")    return kWeakened;
+    if (name == "poisoned")    return kPoisoned;
     return 0;
 }
 
@@ -290,8 +291,34 @@ AbilityEffect effectFrom(const json& j, const AbilityDef& def, const std::map<st
         if (def.target != T::Enemy && def.target != T::Friend)
             throw Bad{at + "type: " + type + " needs targeting enemy or friend"};
         e.type = type == "push" ? AbilityEffect::Type::Push : AbilityEffect::Type::Pull;
+        if (j.contains("collision_pct")) {
+            if (type != "push" || def.attack != AbilityDef::Attack::Strike)
+                throw Bad{at + "collision_pct needs a push on a melee strike"};
+            e.collisionPct = intField(j, "collision_pct", 0, at);
+            if (e.collisionPct < 1 || e.collisionPct > 100)
+                throw Bad{at + "collision_pct must be 1 to 100"};
+        }
         e.distance = intField(j, "distance", 0, at);
         if (e.distance < 1) throw Bad{at + "distance: must be 1 or more"};
+    } else if (type == "infestation" || type == "scent_of_blood" ||
+               type == "predatory_rush" || type == "feeding_stride") {
+        needKind(AbilityDef::Kind::Passive);
+        if (type == "infestation") {
+            e.type = AbilityEffect::Type::Infestation;
+            e.radius = 1;
+        } else if (type == "scent_of_blood") e.type = AbilityEffect::Type::ScentOfBlood;
+        else if (type == "predatory_rush") e.type = AbilityEffect::Type::PredatoryRush;
+        else e.type = AbilityEffect::Type::FeedingStride;
+    } else if (type == "entry_strike") {
+        needKind(AbilityDef::Kind::Active);
+        if (def.target != T::Self || !def.encounter || def.endsTurn)
+            throw Bad{at + "entry_strike needs a free, once-per-battle self action"};
+        e.type = AbilityEffect::Type::EntryStrike;
+        e.radius = 1;
+        e.rounds = intField(j, "rounds", 0, at);
+        e.strikePct = intField(j, "strike_pct", 0, at);
+        if (e.rounds < 1 || e.strikePct < 1 || e.strikePct > 100)
+            throw Bad{at + "entry_strike needs positive rounds and strike_pct from 1 to 100"};
     } else if (type == "opportunity_strike") {
         needKind(AbilityDef::Kind::Passive);
         e.type = AbilityEffect::Type::OpportunityStrike;
@@ -313,7 +340,7 @@ AbilityEffect effectFrom(const json& j, const AbilityDef& def, const std::map<st
         needKind(AbilityDef::Kind::Active);
         e.type = AbilityEffect::Type::Condition;
         e.condition = conditionFromName(textField(j, "condition", at, true));
-        if (!e.condition) throw Bad{at + "condition: must be slowed, immobilized, dazed or weakened"};
+        if (!e.condition) throw Bad{at + "condition: must be slowed, immobilized, dazed, weakened or poisoned"};
         e.rounds = intField(j, "rounds", 1, at);
         if (e.rounds < 1) throw Bad{at + "rounds: must be 1 or more"};
         e.radius = intField(j, "radius", 0, at);
@@ -393,6 +420,7 @@ AbilityEffect effectFrom(const json& j, const AbilityDef& def, const std::map<st
         if (e.damage < 0) throw Bad{at + "damage: must be 0 or more"};
         if (j.contains("condition")) {
             e.condition = conditionFromName(textField(j, "condition", at));
+            if (e.condition == kPoisoned) throw Bad{at + "use poison: true for a poison zone"};
             if (!e.condition) throw Bad{at + "condition: must be slowed, dazed or weakened"};
             if (e.condition == kImmobilized) throw Bad{at + "condition: a zone never immobilizes (that is an encounter power's, on one stack)"};
         }
@@ -465,7 +493,10 @@ AbilityDef abilityFrom(const json& j, const std::map<std::string, ObstacleKind>*
             if (!def.endsTurn) throw Bad{"ends_turn: an attack always ends the turn"};
             if (def.attack == AbilityDef::Attack::Strike && def.range > 0)
                 throw Bad{"range: a strike reaches what the unit can walk next to (no range)"};
-            if (def.attack == AbilityDef::Attack::Shot && def.range < 2) throw Bad{"range: a shot needs a range of 2 or more"};
+            // A shot paid for with ordinary ammunition may use the unit's normal range.
+            if (def.attack == AbilityDef::Attack::Shot && def.range < 2
+                && !(def.range == 0 && j.contains("shot_interval")))
+                throw Bad{"range: a shot needs a range of 2 or more, or 0 with shot_interval"};
         }
         if (j.contains("roll")) {
             if (!j.at("roll").is_object()) throw Bad{"roll: must be {die, success}"};

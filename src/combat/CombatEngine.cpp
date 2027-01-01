@@ -449,7 +449,7 @@ std::vector<HexCoord> CombatEngine::attackHexesFor(int targetIndex) const {
         return out;
     }
     if (actor.strikeMove() == 0) return out;   // dazed: walks or strikes, not both
-    for (const HexCoord& h : reachableTiles())
+    for (const HexCoord& h : reachableFor(actor, actor.strikeMoveAgainst(target)))
         if (h.distanceTo(target.pos) == 1) out.push_back(h);
     return out;
 }
@@ -536,7 +536,9 @@ bool CombatEngine::canMoveTo(HexCoord dest) const {
 
 void CombatEngine::doMove(HexCoord dest) {
     if (hasPendingSteps() || hasPendingFrenzy()) return;
-    if (activeUnit().flies() && !canMoveTo(dest)) return;
+    // A longer attack path never licenses a stand-alone rush.
+    if ((activeUnit().flies() || activeUnit().infested ||
+         activeUnit().hasEffect(AbilityEffect::Type::PredatoryRush)) && !canMoveTo(dest)) return;
     TurnSlot& slot = m_queue[m_turn];
     CombatUnit& actor = slot.isPlayer ? m_player.stacks[slot.stackIndex]
                                       : m_enemy.stacks[slot.stackIndex];
@@ -549,10 +551,15 @@ void CombatEngine::doMove(HexCoord dest) {
 }
 
 bool CombatEngine::isLegalRoute(const std::vector<HexCoord>& route) const {
-    if (isOver() || route.empty() || hasPendingSteps()) return false;
+    if (isOver()) return false;
+    return routeFits(route, m_frenzy ? frenzyMove() : activeUnit().effectiveMove());
+}
+
+bool CombatEngine::routeFits(const std::vector<HexCoord>& route, int distance) const {
+    if (route.empty() || hasPendingSteps()) return false;
     const CombatUnit& actor = activeUnit();
     if (actor.flies()) return route.size() == 1 && canMoveTo(route.back());
-    if (static_cast<int>(route.size()) > (m_frenzy ? frenzyMove() : actor.effectiveMove())) return false;
+    if (static_cast<int>(route.size()) > distance) return false;
     if (obstacleAt(route.back())) return false;
     const auto occupied = blockedHexes(&actor);
     std::unordered_set<HexCoord> seen{actor.pos};
@@ -579,7 +586,9 @@ bool CombatEngine::doAttackAlong(const std::vector<HexCoord>& route, int targetI
         resolveAttack(targetIndex);
         return true;
     }
-    if (!isLegalRoute(route) || !canAttackFrom(route.back(), targetIndex)) return false;
+    if (!canAttackFrom(route.back(), targetIndex)) return false;
+    const auto& enemies = activeUnit().isPlayer ? m_enemy.stacks : m_player.stacks;
+    if (!routeFits(route, m_frenzy ? frenzyMove() : activeUnit().strikeMoveAgainst(enemies[targetIndex]))) return false;
     if (activeUnit().type->hasAbility("mounted_archery") && canShoot(activeUnit())
         && int(route.size()) > mountedShotMove(activeUnit())) return false;
     m_strikeOrigin = activeUnit().pos;
@@ -686,17 +695,23 @@ void CombatEngine::endFrenzy() {
     if (m_frenzy) advance();
 }
 
-int CombatEngine::chargeBonus(const AbilityDef* skill, HexCoord from, const CombatUnit& target, int walked, bool pinned) const {
+int CombatEngine::chargeBonus(const AbilityDef* skill, int walked, bool pinned) const {
     if (!skill || !skill->has(AbilityEffect::Type::Charge)) return 0;
-    int run = 10 * std::min(walked, 5);
-    int collision = 0;
+    for (const auto& effect : skill->effects)
+        if (pinned && effect.type == AbilityEffect::Type::Charge && effect.fullOnPin) return 50;
+    return 10 * std::min(walked, 5);
+}
+
+// Preview and execution use the same line from the chosen striking hex.
+// Legacy charges already include a 25% impact when their push is blocked.
+int CombatEngine::collisionBonus(const AbilityDef* skill, HexCoord from, const CombatUnit& target) const {
+    if (!skill) return 0;
     for (const auto& effect : skill->effects) {
-        if (pinned && effect.type == AbilityEffect::Type::Charge && effect.fullOnPin) run = 50;
-        if (effect.type == AbilityEffect::Type::Push && effect.minLevel <= activeUnit().scLevel
-            && int(shovePath(from, target, effect.distance, false).size()) < effect.distance)
-            collision += 25;
+        if (effect.type != AbilityEffect::Type::Push || effect.minLevel > activeUnit().scLevel) continue;
+        const int pct = effect.collisionPct ? effect.collisionPct : skill->has(AbilityEffect::Type::Charge) ? 25 : 0;
+        if (pct && int(shovePath(from, target, effect.distance, false).size()) < effect.distance) return pct;
     }
-    return run + collision;
+    return 0;
 }
 
 // A sweep touches both flanks, lightning jumps once and Ice Charge reaches
@@ -798,8 +813,14 @@ bool CombatEngine::strikeOnce(bool targetIsPlayer, int targetIndex, StrikeMode m
         std::cout << "[CombatEngine] " << target.type->name << " is PINNED — no retaliation, +50% damage\n";
     }
 
-    const int combo = friendlyFire ? 0 : comboPct(attacker, isRanged, target.conditions(), target.mark() != nullptr);
-    const int charge = chargeBonus(skill, attacker.pos, target, m_walked, pinned);
+    const bool rush = !friendlyFire && !isRanged && attacker.canRush(target);
+    const int combo = friendlyFire ? 0 : comboPct(attacker, isRanged, target.conditions(), target.mark() != nullptr)
+                                         + (rush && target.infested ? CombatUnit::kHuntBonus : 0);
+    if (rush)
+        target.statuses.erase(std::remove_if(target.statuses.begin(), target.statuses.end(),
+            [](const auto& s) { return s.scentSource >= 0; }), target.statuses.end());
+    const int impact = collisionBonus(skill, attacker.pos, target);
+    const int charge = chargeBonus(skill, m_walked, pinned) + impact;
     const bool marked = !friendlyFire && target.ancestralMark(&attacker);
     if (marked)
         target.statuses.erase(std::remove_if(target.statuses.begin(), target.statuses.end(),
@@ -818,9 +839,11 @@ bool CombatEngine::strikeOnce(bool targetIsPlayer, int targetIndex, StrikeMode m
         if (m_frenzy) ev.abilityId = m_frenzy->id;
         if (skill) ev.abilityId = skill->id;
         if (bolt) ev.abilityId = "storm_bolt";
+        if (rush) ev.abilityId = "predatory_rush";
         ev.ancestralMark  = marked;
         ev.chargePct      = charge;
-        ev.collision      = skill && skill->has(AbilityEffect::Type::Push) && charge > 10 * std::min(m_walked, 5);
+        ev.collision      = impact > 0;
+        ev.collisionPct   = impact;
         ev.ranged         = isRanged;
         ev.blockedShot    = blocked;
         m_events.push_back(ev);
@@ -852,6 +875,13 @@ bool CombatEngine::strikeOnce(bool targetIsPlayer, int targetIndex, StrikeMode m
             AbilityEffect duration;
             duration.rounds = 2;
             landStatus(targetIsPlayer, targetIndex, mark, duration, cleared);
+        }
+        if (!targetKilled && isRanged && damage > 0) {
+            if (const auto* scent = attacker.abilityWithEffect(AbilityEffect::Type::ScentOfBlood)) {
+                AbilityEffect duration;
+                duration.rounds = 1;
+                landStatus(targetIsPlayer, targetIndex, *scent, duration, cleared);
+            }
         }
         if (!targetKilled && !isRanged && attacker.type->hasAbility("venom_strike"))
             landCondition(targetIsPlayer, targetIndex, "venom_strike", kPoisoned, kPoisonTurns, cleared);
@@ -1584,6 +1614,10 @@ void CombatEngine::landStatus(bool targetIsPlayer, int index, const AbilityDef& 
         list.push_back({def.id, {}, 0, &unit == &activeUnit()});
         it = list.end() - 1;
     }
+    if (effect.type == AbilityEffect::Type::EntryStrike)
+        it->entryStrikePct = effect.strikePct;
+    if (def.has(AbilityEffect::Type::ScentOfBlood))
+        it->scentSource = currentTurn().stackIndex;
     it->mods.attack    += effect.mods.attack;
     it->mods.defense   += effect.mods.defense;
     it->mods.speed     += effect.mods.speed;
@@ -1834,6 +1868,9 @@ void CombatEngine::applyEffects(const AbilityDef& def, const TurnSlot& slot, boo
         const AbilityEffect& e = def.effects[k];
         if (!m_events[usedAt].success || level < e.minLevel) continue;
         switch (e.type) {
+        case E::EntryStrike:
+            landStatus(slot.isPlayer, slot.stackIndex, def, e, cleared);
+            break;
         case E::Status: {
             // On the stack it is aimed at and its side around it; or (no target,
             // or friends on an attack) on one side around the caster.
@@ -2082,6 +2119,10 @@ void CombatEngine::applyEffects(const AbilityDef& def, const TurnSlot& slot, boo
         case E::Aura:
         case E::FrostSweep:
         case E::BloodFrenzy:
+        case E::Infestation:
+        case E::ScentOfBlood:
+        case E::PredatoryRush:
+        case E::FeedingStride:
         case E::OpportunityStrike:
             break;   // always in effect: never part of an active ability
         }
@@ -2236,7 +2277,68 @@ bool CombatEngine::forcedThroughZones(bool side, int index, HexCoord from, const
     return true;
 }
 
-bool CombatEngine::walkThroughZones(bool side, int index, HexCoord from, const std::vector<HexCoord>& path, bool freeStep) {
+// Each guard gets its own reaction against each opposing stack. A pass through
+// the ring counts even if the route ends outside. Free steps and forced moves
+// never ask for these reactions.
+std::vector<CombatEngine::EntryStrike> CombatEngine::entryStrikes(
+        HexCoord to, const std::vector<HexCoord>& path) const {
+    std::vector<EntryStrike> strikes;
+    const auto slot = currentTurn();
+    const auto& guards = slot.isPlayer ? m_enemy.stacks : m_player.stacks;
+    std::vector<HexCoord> preview;
+    for (int i = 0; i < static_cast<int>(guards.size()); ++i) {
+        const auto& guard = guards[i];
+        if (guard.isDead()) continue;
+        for (size_t j = 0; j < guard.statuses.size(); ++j) {
+            const auto& st = guard.statuses[j];
+            if (!st.entryStrikePct) continue;
+            const auto& hit = st.struckThisRound;
+            if (std::find(hit.begin(), hit.end(), slot.stackIndex) != hit.end()) continue;
+            // Do not pathfind for every AI candidate when no guard is active.
+            if (path.empty() && preview.empty()) preview = routeTo(to);
+            const auto& steps = path.empty() ? preview : path;
+            int distance = activeUnit().pos.distanceTo(guard.pos);
+            for (int step = 0; step < static_cast<int>(steps.size()); ++step) {
+                const int next = steps[step].distanceTo(guard.pos);
+                if (distance > 1 && next == 1) {
+                    strikes.push_back({step, i, j});
+                    break;
+                }
+                distance = next;
+            }
+        }
+    }
+    std::stable_sort(strikes.begin(), strikes.end(),
+                     [](auto a, auto b) { return a.step < b.step; });
+    return strikes;
+}
+
+static int entryDamage(int damage, int pct) {
+    return std::max(1, int(static_cast<int64_t>(damage) * pct / 100));
+}
+
+bool CombatEngine::resolveEntryStrike(const EntryStrike& strike) {
+    const auto slot = currentTurn();
+    auto& guard = (slot.isPlayer ? m_enemy : m_player).stacks[strike.guard];
+    if (guard.isDead()) return true;
+    auto& status = guard.statuses[strike.status];
+    status.struckThisRound.push_back(slot.stackIndex);
+    CombatEvent blow;
+    blow.type = CombatEvent::Type::UnitAttacked;
+    blow.isPlayer = !slot.isPlayer;
+    blow.stackIndex = strike.guard;
+    blow.targetIsPlayer = slot.isPlayer;
+    blow.targetIndex = slot.stackIndex;
+    blow.abilityId = status.id;
+    blow.isOpportunity = true;
+    m_events.push_back(blow);
+    int damage = calcDamage(guard, activeUnit(), m_rng, true);
+    if (meleePenalty(guard)) damage /= 2;
+    return !hitStack(slot.isPlayer, slot.stackIndex, entryDamage(damage, status.entryStrikePct), true, &guard);
+}
+
+bool CombatEngine::walkThroughZones(bool side, int index, HexCoord from, const std::vector<HexCoord>& path,
+                                    bool freeStep, const std::vector<EntryStrike>& strikes) {
     CombatUnit& unit = (side ? m_player : m_enemy).stacks[index];
     const auto entries = zoneEntries(side, from, path);
     size_t start = 0;
@@ -2255,13 +2357,18 @@ bool CombatEngine::walkThroughZones(bool side, int index, HexCoord from, const s
         start = last + 1;
         refreshAuras();
     };
-    for (size_t k = 0; k < entries.size();) {
-        const int step = entries[k].first;
+    // Resolve hazards at the actual entry hex, before the next step or attack.
+    size_t k = 0, j = 0;
+    while (k < entries.size() || j < strikes.size()) {
+        const int step = std::min(k < entries.size() ? entries[k].first : INT_MAX,
+                                  j < strikes.size() ? strikes[j].step : INT_MAX);
         walk(step);
         for (; k < entries.size() && entries[k].first == step; ++k) {
             const Zone zone = m_zones[entries[k].second];
             if (!triggerZone(zone, side, index, path[step], false)) { refreshAuras(); return false; }
         }
+        for (; j < strikes.size() && strikes[j].step == step; ++j)
+            if (!resolveEntryStrike(strikes[j])) return false;
     }
     if (start < path.size()) walk(path.size() - 1);
     return true;
@@ -2422,8 +2529,10 @@ AttackPreview CombatEngine::previewAttackUnchecked(int targetIndex, HexCoord fro
     p.pinned = !p.ranged && isFlanked(target, friends);
     p.damage = damageRange(actor, target, false, !p.ranged);
     p.ancestralMark = target.ancestralMark(&actor);
+    p.collisionPct = collisionBonus(skill, from, target);
+    p.chargePct = p.collisionPct;
     if (skill && skill->has(AbilityEffect::Type::Charge))
-        p.chargePct = chargeBonus(skill, from, target, m_walked + int(routeTo(from).size()), p.pinned);
+        p.chargePct += chargeBonus(skill, m_walked + int(routeTo(from).size()), p.pinned);
     const int pct = 50 * (int(p.pinned) + int(p.ancestralMark)) + p.chargePct;
     if (pct) p.damage = {comboDamage(p.damage.min, pct), comboDamage(p.damage.max, pct), p.damage.avg * (100 + pct) / 100.};
     if (skill && (skill->has(AbilityEffect::Type::Chain) || skill->has(AbilityEffect::Type::IceBurst)))
@@ -2434,6 +2543,7 @@ AttackPreview CombatEngine::previewAttackUnchecked(int targetIndex, HexCoord fro
     if (actor.type->hasAbility("lone_wolf") && fightsAlone(friends, self, from))
         p.damage = {loneWolfDamage(p.damage.min), loneWolfDamage(p.damage.max), p.damage.avg * 1.25};
     p.comboPct = comboPct(actor, p.ranged, target.conditions(), target.mark() != nullptr);
+    if (!p.ranged && actor.canRush(target) && target.infested) p.comboPct += CombatUnit::kHuntBonus;
     if (p.comboPct)
         p.damage = {comboDamage(p.damage.min, p.comboPct), comboDamage(p.damage.max, p.comboPct),
                     p.damage.avg * (100 + p.comboPct) / 100.0};
@@ -2667,6 +2777,8 @@ bool CombatEngine::hitStack(bool targetIsPlayer, int targetIndex, int damage, bo
             died.stackIndex = index;
             m_events.push_back(died);
 
+            if (stacks[index].hasEffect(AbilityEffect::Type::ScentOfBlood))
+                clearScentFrom(targetIsPlayer, index);
             // Consume triggers on a fallen enemy stack, even from a zone or
             // retaliation. Nearby feeders refresh the same short-lived status.
             const auto& foes = (targetIsPlayer ? m_enemy : m_player).stacks;
@@ -2678,6 +2790,7 @@ bool CombatEngine::hitStack(bool targetIsPlayer, int targetIndex, int damage, bo
                 AbilityEffect bonus;
                 bonus.rounds = 1;
                 bonus.mods.attack = 3;
+                if (feeder.hasEffect(AbilityEffect::Type::FeedingStride)) bonus.mods.move = 1;
                 std::vector<const CombatUnit*> cleared;
                 landStatus(!targetIsPlayer, feeder.battleIndex, consume, bonus, cleared);
             }
@@ -2779,9 +2892,10 @@ bool CombatEngine::arrive(HexCoord to, const std::vector<HexCoord>& path) {
     // Routed around the stacks as they stand now (and round enemy zones if it can).
     const std::vector<HexCoord> route = path.empty() ? routeTo(to) : path;
     m_walked += static_cast<int>(route.size());
-    if (!m_zones.empty() && !zoneEntries(slot.isPlayer, from, route).empty()) {
+    const auto strikes = entryStrikes(to, route);
+    if (!strikes.empty() || (!m_zones.empty() && !zoneEntries(slot.isPlayer, from, route).empty())) {
         m_thisTurn.moved = true;
-        if (!walkThroughZones(slot.isPlayer, slot.stackIndex, from, route, false)) return false;   // cut down in a zone
+        if (!walkThroughZones(slot.isPlayer, slot.stackIndex, from, route, false, strikes)) return false;
     } else {
         CombatEvent ev;
         ev.type       = CombatEvent::Type::UnitMoved;
@@ -2845,6 +2959,16 @@ std::vector<CombatEngine::ReactionPreview> CombatEngine::reactionsTo(HexCoord to
         r.shooter     = i;
         r.opportunity = true;
         r.damage      = meleeRange(shooters[i], actor);
+        out.push_back(r);
+    }
+    for (const auto& strike : entryStrikes(to, {})) {
+        const auto& guard = shooters[strike.guard];
+        const int pct = guard.statuses[strike.status].entryStrikePct;
+        const auto d = meleeRange(guard, actor);
+        ReactionPreview r;
+        r.shooter = strike.guard;
+        r.opportunity = true;
+        r.damage = {entryDamage(d.min, pct), entryDamage(d.max, pct), std::max(1.0, d.avg * pct / 100)};
         out.push_back(r);
     }
     for (int i = 0; i < static_cast<int>(shooters.size()); ++i) {
@@ -2919,6 +3043,15 @@ int CombatEngine::bodyguardFor(const std::vector<CombatUnit>& friends, int self)
     return best;
 }
 
+void CombatEngine::clearScentFrom(bool player, int source) {
+    for (auto& prey : (player ? m_enemy : m_player).stacks) {
+        auto& list = prey.statuses;
+        list.erase(std::remove_if(list.begin(), list.end(), [source](const auto& st) {
+            return st.scentSource == source;
+        }), list.end());
+    }
+}
+
 void CombatEngine::refreshAuras() {
     for (auto* army : {&m_player, &m_enemy})
         for (int i = 0; i < static_cast<int>(army->stacks.size()); ++i) {
@@ -2927,6 +3060,11 @@ void CombatEngine::refreshAuras() {
             unit.auraBonus = aura.defense; unit.auraAttack = aura.attack;
             unit.auraSpeed = aura.speed;   unit.auraDamagePct = aura.damagePct;
             unit.auraDoubleStrikePct = aura.doubleStrikePct;
+            const auto& foes = unit.isPlayer ? m_enemy.stacks : m_player.stacks;
+            unit.infested = std::any_of(foes.begin(), foes.end(), [&](const CombatUnit& enemy) {
+                return !enemy.isDead() && enemy.pos.distanceTo(unit.pos) == 1 &&
+                       enemy.hasEffect(AbilityEffect::Type::Infestation);
+            });
         }
 }
 
@@ -2942,7 +3080,7 @@ std::vector<int> CombatEngine::threatsTo(bool isPlayer, int index) const {
         // A shooter counts only with a clear line: a blocked shot is half a threat.
         bool reaches = (canShoot(f) && hasLineOfSight(f.pos, at)) || f.pos.distanceTo(at) == 1;
         if (!reaches)
-            for (const HexCoord& h : reachableFor(f))
+            for (const HexCoord& h : reachableFor(f, f.canRush(own[index]) ? f.rushMove() : f.effectiveMove()))
                 if (h.distanceTo(at) == 1) { reaches = true; break; }
         if (reaches) out.push_back(i);
     }
@@ -3088,7 +3226,7 @@ void CombatEngine::advance() {
     // Its statuses count one turn down (one cast on this very turn does not);
     // so do its abilities' cooldowns.
     for (auto& status : actor.statuses) {
-        if (status.conditions & kPoisoned) continue;
+        if (status.scentSource >= 0 || status.entryStrikePct || (status.conditions & kPoisoned)) continue;
         if (status.fresh) status.fresh = false;
         else --status.turns;
     }
@@ -3113,14 +3251,28 @@ void CombatEngine::advance() {
             ++m_round;
             m_turn = 0;
 
-            for (auto& s : m_player.stacks) { s.hasRetaliated = false; s.hasReacted = false; s.hasPunished = false; }
-            for (auto& s : m_enemy.stacks)  { s.hasRetaliated = false; s.hasReacted = false; s.hasPunished = false; }
+            for (auto* army : {&m_player, &m_enemy}) {
+                for (auto& s : army->stacks) {
+                    s.hasRetaliated = s.hasReacted = s.hasPunished = false;
+                    auto& list = s.statuses;
+                    for (auto& st : list) {
+                        if (!st.entryStrikePct) continue;
+                        st.struckThisRound.clear();
+                        --st.turns;
+                    }
+                    list.erase(std::remove_if(list.begin(), list.end(), [](const auto& st) {
+                        return st.entryStrikePct && st.turns <= 0;
+                    }), list.end());
+                }
+            }
 
             ageZones();
             buildQueue();
             std::cout << "[CombatEngine] --- Round " << m_round << " ---\n";
         }
         expirePillars();
+        if (activeUnit().hasEffect(AbilityEffect::Type::ScentOfBlood))
+            clearScentFrom(currentTurn().isPlayer, currentTurn().stackIndex);
         // A lethal poison or zone tick costs the stack its turn.
         if (startTurnHazards(m_queue[m_turn])) break;
         checkWinCondition();
