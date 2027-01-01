@@ -13,6 +13,7 @@
     "woad_runner": {"attack": 5},
     "painted_blade": {"minDamage": 4},
     "gododdin_rider": {"defense": 8, "hitPoints": 36},
+    "teulu": {"skirmishGold": 575},
     "rider_archer": {"minDamage": 3, "maxDamage": 7},
     "rider_knight": {"abilities": ["knight_charge"]},
     "scorpion_rider": {"abilities": ["venom_strike"]},
