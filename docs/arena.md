@@ -6,7 +6,7 @@ Run `./scripts/run_godot.sh -- --battle-alpha` or choose **Battle skirmish** fro
 
 The gold outline marks the acting stack in combat. Use the bottom bar or number keys to select powers. Hover for details. Instant powers fire on selection. For targeted powers, pink hexes show legal targets and a gold preview shows the terrain effect. Press Esc to step back or select Move / Attack to leave targeting. The Battle log button switches the side panel between details and recent events.
 
-Each side gets its five balanced troop stacks and both level 4 characters on their first paths. The combined gold values vary. These are the [playtest assessment](arena-fun.md) rosters. Rematch repeats the starting conditions. Decisions during deployment and combat can change the outcome. **Custom armies** opens the gold builder.
+Each side gets its five balanced troop stacks and both level 4 characters on their first paths. The combined gold values vary. The [playtest assessment](arena-fun.md) used the earlier Giantkin roster. Rematch repeats the starting conditions. Decisions during deployment and combat can change the outcome. **Custom armies** opens the gold builder.
 
 ## Fixed budget trials
 
@@ -15,6 +15,23 @@ to the computer or hotseat, then open **Arena trials**. Each trial starts at
 deployment with preset armies worth 5,000 gold each and seed 1. In hotseat
 each player keeps their army when swapping sides. Against the AI the human
 takes the other army. **New setup** restores the custom skirmish settings.
+
+### Giantkin at 5,000 gold
+
+| Troop | Gold each | Move | Balanced | Focused | Combo |
+|---|---:|---:|---:|---:|---:|
+| Hill Giant | 500 | 4 | 1 | 1 | 0 |
+| Stone Slinger | 650 | 2 | 1 | 1 | 2 |
+| Mauler | 800 | 4 | 1 | 0 | 0 |
+| Stone Guard | 800 | 2 | 2 | 3 | 1 |
+| Frost Giant | 1,450 | 2 | 1 | 1 | 2 |
+
+On Open Field, try sending the Hill Giant and Mauler ahead. Can the Stone
+Guards protect the lone slinger when the riders arrive? Swap sides and
+try holding the fast pair back until the riders commit.
+
+The separate [elite trials](../data/trials/elite_troops.json) retain the
+seven-giant roster, movement and prices used for those comparisons.
 
 ## Combat principles
 
@@ -89,7 +106,7 @@ later stat choices. See the [skill trees](special_characters.md).
 
 ## Earlier arena results
 
-The recorded win counts below predate the ten-level character trees. The current Cruth combo fields Tarian on the Hook Warden path and ten more runners.
+The recorded win counts below predate the ten-level character trees and the Giantkin price and movement changes. The current Cruth combo fields Tarian on the Hook Warden path and ten more runners.
 
 ## What to try
 
@@ -101,7 +118,7 @@ per trial, with seeds 1 through 20 from each starting side.
 
 | Trial | First army vs second | Question | First wins |
 |---|---|---|---:|
-| Open Field | Cruths vs Giantkin | Can the riders reach the slingers? | 7 |
+| Open Field | Cruths vs Giantkin | Can the riders reach the slinger? | 7 |
 | Narrow Ford | Tomb Courts vs Giantkin | Can a push reopen a trapped crossing? | 12 |
 | Broken Ground | Giantkin vs Veined | Does a detour around blight leave a flank open? | 39 |
 | The Press | Cruths vs Tomb Courts | Can the Hook Warden pull a defender into reach of the riders? | 0 |

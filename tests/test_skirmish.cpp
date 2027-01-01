@@ -501,7 +501,7 @@ SUITE("Skirmish suggest — a legal army that spends the gold, by ArmyRule, and 
                 CHECK_EQ(same, key);
                 different.insert(key);
             }
-            // Even the smallest purse should vary. It buys at most five giants.
+            // Even the smallest purse should vary. It buys at most four giants.
             CHECK(different.size() >= (faction == "giantkin" && budget == 2000 ? 5u : 10u));
         }
     }
@@ -723,20 +723,24 @@ SUITE("Arena — ordinary troop stacks can use each signature once, with no free
     }
 }
 
-SUITE("Arena — Giantkin field a few slow heavyweights at equal gold") {
+SUITE("Arena — Giantkin field five or six heavyweights at equal gold") {
     const auto& rm = registry();
     const auto trials = nlohmann::json::parse(readFile("data/arena.json"));
-    for (const auto& preset : trials.at("armies").at("giantkin")) {
+    const auto& armies = trials.at("armies").at("giantkin");
+    for (const std::string name : {"balanced", "focused", "combo"}) {
+        const auto& preset = armies.at(name);
         int count = 0, cost = 0;
         for (const auto& piece : preset) {
             const auto* u = rm.unit(piece.at("id"));
             REQUIRE(u && u->faction == "giantkin");
-            CHECK(u->speed <= 3 && u->moveRange <= 3);
+            CHECK(u->speed <= 3);
+            const bool mobile = u->id == "hill_giant" || u->id == "giant_mauler";
+            CHECK_EQ(u->moveRange, mobile ? 4 : 2);
             CHECK(u->hitPoints >= 40 && u->minDamage >= 5);
             count += piece.at("count").get<int>();
             cost += Skirmish::stackCost(*u, piece.at("count"));
         }
-        CHECK(count <= 7);
+        CHECK_EQ(count, name == "combo" ? 5 : 6);
         CHECK(cost == trials.at("budget"));
     }
 }

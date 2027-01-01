@@ -916,8 +916,8 @@
       "faction": "giantkin",
       "tier": 1,
       "attack": 9, "defense": 8, "minDamage": 5, "maxDamage": 9,
-      "hitPoints": 43, "speed": 3, "moveRange": 3,
-      "skirmishGold": 475,
+      "hitPoints": 43, "speed": 3, "moveRange": 4,
+      "skirmishGold": 500,
       "cost": {"Gold": 375}
     },
     {
@@ -928,7 +928,7 @@
       "tier": 2,
       "attack": 10, "defense": 7, "minDamage": 7, "maxDamage": 10,
       "hitPoints": 45, "speed": 3, "moveRange": 2, "shots": 6,
-      "skirmishGold": 525,
+      "skirmishGold": 650,
       "cost": {"Gold": 625},
       "abilities": ["shatterstone"]
     },
@@ -939,8 +939,8 @@
       "faction": "giantkin",
       "tier": 3,
       "attack": 14, "defense": 9, "minDamage": 12, "maxDamage": 18,
-      "hitPoints": 64, "speed": 3, "moveRange": 3,
-      "skirmishGold": 725,
+      "hitPoints": 64, "speed": 3, "moveRange": 4,
+      "skirmishGold": 800,
       "cost": {"Gold": 775},
       "abilities": ["opportunity_strike"]
     },
@@ -952,7 +952,7 @@
       "tier": 4,
       "attack": 12, "defense": 13, "minDamage": 10, "maxDamage": 15,
       "hitPoints": 94, "speed": 2, "moveRange": 2,
-      "skirmishGold": 775,
+      "skirmishGold": 800,
       "cost": {"Gold": 950},
       "abilities": ["opportunity_strike", "shield_wall"]
     },
@@ -965,7 +965,7 @@
       "tier": 5,
       "attack": 16, "defense": 14, "minDamage": 16, "maxDamage": 24,
       "hitPoints": 120, "speed": 2, "moveRange": 2,
-      "skirmishGold": 1200,
+      "skirmishGold": 1450,
       "cost": {"Gold": 1525},
       "abilities": ["opportunity_strike", "repel"]
     },

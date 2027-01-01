@@ -15,9 +15,9 @@
       "combo": [{"id":"storm_caller","count":2},{"id":"desert_archer","count":1},{"id":"tomb_mummy","count":6},{"id":"wind_djinn","count":2},{"class":"symmachy_defender","level":8,"branches":["caltrops","train_caltrops_1","train_raise_palisade_1","train_pinning_stakes_1"]}]
     },
     "giantkin": {
-      "balanced": [{"id":"hill_giant","count":1},{"id":"giant_slinger","count":2},{"id":"giant_mauler","count":1},{"id":"giant_guard","count":2},{"id":"frost_giant","count":1}],
-      "focused": [{"id":"hill_giant","count":2},{"id":"giant_slinger","count":1},{"id":"giant_guard","count":3},{"id":"frost_giant","count":1}],
-      "combo": [{"id":"giant_slinger","count":2},{"id":"giant_guard","count":2},{"id":"frost_giant","count":2}]
+      "balanced": [{"id":"hill_giant","count":1},{"id":"giant_slinger","count":1},{"id":"giant_mauler","count":1},{"id":"giant_guard","count":2},{"id":"frost_giant","count":1}],
+      "focused": [{"id":"hill_giant","count":1},{"id":"giant_slinger","count":1},{"id":"giant_guard","count":3},{"id":"frost_giant","count":1}],
+      "combo": [{"id":"giant_slinger","count":2},{"id":"giant_guard","count":1},{"id":"frost_giant","count":2}]
     },
     "reedfolk": {
       "balanced": [{"id":"reed_poler","count":7},{"id":"reed_hunter","count":7},{"id":"reed_weaver","count":3},{"id":"reed_bow","count":1},{"id":"reed_pilot","count":5}],
@@ -41,7 +41,7 @@
     "below": [{"class":"below_hunter","level":4,"branches":["trapper","train_grasping_roots_1"]},{"class":"below_caller","level":4,"branches":["spores","train_blight_1"]}]
   },
   "scenarios": [
-    {"name":"Open Field", "layout":"field", "first":["cruths","focused"], "second":["giantkin","balanced"], "prompt":"Can the riders reach the slingers before the shield line closes?"},
+    {"name":"Open Field", "layout":"field", "first":["cruths","focused"], "second":["giantkin","balanced"], "prompt":"Can the riders reach the slinger before the shield line closes?"},
     {"name":"Narrow Ford", "layout":"narrow_ford", "first":["symmachy","combo"], "second":["giantkin","combo"], "prompt":"Cover one crossing with caltrops. Can a Frost Giant clear the other?"},
     {"name":"Broken Ground", "layout":"broken_ground", "first":["giantkin","combo"], "second":["below","combo"], "prompt":"Use the trees to break sight lines. Watch where a push would land."},
     {"name":"The Press", "layout":"field", "first":["cruths","combo"], "second":["symmachy","balanced"], "prompt":"Pull a defender out of formation and send riders after the exposed stack."},

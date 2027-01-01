@@ -19,8 +19,11 @@
     "sand_wraith": {"faction": "djinn_courts", "skirmishGold": 80, "abilities": []},
     "storm_caller": {"faction": "djinn_courts", "shots": 0, "attackType": "magical", "abilities": ["storm_bolt"]},
     "djinn": {"faction": "djinn_courts", "abilities": ["flight", "chain_lightning"]},
-    "giant_guard": {"abilities": ["stonewall"]},
-    "frost_giant": {"abilities": ["frost_sweep"]}
+    "hill_giant": {"moveRange": 3, "skirmishGold": 475},
+    "giant_slinger": {"skirmishGold": 525},
+    "giant_mauler": {"moveRange": 3, "skirmishGold": 725},
+    "giant_guard": {"skirmishGold": 775, "abilities": ["stonewall"]},
+    "frost_giant": {"skirmishGold": 1200, "abilities": ["frost_sweep"]}
   },
   "units": [
     {"id": "fire_archer", "name": "Cruth Fire Archer", "faction": "cruths", "tier": 5, "attack": 14, "defense": 7, "minDamage": 7, "maxDamage": 11, "hitPoints": 42, "speed": 8, "moveRange": 4, "shots": 12, "attackType": "piercing", "cost": {"Gold": 575}, "abilities": ["fire_arrows"]},
