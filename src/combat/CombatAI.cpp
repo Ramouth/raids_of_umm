@@ -419,7 +419,7 @@ void prepare(Ctx& c) {
             const int here = c.cellIndex(e.pos);
             if (here >= 0) cells[here] = true;
             if (!e.type->hasAbility("storm_bolt"))
-                for (auto h : c.eng.reachableFor(e, e.strikeMove())) cells[c.cellIndex(h)] = true;
+                for (auto h : c.eng.reachableFor(e, e.strikeMoveAgainst(c.actor))) cells[c.cellIndex(h)] = true;
         }
     }
     // Reaction fire: holding back does not escape the enemy's archers (they
@@ -465,6 +465,20 @@ bool shootsNow(const CombatUnit& u) { return !u.isDead() && u.type->isRanged() &
 // What the actor's auras are worth with it standing on h.
 double auraValueAt(const Ctx& c, HexCoord h) {
     double v = 0;
+    // Keep prey next to the brood, especially when a Hunter can follow up.
+    if (c.actor.hasEffect(AbilityEffect::Type::Infestation)) {
+        for (const auto& foe : c.foes) {
+            if (foe.isDead() || foe.pos.distanceTo(h) != 1) continue;
+            v += 0.05 * c.ownThreat;
+            if (!foe.scented()) continue;
+            for (const auto& ally : c.own) {
+                if (ally.isDead() || !ally.canRush(foe) || ally.pos.distanceTo(foe.pos) > ally.rushMove() + 1) continue;
+                v += kFollowUp * std::min(c.ownThreat, CombatEngine::meleeRange(ally, foe).avg)
+                     * CombatUnit::kHuntBonus / 100.;
+                break;
+            }
+        }
+    }
     for (const AbilityDef* a : c.actor.abilities) {
         if (a->kind != AbilityDef::Kind::Aura) continue;
         const AuraSummary summary = auraSummary(*a, c.actor.scLevel);
@@ -1194,6 +1208,28 @@ double clearValue(const Ctx& c, HexCoord cell) {
     return v;
 }
 
+// A Spitter enables a longer approach or a stronger hit beside Grubs.
+// Faster Hunters can act early next round before the scent expires.
+double scentFollowUp(const Ctx& c, int i, double hpLeft) {
+    const auto& prey = c.foes[i];
+    if (hpLeft <= 0 || prey.scented()) return 0;
+    double best = 0;
+    for (int j = 0; j < int(c.own.size()); ++j) {
+        const auto& hunter = c.own[j];
+        if (hunter.isDead() || !hunter.hasEffect(AbilityEffect::Type::PredatoryRush)) continue;
+        if (!actsThisRound(c, j) && (hunter.initiativeScore() < c.actor.initiativeScore() ||
+            (hunter.initiativeScore() == c.actor.initiativeScore() && j > c.actorIdx))) continue;
+        if (!reachesNextTo(c, hunter.pos, hunter.rushMove(), prey.pos)) continue;
+        const double hit = CombatEngine::meleeRange(hunter, prey).avg;
+        const double ordinary = canEngage(c, hunter, prey.pos) ? hit : 0.;
+        const double rush = hit * (prey.infested ? 1 + CombatUnit::kHuntBonus / 100. : 1.);
+        const double extra = std::min(hpLeft, rush) - std::min(hpLeft, ordinary);
+        const double weight = actsBefore(c, j, i) ? kFollowUp : kFollowUp * 0.5;
+        best = std::max(best, weight * c.foeThreat[i] * extra / prey.totalHp());
+    }
+    return best;
+}
+
 // One hit consumes the mark. Use the first eligible ally in the remaining
 // queue and discount the setup if the target acts before that ally.
 double markFollowUp(const Ctx& c, int i, const char* tag, double hpLeft) {
@@ -1251,6 +1287,8 @@ double attackScore(const Ctx& c, int i, HexCoord from, const AttackPreview& p, c
     }
     if (p.killsMin < c.foes[i].count) {
         const auto& foe = c.foes[i];
+        if (p.ranged && c.actor.hasEffect(AbilityEffect::Type::ScentOfBlood))
+            v += scentFollowUp(c, i, foe.totalHp() - p.damage.avg);
         if (const auto* tag = p.ranged ? c.actor.markOnShot() : nullptr) {
             v += markFollowUp(c, i, tag, foe.totalHp() - p.damage.avg);
         }

@@ -69,13 +69,13 @@ inline Json scores(const CombatEngine& e) {
 // battle-local ID, a single-use mark by the victim, even after displacement.
 struct Trace {
     std::map<int, int> zones;
-    std::map<std::string, int> marks, poisons;
+    std::map<std::string, int> marks, poisons, scents;
     Json events(const std::vector<CombatEvent>& actions, int turn, bool full = true, Json* links = nullptr) {
         Json list = Json::array();
         for (const auto& ev : actions) {
             // Batch runs keep the same setup-to-payoff links as full replays,
             // without serializing every move and ordinary hit.
-            if (!full && !ev.ancestralMark && ev.type != Event::StatusApplied &&
+            if (!full && !ev.ancestralMark && ev.abilityId != "predatory_rush" && ev.type != Event::StatusApplied &&
                 ev.type != Event::ZonePlaced && ev.type != Event::ZoneTriggered && ev.type != Event::PoisonTick)
                 continue;
             Json row = Json::object();
@@ -98,6 +98,10 @@ struct Trace {
                 row["charge_pct"] = ev.chargePct;
                 row["collision"] = ev.collision;
                 row["combo_pct"] = ev.comboPct;
+                if (ev.abilityId == "predatory_rush" && scents.count(target)) {
+                    row["setup_turn"] = scents.at(target);
+                    scents.erase(target);
+                }
                 if (ev.ancestralMark) {
                     row["mark_turn"] = marks.at(target);
                     marks.erase(target);
@@ -115,6 +119,7 @@ struct Trace {
                 break;
             case Event::StatusApplied:
                 row["type"] = "status";
+                if (ev.abilityId == "scent_of_blood") scents[unit] = turn;
                 if (CombatUnit::isAncestralMark(ev.abilityId)) marks[unit] = turn;
                 if (ev.abilityId == "venom_strike" || ev.condition == "poisoned") poisons[unit] = turn;
                 break;

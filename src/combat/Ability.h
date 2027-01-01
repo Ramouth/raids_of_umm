@@ -90,6 +90,11 @@
  *                   friends around the caster instead of the target; "pick": "next" only
  *                   on the one of them who acts soonest; "until": "strike" also ends it
  *                   with that stack's next strike or shot (a +2 attack on its next blow).
+ *   infestation     Adjacent enemies lose one move while the Grubs remain alive.
+ *   scent_of_blood  Damaging shots scent prey until the Spitter's next turn or death.
+ *   predatory_rush  A melee strike spends scent for +2 reach and, against infested
+ *                   prey, +20% damage. These three effects are passive.
+ *   feeding_stride  Passive. Add one move to the existing Consume status.
  *   entry_strike    Free self action once per battle. For "rounds" including the
  *                   current round, strike each enemy once per round for "strike_pct"
  *                   percent of melee damage when it walks into adjacency.
@@ -250,7 +255,8 @@ struct StatPool {
 struct AbilityEffect {
     enum class Type { Aura, Status, PlaceObstacle, ClearObstacle, Push, Pull, OpportunityStrike, Charge, Chain,
                       Condition, Mark, Zone, Slide, Swap, StepIn, FreeStep, Scatter, IceBolt, FrostSweep,
-                      RideBy, DoubleEngagement, IceBurst, BloodFrenzy, EntryStrike };
+                      RideBy, DoubleEngagement, IceBurst, BloodFrenzy, EntryStrike,
+                      Infestation, ScentOfBlood, PredatoryRush, FeedingStride };
     enum class Shape { Single, Line, Ring, Area };
     Type     type = Type::Status;
     int      minLevel = 1;

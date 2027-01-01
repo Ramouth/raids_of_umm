@@ -623,6 +623,8 @@ private:
     void resolveSweep(const CombatUnit& attacker, int primary, const AbilityDef& skill, bool retaliation);
     void rollIce(bool side, int index, const AbilityDef& skill, std::vector<const CombatUnit*>& cleared);
     void expirePillars();
+    void clearScentFrom(bool player, int source);
+    bool routeFits(const std::vector<HexCoord>& route, int distance) const;
     // Hit and run (strike_and_return) after a walk-and-strike; forgets the origin.
     void strikeReturn();
     // A marked attacker that struck someone else: its marker strikes it (see "mark").

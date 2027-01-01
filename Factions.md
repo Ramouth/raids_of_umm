@@ -30,7 +30,7 @@ add a chapter or a school of magic.
 | **Tomb Courts** guard buried kings with bound spirits and the embalmed dead. | Scorpion Riders spread lingering poison. Royal Mummies bind enemies in gas and Wind Djinn sweep them back in. | Spread out, shoot while bound and pull allies clear before their turn. |
 | **Giantkin** guard mountain passes in small family bands. They throw boulders and brace granite shields. | The 5,000-gold presets field six or seven giants. Hill Giants and Maulers move four hexes per turn, the others two. A Stone Slinger can shatter a boulder over a crowd, but a stray throw can hit kin. | Spread out, threaten two routes or engage the slingers before they throw. |
 | **Cruths** raid in small warbands. A warrior earns honour by breaking away from the line. | A lone blade hits harder. Tarian on the Hook Warden path drags a target out of position for the riders. | Screen shooters and attack isolated riders. |
-| **The Veined** live off what dies underground. | Blight a cluster, then keep Feeders beside a stack about to fall. | Spread out and deny the Feeders an adjacent casualty. |
+| **The Veined** live off what dies underground. | Spitters scent prey. Grubs hold it for a Hunter, and nearby Feeders gain attack and movement when it falls. | Engage the Spitters, pull prey away from Grubs and spread out before Spore Burst. |
 | **Reedfolk** steer ferries through shifting channels and weave screens for hunting. | A Weaver screens one crossing. A Channel Pilot guards the other while Skiff Bowmen shoot and step away. | Break the screen, shoot the Pilot from range or wait out the two-round watch. |
 
 These are [arena experiments](docs/arena.md). The campaign names, town

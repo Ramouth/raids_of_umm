@@ -54,6 +54,54 @@ the AI spends both rounds out of reach, check activation timing first.
 
 The separate elite trials keep the earlier 485-gold Pilot with Cut Channel.
 
+### The Veined hunt in packs
+
+A Spitter’s damaging shot leaves **Scent of Blood** on a surviving enemy.
+The next Vein Hunter to strike that stack spends the scent. It expires
+when the Spitter dies or starts its next turn. Shooting the same prey
+again refreshes the scent and ties it to the latest Spitter.
+
+- **Predatory Rush** lets a Hunter walk up to 6 hexes to strike scented
+  prey. Ordinary movement and attacks use 4. Slow, immobilization and
+  other movement restrictions still apply.
+- **Infestation** costs enemies next to a Grub stack 1 movement. More
+  Grubs do not increase the penalty. If Grubs are still adjacent when
+  the Hunter hits scented prey, the strike deals 20% extra damage.
+- **Feeding Stride** adds 1 movement to Consume’s +3 attack through
+  the Feeder’s next turn. Any adjacent enemy stack death qualifies,
+  including a kill by an ally or Blight. Another death refreshes both
+  bonuses. The historical elite trials keep the earlier troop profiles.
+
+#### Open Field playtest
+
+Use seed 3800012, a 2,976-gold cap, default deployment and no characters.
+Keep stack order as listed. The Veined start on the left.
+
+| The Veined | Reedfolk |
+|---|---|
+| 4 Vein Grubs | 4 Marsh Hunters |
+| 6 Spitters | 2 Screen Weavers |
+| 1 Feeder | 3 Skiff Bowmen |
+| 3 Vein Hunters | 2 Channel Pilots |
+
+In the AI replay the Hunters walk six hexes to strike the scented Pilots
+in round one. In round two they walk five to finish the Marsh Hunters.
+In round three Grubs are beside the Skiff Bowmen when the Hunters
+strike. Look for a 20% combo bonus without a pin. As Reedfolk, try
+stepping the Bowmen away before the Grubs reach them, then compare how
+many shots they get. Check whether engaging the Spitters earlier
+would also have saved the Marsh Hunters.
+
+```sh
+godot/native/build/battle_sim data trace \
+  '[{"id":"vein_grub","count":4},{"id":"vein_spitter","count":6},{"id":"vein_feeder","count":1},{"id":"vein_hunter","count":3}]' \
+  '[{"id":"reed_hunter","count":4},{"id":"reed_weaver","count":2},{"id":"reed_bow","count":3},{"id":"reed_pilot","count":2}]' \
+  1 --layout field --seed 3800012 --repeats 1
+```
+
+The trace links each rush to its Spitter shot via `setup_turn`. Compare
+`predatory_rush` with `infested_rush` to see how often a Grub joined in.
+
 ## Combat principles
 
 1. **Make lore playable.** Give each army a way of fighting that follows

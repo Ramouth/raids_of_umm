@@ -614,6 +614,7 @@ Json CombatSession::snapshot() const {
                 {"sc_class", unit.scClass},
                 {"style", resources_->scClass(unit.scClass) ? resources_->scClass(unit.scClass)->style : std::string{}},
                 {"aura_radius", unit.type->auraRadius}, {"aura_defense", unit.type->auraDefense},
+                {"infested", unit.infested}, {"scented", unit.scented()},
                 {"aura_bonus", unit.auraBonus}, {"aura_attack", unit.auraAttack},
                 {"aura_double_strike_pct", unit.auraDoubleStrikePct}, {"aura_speed", unit.auraSpeed}, {"aura_damage_pct", unit.auraDamagePct},
                 {"ability_list", ability_list(unit, false)},
@@ -857,6 +858,7 @@ Json CombatSession::previews() const {
             const AttackPreview p = engine_->previewAttackUnchecked(i, from);
             if (!p.valid) continue;
             Json option = forecast(p);
+            option["predatory_rush"] = actor.canRush(enemies.stacks[i]);
             option["from"] = hex(from);
             option["path"] = from == actor.pos ? Json::array()
                 : movement_path(actor.pos, from, turn.isPlayer, turn.stackIndex);

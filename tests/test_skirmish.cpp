@@ -654,6 +654,168 @@ SUITE("Shipped classes — the AI uses every level-1 active ability in skirmish 
     CHECK(actives >= 3);   // the level-1 signatures that are not auras
 }
 
+SUITE("Veined — a shot enables a target-specific rush, with Grubs amplifying the first hit") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    for (bool explicitRoute : {false, true}) {
+        CombatArmy a, b;
+        a.isPlayer = true;
+        b.isPlayer = false;
+        for (auto id : {"vein_spitter", "vein_hunter", "vein_grub", "vein_grub"})
+            a.stacks.push_back(CombatUnit::make(rm.unit(id), 2, true));
+        a.stacks[0].speedBonus = 10;
+        for (int i = 0; i < 2; ++i)
+            b.stacks.push_back(CombatUnit::make(rm.unit("hill_giant"), 4, false));
+        CombatEngine fight(a, b, 0, 7, CombatLayout::field(), &rm.abilities());
+        const auto start = CombatMap::toHex(1, 2), prey = CombatMap::toHex(8, 2);
+        const auto landing = prey.neighbor(3);
+        fight.teleportUnit(true, 0, CombatMap::toHex(1, 0));
+        fight.teleportUnit(true, 1, start);
+        fight.teleportUnit(true, 2, prey.neighbor(2));
+        fight.teleportUnit(true, 3, prey.neighbor(1));
+        fight.teleportUnit(false, 0, prey);
+        fight.teleportUnit(false, 1, prey.neighbor(5));
+        const auto& victim = fight.enemyArmy().stacks[0];
+        CHECK_EQ(victim.effectiveMove(), 3);  // two Grubs still cost just one hex
+        REQUIRE(fight.canAttack(0));
+        fight.doAttack(0);
+        REQUIRE(victim.scented() && !victim.mark() && !victim.ancestralMark());
+        REQUIRE(fight.activeUnit().pos == start);
+        CHECK_EQ(fight.activeUnit().effectiveMove(), 4);
+        CHECK_EQ(fight.activeUnit().strikeMoveAgainst(victim), 6);
+        CHECK(!fight.canMoveTo(landing));
+        fight.doMove(landing);
+        REQUIRE(fight.activeUnit().pos == start);
+        CHECK(!fight.canAttackFrom(landing, 1)); // same approach, wrong prey
+        REQUIRE(fight.canAttackFrom(landing, 0));
+        const auto route = fight.routeTo(landing);
+        REQUIRE(route.size() == 6);
+        CHECK(!fight.doMoveAlong(route));
+        CHECK(!fight.doAttackAlong(route, 1));
+        auto hindered = fight.activeUnit();
+        hindered.statuses.push_back({"test", {}, 1});
+        hindered.statuses.back().conditions = kSlowed;
+        CHECK_EQ(hindered.strikeMoveAgainst(victim), kSlowedMove);
+        for (unsigned condition : {kDazed, kImmobilized, kFrozen}) {
+            hindered.statuses.back().conditions = condition;
+            CHECK_EQ(hindered.strikeMoveAgainst(victim), 0);
+        }
+        fight.teleportUnit(true, 3, CombatMap::toHex(0, 0));
+        CHECK_EQ(victim.effectiveMove(), 3);
+        fight.teleportUnit(true, 2, CombatMap::toHex(0, 1));
+        CHECK_EQ(victim.effectiveMove(), 4);
+        const auto unassisted = fight.previewAttack(0, landing);
+        REQUIRE(unassisted.valid && !unassisted.pinned);
+        CHECK_EQ(unassisted.comboPct, 0);
+        fight.teleportUnit(true, 2, prey.neighbor(2));
+        const auto preview = fight.previewAttack(0, landing);
+        REQUIRE(preview.valid && !preview.pinned);
+        CHECK_EQ(preview.comboPct, 20);
+        CHECK_EQ(preview.damage.min, unassisted.damage.min * 120 / 100);
+        CHECK_EQ(preview.damage.max, unassisted.damage.max * 120 / 100);
+        fight.drainEvents();
+        const int before = victim.totalHp();
+        REQUIRE(explicitRoute ? fight.doAttackAlong(route, 0) : fight.doAttackFrom(landing, 0));
+        CHECK(!victim.scented());
+        CHECK(before - victim.totalHp() >= preview.damage.min && before - victim.totalHp() <= preview.damage.max);
+        int rushes = 0;
+        for (const auto& event : fight.drainEvents())
+            if (event.type == CombatEvent::Type::UnitAttacked && event.abilityId == "predatory_rush") {
+                CHECK_EQ(event.comboPct, 20);
+                ++rushes;
+            }
+        CHECK_EQ(rushes, 1);
+    }
+}
+
+SUITE("Veined — scent expires when the Spitter acts again or dies") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    for (bool kill : {false, true}) {
+        CombatArmy a, b;
+        a.isPlayer = true;
+        b.isPlayer = false;
+        a.stacks.push_back(CombatUnit::make(rm.unit("vein_spitter"), 1, true));
+        a.stacks.push_back(CombatUnit::make(rm.unit("vein_feeder"), 1, true));
+        a.stacks[0].speedBonus = 20;
+        b.stacks.push_back(CombatUnit::make(rm.unit("reed_hunter"), 50, false));
+        b.stacks[0].speedBonus = 10;
+        CombatEngine fight(a, b, 0, 7, CombatLayout::field(), &rm.abilities());
+        const auto& prey = fight.enemyArmy().stacks[0];
+        fight.doAttack(0);
+        REQUIRE(prey.scented());
+        if (kill) {
+            fight.doAttack(0);
+            REQUIRE(fight.playerArmy().stacks[0].isDead());
+        } else {
+            fight.doDefend();
+            CHECK(prey.scented()); // the prey's own turn does not remove it
+            fight.doDefend();
+            CHECK_EQ(fight.roundNumber(), 2);
+        }
+        CHECK(!prey.scented());
+    }
+}
+
+SUITE("Veined — a Spitter in melee cannot scent prey and killing a Grub restores movement") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    CombatArmy a, b;
+    a.isPlayer = true;
+    b.isPlayer = false;
+    a.stacks.push_back(CombatUnit::make(rm.unit("vein_spitter"), 10, true));
+    a.stacks.push_back(CombatUnit::make(rm.unit("vein_grub"), 1, true));
+    a.stacks[0].speedBonus = 20;
+    b.stacks.push_back(CombatUnit::make(rm.unit("hill_giant"), 10, false));
+    b.stacks[0].speedBonus = 10;
+    CombatEngine fight(a, b, 0, 7, CombatLayout::field(), &rm.abilities());
+    const auto c = CombatMap::toHex(4, 2);
+    fight.teleportUnit(true, 0, c.neighbor(0));
+    fight.teleportUnit(true, 1, c.neighbor(2));
+    fight.teleportUnit(false, 0, c);
+    const auto& prey = fight.enemyArmy().stacks[0];
+    REQUIRE(prey.infested);
+    REQUIRE(!fight.previewAttack(0).ranged);
+    fight.doAttack(0);
+    CHECK(!prey.scented());
+    CHECK_EQ(prey.effectiveMove(), 3);
+    fight.doAttack(1);
+    CHECK(fight.playerArmy().stacks[1].isDead());
+    CHECK(!prey.infested);
+    CHECK_EQ(prey.effectiveMove(), 4);
+}
+
+SUITE("Veined — allied kills refresh Feeding Stride without stacking") {
+    ResourceManager rm;
+    REQUIRE(!rm.load("data"));
+    CombatArmy a, b;
+    a.isPlayer = true;
+    b.isPlayer = false;
+    for (int i = 0; i < 2; ++i) {
+        a.stacks.push_back(CombatUnit::make(rm.unit("vein_spitter"), 30, true));
+        a.stacks.back().speedBonus = 10;
+        b.stacks.push_back(CombatUnit::make(rm.unit("reed_poler"), 1, false));
+    }
+    a.stacks.push_back(CombatUnit::make(rm.unit("vein_feeder"), 1, true));
+    b.stacks.push_back(CombatUnit::make(rm.unit("hill_giant"), 1, false));
+    CombatEngine fight(a, b, 0, 7, CombatLayout::field(), &rm.abilities());
+    const auto c = CombatMap::toHex(5, 2);
+    fight.teleportUnit(true, 2, c);
+    const auto& feeder = fight.playerArmy().stacks[2];
+    for (int i = 0; i < 2; ++i) {
+        fight.teleportUnit(false, i, c.neighbor(i));
+        REQUIRE(fight.canAttack(i));
+        fight.doAttack(i);
+        CHECK(fight.enemyArmy().stacks[i].isDead());
+        CHECK_EQ(feeder.effectiveMove(), 5);
+        CHECK_EQ(feeder.effectiveAttack(), 12);
+    }
+    REQUIRE(fight.currentTurn().isPlayer && fight.currentTurn().stackIndex == 2);
+    fight.doDefend();
+    CHECK_EQ(feeder.effectiveMove(), 4);
+    CHECK_EQ(feeder.effectiveAttack(), 9);
+}
+
 SUITE("Battle factions — the Veined feed only beside a fallen enemy, through their next turn") {
     ResourceManager rm;
     REQUIRE(!rm.load("data"));
@@ -664,7 +826,7 @@ SUITE("Battle factions — the Veined feed only beside a fallen enemy, through t
         a.stacks.push_back(CombatUnit::make(rm.unit("vein_feeder"), 10, true));
         b.stacks.push_back(CombatUnit::make(rm.unit("levy_spearman"), 1, false));
     }
-    CombatEngine engine(a, b, 0, 7);
+    CombatEngine engine(a, b, 0, 7, CombatLayout::field(), &rm.abilities());
     const int first = engine.currentTurn().stackIndex;
     const auto at = CombatMap::toHex(4, 2);
     engine.teleportUnit(true, first, at);
@@ -675,10 +837,13 @@ SUITE("Battle factions — the Veined feed only beside a fallen enemy, through t
     REQUIRE(engine.enemyArmy().stacks[0].isDead());
     CHECK_EQ(feeders[first].effectiveAttack(), base + 3);
     CHECK_EQ(feeders[1-first].effectiveAttack(), base);
+    CHECK_EQ(feeders[first].effectiveMove(), 5);
+    CHECK_EQ(feeders[1-first].effectiveMove(), 4);
     for (int i = 0; i < 2; ++i) engine.doDefend();
     CHECK_EQ(feeders[first].effectiveAttack(), base + 3);
     engine.doDefend();
     CHECK_EQ(feeders[first].effectiveAttack(), base);
+    CHECK_EQ(feeders[first].effectiveMove(), 4);
 }
 
 SUITE("Arena — ordinary troop stacks can use each signature once, with no free weapon strike") {

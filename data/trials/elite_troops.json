@@ -10,6 +10,10 @@
     "reedfolk": {"reed_poler": 7, "reed_hunter": 7, "reed_weaver": 3, "reed_bow": 1, "reed_pilot": 5}
   },
   "overrides": {
+    "vein_grub": {"description": "Pale grubs mass in the cracks under the road. They tie down a flank in numbers.", "abilities": []},
+    "vein_spitter": {"description": "A brittle shell hides a throat full of bone shards. Keep it behind the grubs.", "abilities": []},
+    "vein_feeder": {"description": "When an adjacent enemy stack falls, gain 3 attack through the end of your next turn. Feeding again refreshes the bonus.", "abilities": ["consume"]},
+    "vein_hunter": {"description": "Rush through a gap to finish off wounded prey. Its long limbs reach across six hexes in a turn.", "abilities": [], "moveRange": 6},
     "reed_pilot": {"skirmishGold": 485, "abilities": ["cut_channel"], "description": "Pilots cut passages for the ferries. Once per battle, spend a turn to remove one obstacle within 2 hexes, opening a way for both sides."},
     "woad_runner": {"attack": 5},
     "painted_blade": {"minDamage": 4},

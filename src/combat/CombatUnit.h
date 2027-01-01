@@ -67,6 +67,7 @@ struct CombatUnit {
     int auraBonus     = 0;
     int auraAttack    = 0;
     int auraSpeed     = 0;
+    bool infested = false;  // adjacent to at least one enemy Grub
     int auraDamagePct = 0;
     int auraDoubleStrikePct = 0;
 
@@ -120,8 +121,12 @@ struct CombatUnit {
         // An entry guard lasts through round boundaries, independently of retaliation.
         int entryStrikePct = 0;
         std::vector<int> struckThisRound = {};  // opposing stack indices
+        int scentSource = -1; // opposing Spitter, expires on its clock, separate from a defender mark
     };
     std::vector<Status> statuses;
+    bool scented() const {
+        return std::any_of(statuses.begin(), statuses.end(), [](const Status& s) { return s.scentSource >= 0; });
+    }
     // The Shariw trial can reserve the next marked hit for a Rhino Rider.
     // Its normal strike still qualifies while Heavy Charge is on cooldown.
     static bool isAncestralMark(const std::string& id) {
@@ -227,15 +232,27 @@ struct CombatUnit {
 
     // A slowed stack still crawls: movement never drops below 1 (the slowed
     // condition: kSlowedMove at most); an immobilized one does not walk at all.
-    int effectiveMove() const {
-        int m = type->moveRange > 0 ? std::max(1, type->moveRange + statusMods().move) : type->moveRange;
+    int movementWithBonus(int bonus) const {
+        int m = type->moveRange > 0 ? std::max(1, type->moveRange + statusMods().move + bonus - int(infested)) : type->moveRange;
         if (statuses.empty()) return m;
         if (hasCondition(kImmobilized | kFrozen)) return 0;
         if (hasCondition(kSlowed)) m = std::min(m, kSlowedMove);
         return m;
     }
+    int effectiveMove() const { return movementWithBonus(0); }
     // How far it may walk before a strike this turn (dazed: walks or strikes, not both).
     int strikeMove() const { return !statuses.empty() && hasCondition(kDazed) ? 0 : effectiveMove(); }
+
+    int rushMove() const {
+        return hasCondition(kDazed) ? 0 : movementWithBonus(2);
+    }
+    bool canRush(const CombatUnit& prey) const {
+        return hasEffect(AbilityEffect::Type::PredatoryRush) && prey.scented();
+    }
+    int strikeMoveAgainst(const CombatUnit& prey) const {
+        return canRush(prey) ? rushMove() : strikeMove();
+    }
+    static constexpr int kHuntBonus = 20;
 
     bool isDead()  const { return count <= 0; }
 

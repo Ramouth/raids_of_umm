@@ -179,6 +179,8 @@ inline std::string observe(const CombatEngine& before, const std::vector<CombatE
         if (ev.type == Event::StatusApplied && id == "frost_sweep")
             ++counts[!ev.isPlayer][ev.condition == "frozen" ? "freezes" : "slows"];
         if (ev.type == Event::StatusApplied && id == "venom_strike") ++counts[!ev.isPlayer]["poisons"];
+        if (ev.type == Event::StatusApplied && id == "scent_of_blood") ++counts[!ev.isPlayer]["scents"];
+        if (ev.type == Event::StatusApplied && id == "consume") ++counts[ev.isPlayer]["consume_triggers"];
         if (ev.type == Event::StatusApplied && CombatUnit::isAncestralMark(id)) {
             ++own["marks"];
             tactic = "mark_setup";
@@ -208,6 +210,11 @@ inline std::string observe(const CombatEngine& before, const std::vector<CombatE
             if (occupied >= 2) { ++own["fire_cluster"]; tactic = "fire_cluster"; }
         }
         if (ev.type != Event::UnitAttacked) continue;
+        if (id == "predatory_rush") {
+            ++own["predatory_rush"];
+            if (army(before, !side)[ev.targetIndex].infested) ++own["infested_rush"];
+            tactic = id;
+        }
         if (id == "blood_frenzy") {
             ++own["frenzy_strikes"];
             if (ev.wasFlanked) ++own["frenzy_pins"];

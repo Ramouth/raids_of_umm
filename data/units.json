@@ -972,7 +972,7 @@
     {
       "id": "vein_grub",
       "name": "Vein Grub",
-      "description": "Pale grubs mass in the cracks under the road. They tie down a flank in numbers.",
+      "description": "Grubs swarm around the feet of their prey. Adjacent enemies lose 1 movement, to a minimum of 1. Additional Grubs do not increase the penalty.",
       "tier": 1,
       "faction": "below",
       "attack": 5,
@@ -988,12 +988,12 @@
       "cost": {
         "Gold": 50
       },
-      "abilities": []
+      "abilities": ["infestation"]
     },
     {
       "id": "vein_spitter",
       "name": "Spitter",
-      "description": "A brittle shell hides a throat full of bone shards. Keep it behind the grubs.",
+      "description": "Spitters fire bone shards from behind the brood. A damaging shot scents surviving prey until this Spitter dies or starts its next turn. The next Vein Hunter strike uses the scent.",
       "tier": 2,
       "faction": "below",
       "attack": 6,
@@ -1009,12 +1009,12 @@
       "cost": {
         "Gold": 120
       },
-      "abilities": []
+      "abilities": ["scent_of_blood"]
     },
     {
       "id": "vein_feeder",
       "name": "Feeder",
-      "description": "When an adjacent enemy stack falls, gain 3 attack through the end of your next turn. Feeding again refreshes the bonus.",
+      "description": "Feeders gorge on fallen prey. Consume grants +1 movement alongside +3 attack when an adjacent enemy stack dies. Lasts through your next turn. Further deaths refresh both bonuses.",
       "tier": 3,
       "faction": "below",
       "attack": 9,
@@ -1030,9 +1030,7 @@
       "cost": {
         "Gold": 260
       },
-      "abilities": [
-        "consume"
-      ]
+      "abilities": ["consume", "feeding_stride"]
     },
     {
       "id": "vein_caller",
@@ -1062,7 +1060,7 @@
       "id": "vein_hunter",
       "resistance": 20,
       "name": "Vein Hunter",
-      "description": "Rush through a gap to finish off wounded prey. Its long limbs reach across six hexes in a turn.",
+      "description": "A Hunter follows the scent left by a Spitter. Move 4, or up to 6 to strike scented prey. Deal 20% extra damage if a friendly Grub is also adjacent to that prey. The strike uses the scent.",
       "tier": 5,
       "faction": "below",
       "attack": 15,
@@ -1071,14 +1069,14 @@
       "maxDamage": 14,
       "hitPoints": 55,
       "speed": 8,
-      "moveRange": 6,
+      "moveRange": 4,
       "shots": 0,
       "weeklyGrowth": 0,
       "skirmishGold": 525,
       "cost": {
         "Gold": 850
       },
-      "abilities": []
+      "abilities": ["predatory_rush"]
     },
     {
       "id": "reed_poler",

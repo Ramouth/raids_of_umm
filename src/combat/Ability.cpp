@@ -292,6 +292,15 @@ AbilityEffect effectFrom(const json& j, const AbilityDef& def, const std::map<st
         e.type = type == "push" ? AbilityEffect::Type::Push : AbilityEffect::Type::Pull;
         e.distance = intField(j, "distance", 0, at);
         if (e.distance < 1) throw Bad{at + "distance: must be 1 or more"};
+    } else if (type == "infestation" || type == "scent_of_blood" ||
+               type == "predatory_rush" || type == "feeding_stride") {
+        needKind(AbilityDef::Kind::Passive);
+        if (type == "infestation") {
+            e.type = AbilityEffect::Type::Infestation;
+            e.radius = 1;
+        } else if (type == "scent_of_blood") e.type = AbilityEffect::Type::ScentOfBlood;
+        else if (type == "predatory_rush") e.type = AbilityEffect::Type::PredatoryRush;
+        else e.type = AbilityEffect::Type::FeedingStride;
     } else if (type == "entry_strike") {
         needKind(AbilityDef::Kind::Active);
         if (def.target != T::Self || !def.encounter || def.endsTurn)
