@@ -501,7 +501,7 @@ SUITE("Skirmish suggest — a legal army that spends the gold, by ArmyRule, and 
                 CHECK_EQ(same, key);
                 different.insert(key);
             }
-            // Even the smallest purse should vary. It buys at most four giants.
+            // Even the smallest purse should vary. It buys at most five giants.
             CHECK(different.size() >= (faction == "giantkin" && budget == 2000 ? 5u : 10u));
         }
     }
@@ -723,7 +723,7 @@ SUITE("Arena — ordinary troop stacks can use each signature once, with no free
     }
 }
 
-SUITE("Arena — Giantkin field five or six heavyweights at equal gold") {
+SUITE("Arena — Giantkin field six or seven heavyweights at equal gold") {
     const auto& rm = registry();
     const auto trials = nlohmann::json::parse(readFile("data/arena.json"));
     const auto& armies = trials.at("armies").at("giantkin");
@@ -740,7 +740,7 @@ SUITE("Arena — Giantkin field five or six heavyweights at equal gold") {
             count += piece.at("count").get<int>();
             cost += Skirmish::stackCost(*u, piece.at("count"));
         }
-        CHECK_EQ(count, name == "combo" ? 5 : 6);
+        CHECK_EQ(count, name == "balanced" ? 7 : 6);
         CHECK(cost == trials.at("budget"));
     }
 }

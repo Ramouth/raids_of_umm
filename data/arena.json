@@ -15,9 +15,9 @@
       "combo": [{"id":"storm_caller","count":2},{"id":"desert_archer","count":1},{"id":"tomb_mummy","count":6},{"id":"wind_djinn","count":2},{"class":"symmachy_defender","level":8,"branches":["caltrops","train_caltrops_1","train_raise_palisade_1","train_pinning_stakes_1"]}]
     },
     "giantkin": {
-      "balanced": [{"id":"hill_giant","count":1},{"id":"giant_slinger","count":1},{"id":"giant_mauler","count":1},{"id":"giant_guard","count":2},{"id":"frost_giant","count":1}],
-      "focused": [{"id":"hill_giant","count":1},{"id":"giant_slinger","count":1},{"id":"giant_guard","count":3},{"id":"frost_giant","count":1}],
-      "combo": [{"id":"giant_slinger","count":2},{"id":"giant_guard","count":1},{"id":"frost_giant","count":2}]
+      "balanced": [{"id":"hill_giant","count":2},{"id":"giant_slinger","count":1},{"id":"giant_mauler","count":1},{"id":"giant_guard","count":2},{"id":"frost_giant","count":1}],
+      "focused": [{"id":"hill_giant","count":1},{"id":"giant_mauler","count":1},{"id":"giant_guard","count":3},{"id":"frost_giant","count":1}],
+      "combo": [{"id":"giant_slinger","count":3},{"id":"giant_guard","count":1},{"id":"frost_giant","count":2}]
     },
     "reedfolk": {
       "balanced": [{"id":"reed_poler","count":7},{"id":"reed_hunter","count":7},{"id":"reed_weaver","count":3},{"id":"reed_bow","count":1},{"id":"reed_pilot","count":5}],

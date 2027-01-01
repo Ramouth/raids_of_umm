@@ -20,13 +20,13 @@ takes the other army. **New setup** restores the custom skirmish settings.
 
 | Troop | Gold each | Move | Balanced | Focused | Combo |
 |---|---:|---:|---:|---:|---:|
-| Hill Giant | 500 | 4 | 1 | 1 | 0 |
-| Stone Slinger | 650 | 2 | 1 | 1 | 2 |
-| Mauler | 800 | 4 | 1 | 0 | 0 |
-| Stone Guard | 800 | 2 | 2 | 3 | 1 |
-| Frost Giant | 1,450 | 2 | 1 | 1 | 2 |
+| Hill Giant | 350 | 4 | 2 | 1 | 0 |
+| Stone Slinger | 475 | 2 | 1 | 0 | 3 |
+| Mauler | 800 | 4 | 1 | 1 | 0 |
+| Stone Guard | 825 | 2 | 2 | 3 | 1 |
+| Frost Giant | 1,375 | 2 | 1 | 1 | 2 |
 
-On Open Field, try sending the Hill Giant and Mauler ahead. Can the Stone
+On Open Field, try sending the Hill Giants and Mauler ahead. Can the Stone
 Guards protect the lone slinger when the riders arrive? Swap sides and
 try holding the fast pair back until the riders commit.
 
@@ -167,7 +167,7 @@ enemy back into the cloud before its turn.
 
 ### Stonefall · testing a throw
 
-Five giants face seven Veined stacks. In hotseat, advance the three groups
+Six giants face seven Veined stacks. In hotseat, advance the three groups
 of grubs together, then replay with gaps between them. Compare an ordinary
 shot with aiming **Shatterstone** at the empty hex between the grubs.
 
@@ -245,8 +245,9 @@ participants’ sample sizes.
 | Cruths | 220 | 232 | 2 | 31.5% |
 | Reedfolk | 121 | 131 | 179 | 29.9% |
 
-The Giantkin combo fields two Frost Giants, two Stone Slingers and a Stone
-Guard. The entire army moves two hexes per turn, yet won 423 of 480.
+In this run, the Giantkin combo fielded two Frost Giants, two Stone Slingers
+and a Stone Guard. Each moved two hexes per turn. That army won 423 of 480
+battles. The current combo has a third Stone Slinger.
 Try **The Cut** with a human pilot. Check whether the archers can exploit a
 new crossing before the giants close the distance. If the giants need
 tuning, preserve their low numbers and slow pace.
